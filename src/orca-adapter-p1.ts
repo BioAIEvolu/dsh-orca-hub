@@ -508,6 +508,7 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('plugin-types', [input.dir])
   }
   async pluginDevInspect(input: { plugin: string }): Promise<OrcaCall> { if (typeof input.plugin !== 'string' || input.plugin.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-dev-inspect requires <plugin-key>'); return this.call('plugin-dev-inspect', ['inspect', input.plugin]) }
+  async pluginOpen(input: { plugin: string; panel?: string; editor?: string }): Promise<OrcaCall> { if (typeof input.plugin !== 'string' || input.plugin.trim() === '' || (input.panel !== undefined && (typeof input.panel !== 'string' || input.panel.trim() === '')) || (input.editor !== undefined && (typeof input.editor !== 'string' || input.editor.trim() === ''))) throw new OrcaHubError('invalid-argument', 'plugin-open requires a non-empty plugin and optional non-empty selector'); if (input.panel !== undefined && input.editor !== undefined) throw new OrcaHubError('invalid-argument', 'plugin-open accepts only one of panel or editor'); return this.call('plugin-open', [input.plugin, ...(input.panel !== undefined ? ['--panel', input.panel] : []), ...(input.editor !== undefined ? ['--editor', input.editor] : [])]) }
   async pluginCreate(input: PluginCreateInput): Promise<OrcaCall> { return this.call('plugin-create', pluginCreateArgs(input)) }
   async pluginShot(input: { plugin: string; panel?: string; editor?: string; statusBar?: boolean; window?: boolean; theme?: 'light' | 'dark'; width?: number; height?: number; act?: string; inPlace?: boolean; scenario?: string; out?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     if (typeof input.plugin !== 'string' || input.plugin.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-shot requires <plugin-key|dir>')
@@ -541,7 +542,6 @@ export class OrcaAdapter extends OrcaAdapterCore {
     flags.push(...this.remoteTargetFlags(input))
     return this.call('plugin-shot', flags)
   }
-
   // ---- W2127 B2 typed surface (flags verified against the archived 1.4.312 help) ----
 
   async terminalShow(input: { terminal?: string } = {}): Promise<OrcaCall> {

@@ -513,6 +513,17 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           if (typeof window !== 'string' || window.trim() === '') return fail('invalid-argument', 'window-focus requires a non-empty window string')
           return { ok: true, action, data: await deps.hub.windowFocus({ window }) }
         }
+        case 'plugin-open': {
+          if (args.confirm !== true) return fail('invalid-argument', 'plugin-open shows a plugin panel or opens a file in its editor (GUI state change) — pass confirm:true to proceed')
+          const plugin = args.plugin
+          const panel = args.panel
+          const editor = args.editor
+          if (typeof plugin !== 'string' || plugin.trim() === '') return fail('invalid-argument', 'plugin-open requires a non-empty plugin string')
+          if (panel !== undefined && (typeof panel !== 'string' || panel.trim() === '')) return fail('invalid-argument', 'plugin-open panel must be a non-empty string')
+          if (editor !== undefined && (typeof editor !== 'string' || editor.trim() === '')) return fail('invalid-argument', 'plugin-open editor must be a non-empty string')
+          if (panel !== undefined && editor !== undefined) return fail('invalid-argument', 'plugin-open accepts only one of panel or editor')
+          return { ok: true, action, data: await deps.hub.pluginOpen({ plugin, panel: panel as string | undefined, editor: editor as string | undefined }) }
+        }
         case 'plugin-shot': {
           if (args.confirm !== true) return fail('invalid-argument', 'plugin-shot ... — pass confirm:true to proceed')
           const plugin = requiredString(args, 'plugin')

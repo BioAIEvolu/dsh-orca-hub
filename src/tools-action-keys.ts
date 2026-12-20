@@ -353,6 +353,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'plugin-release-entry': ['dir'],
   'plugin-types': ['confirm', 'dir'],
   'plugin-dev-inspect': ['confirm', 'plugin'],
+  'plugin-open': ['confirm', 'editor', 'panel', 'plugin'],
   'plugin-shot': ['act', 'confirm', 'editor', 'environment', 'height', 'inPlace', 'out', 'pairingCode', 'panel', 'plugin', 'scenario', 'statusBar', 'theme', 'width', 'window'],
   'plugin-create': ['confirm', 'dir', 'id', 'name', 'publisher', 'template'],
   'speech-openai-key-status': ['environment', 'pairingCode'],
