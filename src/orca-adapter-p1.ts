@@ -378,6 +378,20 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('repo-show', ['--repo', repoSelector])
   }
 
+  async referenceAdd(input: { urls: string[] | string; worktree: string; referenceSite?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    const urls = Array.isArray(input.urls) ? input.urls : [input.urls]
+    if (urls.length === 0 || urls.some((url) => typeof url !== 'string' || url.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'reference-add requires at least one non-empty URL or Jira key')
+    }
+    if (!input.worktree || input.worktree.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'reference-add requires --worktree')
+    }
+    const flags: string[] = [...urls, '--worktree', input.worktree]
+    if (input.referenceSite) flags.push('--reference-site', input.referenceSite)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('reference-add', flags)
+  }
+
   // ---- W2127 B2 typed surface (flags verified against the archived 1.4.312 help) ----
 
   async terminalShow(input: { terminal?: string } = {}): Promise<OrcaCall> {

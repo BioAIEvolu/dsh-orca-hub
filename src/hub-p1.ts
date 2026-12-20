@@ -194,6 +194,10 @@ export class OrcaHubP1 extends OrcaHubCore {
     return (await this.adapter.repoShow(repoSelector)).result
   }
 
+  async referenceAdd(input: Parameters<OrcaAdapter['referenceAdd']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('reference-added', { ...input }, () => this.adapter.referenceAdd(input))
+  }
+
   async terminalShow(input: { terminal?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.terminalShow(input)).result
   }

@@ -283,6 +283,22 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           return { ok: true, action, data: await deps.hub.repoList() }
         case 'repo-show':
           return { ok: true, action, data: await deps.hub.repoShow(requiredString(args, 'repo')) }
+        case 'reference-add': {
+          if (args.confirm !== true) return fail('invalid-argument', 'reference-add ... — pass confirm:true to proceed')
+          const rawUrls = args.urls
+          const urls = typeof rawUrls === 'string'
+            ? (rawUrls.trim() === '' ? undefined : rawUrls)
+            : Array.isArray(rawUrls) && rawUrls.length > 0 && rawUrls.every((url) => typeof url === 'string' && url.trim() !== '')
+              ? rawUrls as string[]
+              : undefined
+          if (urls === undefined) return fail('invalid-argument', 'reference-add requires urls (a non-empty string or string array)')
+          return { ok: true, action, data: await deps.hub.referenceAdd({
+            urls,
+            worktree: requiredString(args, 'worktree'),
+            referenceSite: typedArg<string>(args, 'referenceSite', 'string', action),
+            ...remoteOf(args),
+          }) }
+        }
         // ---- W2127 B2 branches ----
         case 'terminal-show':
           return { ok: true, action, data: await deps.hub.terminalShow({ terminal: requiredString(args, 'terminal') }) }

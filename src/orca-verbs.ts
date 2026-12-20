@@ -357,6 +357,7 @@ export const ORCA_VERBS = {
   'workspace-cleanup-report': { group: 'workspace', verb: 'cleanup' },
   'reference-find': { group: 'reference', verb: 'find' },
   'reference-list': { group: 'reference', verb: 'list' },
+  'reference-add': { group: 'reference', verb: 'add' },
   'plugin-list': { group: 'plugin', verb: 'list' },
   'plugin-inspect': { group: 'plugin', verb: 'inspect' },
   'plugin-validate': { group: 'plugin', verb: 'validate' },
