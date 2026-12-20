@@ -75,6 +75,11 @@ export interface OrcaHubOptions extends OrcaAdapterOptions {
   statePath?: string | null
   /** Journal ring size (default 200). */
   journalMax?: number
+  /** W2443: worker-start defaults applied when the caller omits agent/model/effort —
+   * e.g. a routing model the hub's operator wants as the team default (the config
+   * lives in the profile patch). Explicit call values always win; unset fields
+   * fall through to the previous behavior (agent required, model/effort omitted). */
+  workerDefaults?: { agent?: string; model?: string; effort?: string }
 }
 
 export interface TaskRef {
@@ -279,7 +284,8 @@ export class OrcaHubCore {
     runId?: string
     taskId?: string
     spec?: string
-    agent: string
+    /** W2443: optional — resolved from workerDefaults.agent when omitted. */
+    agent?: string
     model?: string
     effort?: string
     worktree?: string
@@ -301,20 +307,23 @@ export class OrcaHubCore {
     pairingCode?: string
     environment?: string
   }): Promise<Record<string, unknown>> {
-    if (!input.agent || input.agent.trim() === '') throw new OrcaHubError('no-agent', 'startWorker requires agent')
+    // W2443: config defaults fill omitted fields — explicit call values always win.
+    const defaults = this.options.workerDefaults ?? {}
+    const agent = (input.agent ?? defaults.agent ?? '').trim()
+    if (!agent) throw new OrcaHubError('no-agent', 'startWorker requires agent (no config default set)')
     if (!input.taskId && !input.spec) throw new OrcaHubError('invalid-argument', 'startWorker requires taskId or spec')
     // W2420 defect 3 + W2428 P1-2: the hygiene line (shared with createTask via
     // withWorkerEnvHygiene) covers BOTH direct-spec starts and task-based starts
     // (the task content carries the same line, so task-based workers see it too).
     const spec = OrcaHubCore.withWorkerEnvHygiene(input.spec)
     const deps = Array.isArray(input.deps) ? JSON.stringify(input.deps) : input.deps
-    this.emitPlan('worker-started', { runId: input.runId, taskId: input.taskId, agent: input.agent, name: input.name })
+    this.emitPlan('worker-started', { runId: input.runId, taskId: input.taskId, agent, name: input.name })
     let call: OrcaCall
     let dispatchId: string | undefined
     let worker: Record<string, unknown> | undefined
     try {
       call = await this.adapter.workerStart({
-      run: input.runId, task: input.taskId, spec, agent: input.agent, model: input.model, effort: input.effort,
+      run: input.runId, task: input.taskId, spec, agent, model: input.model ?? defaults.model, effort: input.effort ?? defaults.effort,
       worktree: input.worktree, name: input.name, repo: input.repo, baseBranch: input.baseBranch, setup: input.setup,
       taskTitle: input.title, displayName: input.displayName, deps, parent: input.parent, keepOpen: input.keepOpen, timeoutMs: input.timeoutMs,
       item: input.item, on: input.on, retryOf: input.retryOf, for: input.for, comment: input.comment, pairingCode: input.pairingCode, environment: input.environment,
@@ -327,9 +336,9 @@ export class OrcaHubCore {
       ...call.result,
       ...worker,
       dispatchId,
-      agent: stringField(call.result, 'agent') ?? input.agent,
+      agent: stringField(call.result, 'agent') ?? agent,
     }
-    this.emit('worker-started', { runId: input.runId, taskId: input.taskId, agent: input.agent }, { ...call, result })
+    this.emit('worker-started', { runId: input.runId, taskId: input.taskId, agent }, { ...call, result })
     return result
   }
 
@@ -463,6 +472,12 @@ export class OrcaHubCore {
   /** W2110: the hub's own coordinator handle (check identifies its mailbox by it). */
   get senderHandle(): string | undefined {
     return this.adapter.senderHandle
+  }
+
+  /** W2443: the configured worker-start agent default (for the tool layer's
+   * optionality check); undefined when unset. */
+  get workerAgentDefault(): string | undefined {
+    return this.options.workerDefaults?.agent
   }
 
   listBindings(): OrcaRunBinding[] {

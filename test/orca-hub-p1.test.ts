@@ -736,6 +736,22 @@ test('W2108 B5：run-current 与 check 显式携带身份（--from / --terminal�
   assert.deepEqual(calls[1]!.args.slice(1), ['orchestration', 'check', '--terminal', 'term_x', '--json'])
 })
 
+
+test('W2443: tool layer — worker-start agent optional when the config default exists; required error without one', async () => {
+  // with config default: agent omitted → resolved through the hub
+  const hubD = createOrcaHub({ from: 'term_x', spawn: recordingSpawn([{ exitCode: 0, stdout: JSON.stringify({ ok: true, result: { dispatchId: 'ctx_t', state: 'ready', agent: 'codex' } }), stderr: '' }]).spawn, statePath: null, workerDefaults: { agent: 'codex', model: 'auto/kimi-k3.1-pro' } })
+  const handlerD = createOrcaHubHandler({ hub: hubD })
+  const ok = await handlerD({ action: 'worker-start', spec: 's' }) as { ok: boolean }
+  assert.equal(ok.ok, true, 'agent omitted but config default exists → starts')
+  // without a default: the same missing-agent error as before (no CLI spawn)
+  const hubN = createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null })
+  const handlerN = createOrcaHubHandler({ hub: hubN })
+  const refused = await handlerN({ action: 'worker-start', spec: 's' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(refused.ok, false)
+  assert.equal(refused.error.code, 'invalid-argument')
+  assert.match(refused.error.message, /worker-start requires agent/)
+})
+
 test('W2108：超长 payload 走 stdin（--body-file - / --spec-file -），无替代的 verb 预检拒绝', async () => {
   const { spawn, calls } = recordingSpawn()
   const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })

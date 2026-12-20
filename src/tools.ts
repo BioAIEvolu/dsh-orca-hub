@@ -111,11 +111,17 @@ export function createOrcaHubHandler(deps: HubToolDeps) {
           }) }
         case 'worker-start':
           if (args.on !== undefined && typeof args.on !== 'string') return fail('invalid-argument', 'worker-start --on must be a string server selector (help: --on <saved-environment>), not a boolean')
+          // W2443: agent is optional when the profile sets workerDefaults.agent —
+          // the hub resolves the config default; without one the same required error
+          // surfaces as before (fail-closed, no silent fallback).
+          if (typeof args.agent !== 'string' && typeof deps.hub.workerAgentDefault !== 'string') {
+            return fail('invalid-argument', 'worker-start requires agent (no config default set)')
+          }
           return { ok: true, action, data: await deps.hub.startWorker({
             runId: typeof args.runId === 'string' ? args.runId : undefined,
             taskId: typeof args.taskId === 'string' ? args.taskId : undefined,
             spec: typeof args.spec === 'string' ? args.spec : undefined,
-            agent: requiredString(args, 'agent'),
+            agent: typeof args.agent === 'string' ? args.agent : undefined,
             model: typeof args.model === 'string' ? args.model : undefined,
             effort: typeof args.effort === 'string' ? args.effort : undefined,
             worktree: typeof args.worktree === 'string' ? args.worktree : undefined,

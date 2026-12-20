@@ -149,3 +149,28 @@ test('W2428 P1-2: TASK creation carries the hygiene line too — task-based work
   const ws = calls2.find((c) => c.args.join(' ').includes('worker-start'))!
   assert.equal(ws.args.includes('--spec'), false, 'task-based start has no --spec — hygiene came from the task content')
 })
+
+test('W2443: worker-start defaults from config — agent/model/effort fill omitted fields; explicit values win; no default keeps the required error', async () => {
+  const { spawn, calls } = scriptSpawn({
+    'worker-start': { stdout: '{"ok":true,"result":{"dispatchId":"ctx_w2443","taskId":"task_d","state":"ready","agent":"codex"}}' },
+  })
+  const hub = createOrcaHub({ env: baseEnv, from: 'term_x', spawn, workerDefaults: { agent: 'codex', model: 'auto/kimi-k3.1-pro' } })
+  // agent omitted → config default codex; model omitted → config default auto/kimi-k3.1-pro
+  const w1 = await hub.startWorker({ taskId: 'task_d' })
+  const argv1 = calls[0]!.args.join(' ')
+  assert.ok(argv1.includes('--agent codex'), 'agent default applied')
+  assert.ok(argv1.includes('--model auto/kimi-k3.1-pro'), 'model default applied (kimi agent cannot take --model; codex can)')
+  // explicit values win
+  const w2 = await hub.startWorker({ taskId: 'task_d2', agent: 'claude', model: 'my-model', effort: 'high' })
+  const argv2 = calls[1]!.args.join(' ')
+  assert.ok(argv2.includes('--agent claude'), 'explicit agent wins')
+  assert.ok(argv2.includes('--model my-model'), 'explicit model wins')
+  assert.ok(argv2.includes('--effort high'), 'explicit effort wins')
+  // no config default + no agent → the same fail-closed error
+  const hub2 = createOrcaHub({ env: baseEnv, from: 'term_x', spawn })
+  await assert.rejects(() => hub2.startWorker({ taskId: 'task_x' }), (e: unknown) => (e as { code?: string }).code === 'no-agent')
+  // effort default applies when configured and not given
+  const hub3 = createOrcaHub({ env: baseEnv, from: 'term_x', spawn, workerDefaults: { agent: 'codex', effort: 'max' } })
+  await hub3.startWorker({ taskId: 'task_d3' })
+  assert.ok(calls[2]!.args.join(' ').includes('--effort max'), 'effort default applied')
+})
