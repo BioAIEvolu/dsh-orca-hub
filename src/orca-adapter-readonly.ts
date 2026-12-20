@@ -1,0 +1,339 @@
+import { OrcaAdapterEmulator } from './orca-adapter-emulator.ts'
+import { OrcaHubError } from './errors.ts'
+import type { OrcaCall } from './orca-adapter-core.ts'
+
+/** W2145 B3: read-only surface (15 commands: account/auth/artifacts/automations/bot/skills).
+ * Every flag verified against the archived 1.4.312 help in w2123-orca-full-cli.
+ * automations watch-pr is NOT wired: its help says it creates a one-shot automation
+ * ("runs once, on the first of them, and is then deleted") — a server-side effect,
+ * not a pure read, so it stays with the write-batch design. */
+const ACCOUNT_AGENTS: readonly string[] = ['claude', 'codex', 'opencode', 'devin', 'antigravity']
+const TRIGGER_SOURCES: readonly string[] = ['slack', 'github', 'linear']
+
+export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
+  async accountList(input: { agent?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.agent !== undefined) {
+      if (!ACCOUNT_AGENTS.includes(input.agent)) {
+        throw new OrcaHubError('invalid-argument', 'account-list --agent must be one of claude|codex|opencode|devin|antigravity')
+      }
+      flags.push('--agent', input.agent)
+    }
+    return this.call('account-list', flags)
+  }
+
+  async authStatus(): Promise<OrcaCall> {
+    return this.call('auth-status')
+  }
+
+  async artifactsList(input: { cursor?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.cursor) flags.push('--cursor', input.cursor)
+    // 裁剪记录（W2147 A3 更正）：--api-url 未接——Usage 行确有 <url> 取值形态（原「未标注
+    // 取值形态」说法有误），但 help 仅此一行、无语义说明（指向哪个 API、默认值、
+    // 对账号的作用域），按「只接有把握的形态」暂不接。
+    return this.call('artifacts-list', flags)
+  }
+
+  async automationsList(): Promise<OrcaCall> {
+    return this.call('automations-list')
+  }
+
+  async automationsRuns(input: { automationId?: string; limit?: number; cursor?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.automationId) flags.push('--id', input.automationId)
+    if (input.limit !== undefined) flags.push('--limit', String(input.limit))
+    if (input.cursor) flags.push('--cursor', input.cursor)
+    return this.call('automations-runs', flags)
+  }
+
+  async automationsShow(input: { automationId: string }): Promise<OrcaCall> {
+    if (!input.automationId) throw new OrcaHubError('invalid-argument', 'automations-show requires an automation id')
+    return this.call('automations-show', [input.automationId])
+  }
+
+  async automationsTriggerOptions(input: { bot?: string; source?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.bot) flags.push('--bot', input.bot)
+    if (input.source !== undefined) {
+      if (!TRIGGER_SOURCES.includes(input.source)) {
+        throw new OrcaHubError('invalid-argument', 'automations-trigger-options --source must be one of slack|github|linear')
+      }
+      flags.push('--source', input.source)
+    }
+    return this.call('automations-trigger-options', flags)
+  }
+
+  async botAsks(): Promise<OrcaCall> {
+    return this.call('bot-asks')
+  }
+
+  async botChats(input: { bot?: string; all?: boolean } = {}): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.bot) flags.push('--bot', input.bot)
+    if (input.all === true) flags.push('--all')
+    return this.call('bot-chats', flags)
+  }
+
+  async botConnectors(): Promise<OrcaCall> {
+    // 裁剪记录：--offer/--workspace 未接——--offer 会在聊天里放 Connect 卡片（对话副作用），
+    // --workspace 只与 --offer 连用；纯读形态只暴露无参调用。
+    return this.call('bot-connectors')
+  }
+
+  async botList(): Promise<OrcaCall> {
+    return this.call('bot-list')
+  }
+
+  async botTools(input: { bot?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.bot) flags.push('--bot', input.bot)
+    return this.call('bot-tools', flags)
+  }
+
+  async skillsGet(input: { topic: string; full?: boolean; reference?: string; references?: boolean }): Promise<OrcaCall> {
+    if (!input.topic) throw new OrcaHubError('invalid-argument', 'skills-get requires a topic')
+    // help 形态：[--full | --reference <name>] 互斥；--references 独立列出参考名。
+    if (input.full === true && input.reference !== undefined) {
+      throw new OrcaHubError('invalid-argument', 'skills-get --full and --reference are exclusive (help: [--full | --reference <name>])')
+    }
+    const flags: string[] = [input.topic]
+    if (input.full === true) flags.push('--full')
+    else if (input.reference !== undefined) flags.push('--reference', input.reference)
+    if (input.references === true) flags.push('--references')
+    return this.call('skills-get', flags)
+  }
+
+  async skillsInstalled(): Promise<OrcaCall> {
+    return this.call('skills-installed')
+  }
+
+  async skillsList(): Promise<OrcaCall> {
+    return this.call('skills-list')
+  }
+
+  // ---- W2260 B1: local pure reads (12; verified against the archived 1.4.312
+  // help in w2124-orca-full-cli). No confirm, no secrets, no ledger. Remote
+  // targeting flags (--pairing-code/--environment) ride the diagnostics/mcp/
+  // terminal-daemon/cookie commands; vm-recipe-doctor NEVER offers
+  // --provision/--connect (trimmed, plan §B1); environment-list's own CLI
+  // rejects --environment/--pairing-code ("there is no other host that could
+  // answer") so we simply never forward them.
+
+
+  async windowList(): Promise<OrcaCall> {
+    return this.call('window-list')
+  }
+
+  async diagnosticsMemory(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    return this.call('diagnostics-memory', this.remoteTargetFlags(input))
+  }
+
+  async mcpList(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    return this.call('mcp-list', this.remoteTargetFlags(input))
+  }
+
+  async vmRecipeDoctor(input: { recipeId: string; repoPath?: string }): Promise<OrcaCall> {
+    if (!input.recipeId) throw new OrcaHubError('invalid-argument', 'vm-recipe-doctor requires <recipe-id>')
+    // 裁剪记录（W2260 B1 派单）：--provision/--connect 不接——B1 是纯读批次，两个 flag
+    // 都会触发环境配置/连接副作用，键表不声明、守卫显式拒绝。
+    const flags: string[] = ['doctor', input.recipeId]
+    if (input.repoPath) flags.push('--repo-path', input.repoPath)
+    return this.call('vm-recipe-doctor', flags)
+  }
+
+  async terminalDaemonStatus(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    return this.call('terminal-daemon-status', this.remoteTargetFlags(input))
+  }
+
+  async cookieSources(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    // 只列浏览器/profile 来源，不读 cookie 值（help: "List installed browsers and
+    // profiles available for cookie import"）——cookie 值读取属未接的安全敏感面。
+    return this.call('cookie-sources', this.remoteTargetFlags(input))
+  }
+
+  async ports(input: { worktree?: string; all?: boolean; pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    // W2263 建议2：help Options 里 ports 也列了 --pairing-code/--environment（Usage 行
+    // 只写 [--worktree] [--all]）——照其余四条补上远端目标 flags。
+    const flags: string[] = this.remoteTargetFlags(input)
+    if (input.worktree) flags.push('--worktree', input.worktree)
+    if (input.all === true) flags.push('--all')
+    return this.call('ports', flags)
+  }
+
+  async hostList(input: { includeWsl?: boolean } = {}): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.includeWsl === true) flags.push('--include-wsl')
+    return this.call('host-list', flags)
+  }
+
+  async serveServiceStatus(): Promise<OrcaCall> {
+    return this.call('serve-service-status', ['status'])
+  }
+
+  async environmentList(): Promise<OrcaCall> {
+    return this.call('environment-list')
+  }
+
+  async environmentShow(input: { environment: string }): Promise<OrcaCall> {
+    if (!input.environment) throw new OrcaHubError('invalid-argument', 'environment-show requires --environment <selector>')
+    return this.call('environment-show', ['--environment', input.environment])
+  }
+
+  async profileStateExports(input: { profileId?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = ['exports']
+    if (input.profileId) flags.push('--profile-id', input.profileId)
+    return this.call('profile-state-exports', flags)
+  }
+  // W2335 B2 T1 余量（19 条外部/GUI 只读）。W2372：两段命令的 flags 不带子命令词、
+  // 三段命令的 flags 只带第三段（B1 口径）；plugin-release-entry 补必填 <dir> 位置参数、
+  // reference-find 的 --worktree/--repo 二选一（help 明示 either-or）。。W2372：两段命令的 flags 不带子命令词、
+  // 三段命令的 flags 只带第三段（B1 口径）；plugin-release-entry 补必填 <dir> 位置参数、
+  // reference-find 的 --worktree/--repo 二选一（help 明示 either-or）。
+
+  async vmEnvDoctor(input: { path?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = ['doctor']
+    if (input.path) flags.push('--path', input.path)
+    return this.call('vm-env-doctor', flags)
+  }
+
+  async tabProfileList(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = ['list']
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('tab-profile-list', flags)
+  }
+
+  async tabProfileShow(input: { page: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    const flags: string[] = ['show', '--page', input.page]
+    if (input.worktree) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('tab-profile-show', flags)
+  }
+
+  async pairDevices(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    // W2372: 'pair devices' is a two-segment command — call() already emits
+    // [pair, devices] from the verb table, so the flags carry nothing extra.
+    return this.call('pair-devices', this.remoteTargetFlags(input))
+  }
+
+  async search(input: { query: string; scope?: string; fresh?: boolean; limit?: number; cursor?: string; agent?: string; path?: string; since?: string; sort?: string; debug?: boolean; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    const flags: string[] = [input.query]
+    if (input.scope) flags.push('--scope', input.scope)
+    if (input.fresh === true) flags.push('--fresh')
+    if (input.limit !== undefined) flags.push('--limit', String(input.limit))
+    if (input.cursor) flags.push('--cursor', input.cursor)
+    if (input.agent) flags.push('--agent', input.agent)
+    if (input.path) flags.push('--path', input.path)
+    if (input.since) flags.push('--since', input.since)
+    if (input.sort) flags.push('--sort', input.sort)
+    if (input.debug === true) flags.push('--debug')
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('search', flags)
+  }
+
+  async environmentStatus(input: { environment: string }): Promise<OrcaCall> {
+    if (!input.environment) throw new OrcaHubError('invalid-argument', 'environment-status requires --environment')
+    // W2372: 'environment status' is two segments — no duplicated verb word.
+    return this.call('environment-status', ['--environment', input.environment])
+  }
+
+  async workspaceCleanupPreview(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = ['preview']
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('workspace-cleanup-preview', flags)
+  }
+
+  async workspaceCleanupReport(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = ['report']
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('workspace-cleanup-report', flags)
+  }
+
+  async referenceFind(input: { query: string; worktree?: string; repo?: string; includeArchived?: boolean; limit?: number; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    // W2372: 'reference find <query>' is two segments — no duplicated verb word;
+    // help declares [--worktree <selector>|--repo <selector>] as either-or, so
+    // passing both is refused here before it can reach the CLI.
+    if (input.worktree && input.repo) {
+      throw new OrcaHubError('invalid-argument', 'reference-find takes --worktree or --repo (either-or per help); pass one')
+    }
+    const flags: string[] = [input.query]
+    if (input.worktree) flags.push('--worktree', input.worktree)
+    if (input.repo) flags.push('--repo', input.repo)
+    if (input.includeArchived === true) flags.push('--include-archived')
+    if (input.limit !== undefined) flags.push('--limit', String(input.limit))
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('reference-find', flags)
+  }
+
+  async referenceList(input: { worktree: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (!input.worktree) throw new OrcaHubError('invalid-argument', 'reference-list requires --worktree')
+    // W2372: 'reference list --worktree <sel>' is two segments — no duplicated verb word.
+    const flags: string[] = ['--worktree', input.worktree]
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('reference-list', flags)
+  }
+
+  async pluginList(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    // W2372: 'plugin list' is two segments — no duplicated verb word.
+    return this.call('plugin-list', this.remoteTargetFlags(input))
+  }
+
+  async pluginInspect(input: { path: string }): Promise<OrcaCall> {
+    // W2372: 'plugin inspect <dir>' is two segments — no duplicated verb word.
+    return this.call('plugin-inspect', [input.path])
+  }
+
+  async pluginValidate(input: { path: string }): Promise<OrcaCall> {
+    // W2372: 'plugin validate <dir>' is two segments — no duplicated verb word.
+    return this.call('plugin-validate', [input.path])
+  }
+
+  async pluginCatalogList(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    // W2372: 'plugin catalog list' is three segments — verb table carries
+    // [plugin, catalog] and the flags carry the third word only (B1 convention).
+    const flags: string[] = ['list']
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('plugin-catalog-list', flags)
+  }
+
+  async pluginReleaseEntry(input: { dir: string }): Promise<OrcaCall> {
+    // W2372: help Usage is 'orca plugin release-entry <dir>' — the directory is a
+    // REQUIRED positional argument (real CLI refuses without it, invalid_argument).
+    // W2381: no remote-target flags — the CLI refuses them outright ("does not
+    // retarget orca plugin release-entry; it works on local files"), so the key
+    // table no longer declares environment/pairingCode for this action either.
+    if (!input.dir || !input.dir.trim()) throw new OrcaHubError('invalid-argument', 'plugin-release-entry requires <dir>')
+    return this.call('plugin-release-entry', [input.dir])
+  }
+
+  async speechOpenaiKeyStatus(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = ['status']
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('speech-openai-key-status', flags)
+  }
+
+  async botImportSources(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    // W2372: 'bot import sources' is three segments — verb table carries
+    // [bot, import] and the flags carry the third word only (B1 convention).
+    const flags: string[] = ['sources']
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('bot-import-sources', flags)
+  }
+
+  async botImportRead(input: { path: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    // W2372: 'bot import read <file|folder|->' is three segments — verb table
+    // carries [bot, import] and the flags carry the third word plus the path.
+    const flags: string[] = ['read', input.path]
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('bot-import-read', flags)
+  }
+
+  async botGoogleSetupShow(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    // W2372: 'bot google-setup show' is three segments — verb table carries
+    // [bot, google-setup] and the flags carry the third word only (B1 convention).
+    const flags: string[] = ['show']
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('bot-google-setup-show', flags)
+  }
+
+}

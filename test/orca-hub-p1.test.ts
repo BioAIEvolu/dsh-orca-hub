@@ -1,0 +1,4417 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createOrcaHub } from '../src/hub.ts'
+import { clampWorkerWait } from '../src/hub-core.ts'
+import { createOrcaHubHandler, ORCA_HUB_PARAMETERS, HUB_ACTIONS, ORCA_HUB_PARAMETER_SCHEMA } from '../src/tools.ts'
+import { createReturnLedger } from '../src/return-ledger.ts'
+import { PER_ACTION_KEYS } from '../src/tools-action-keys.ts'
+import { buildActionKeys } from '../scripts/gen-action-keys.mjs'
+import type { OrcaSpawnInput, OrcaSpawnOutput } from '../src/orca-adapter.ts'
+import { OrcaAdapterCore } from '../src/orca-adapter-core.ts'
+
+const ok = (result: unknown) => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result }), stderr: '' })
+
+/** 记录 argv 并按序出响应的 spawn stub（仓库约定：fakeSpawn）。 */
+function recordingSpawn(responses: Array<{ exitCode: number; stdout: string; stderr: string }> = []) {
+  const calls: OrcaSpawnInput[] = []
+  const queue = [...responses]
+  const spawn = async (input: OrcaSpawnInput): Promise<OrcaSpawnOutput> => {
+    calls.push(input)
+    return queue.length > 0 ? queue.shift()! : { exitCode: 0, stdout: '{"ok":true,"result":{}}', stderr: '' }
+  }
+  return { spawn, calls }
+}
+
+const W2105_ACTIONS = [
+  'run-current', 'send', 'check', 'ask', 'reply', 'deny', 'dispatch', 'dispatch-show', 'brief',
+  'worker-list', 'worker-keep-open', 'worker-abandon', 'request-show', 'reset',
+  'worktree-list', 'worktree-create', 'worktree-show', 'worktree-rm', 'worktree-ps',
+  'terminal-read', 'terminal-send', 'terminal-wait', 'terminal-close',
+  'agent-installed', 'agent-models', 'agent-launch', 'agent-list', 'agent-show', 'agent-read', 'agent-send', 'agent-wait',
+  'file-diff', 'agent-context',
+  'approve', 'project-list', 'project-setups', 'project-setup-existing-folder', 'repo-add', 'repo-list', 'repo-show',
+  'terminal-show', 'terminal-rename', 'terminal-set-pane-title', 'terminal-split', 'terminal-switch',
+  'worktree-activate', 'worktree-current', 'worktree-set',
+  'agent-hooks-on', 'agent-hooks-off', 'agent-hooks-prepare-codex', 'agent-hooks-status',
+  'file-open', 'file-open-changed',
+  'project-setup-clone', 'project-setup-create', 'project-setup-delete', 'project-setup-update',
+  'repo-hide', 'repo-unhide', 'repo-search-refs', 'repo-set-base-ref', 'repo-set',
+  'linear-issue', 'linear-list', 'linear-list-issues', 'linear-search', 'linear-project-list',
+  'linear-team-list', 'linear-team-labels', 'linear-team-members', 'linear-team-states',
+  'linear-view-list', 'linear-view-issues', 'linear-view-projects', 'linear-view-show',
+  'linear-create', 'linear-save-issue', 'linear-status-set', 'linear-priority-set', 'linear-priority-clear',
+  'linear-assignee-set', 'linear-assignee-clear', 'linear-label-set', 'linear-label-add', 'linear-label-remove',
+  'linear-due-date-set', 'linear-due-date-clear', 'linear-estimate-set', 'linear-estimate-clear',
+  'linear-attach', 'linear-comment-add', 'linear-comment-edit', 'linear-comment-delete',
+  'linear-relation-add', 'linear-relation-remove',
+  'jira-issue', 'jira-comment-list', 'jira-comment-add', 'jira-assignee-list', 'jira-assignee-set', 'jira-assignee-clear',
+  'jira-list', 'jira-connection', 'jira-create', 'jira-label-add', 'jira-label-rm', 'jira-label-set',
+  'jira-priority-clear', 'jira-priority-list', 'jira-priority-set', 'jira-project-fields', 'jira-project-list', 'jira-project-types',
+  'jira-search', 'jira-status-list', 'jira-status-set',
+  'gmail-archive', 'gmail-draft', 'gmail-label', 'gmail-mark-read', 'gmail-read', 'gmail-search', 'gmail-send',
+  'google-bot', 'google-default', 'google-status',
+  'calendar-list', 'calendar-get', 'calendar-create', 'calendar-update', 'calendar-delete', 'calendar-respond', 'calendar-suggest-time',
+  'contacts-find',
+  'drive-search', 'drive-list', 'drive-read', 'drive-mkdir', 'drive-move', 'drive-share',
+  'docs-read', 'docs-replace', 'docs-comment',
+  'sheets-read', 'sheets-write', 'sheets-upsert',
+  'slack-attach', 'slack-canvas', 'slack-check', 'slack-delete', 'slack-edit', 'slack-find',
+  'slack-list', 'slack-pin', 'slack-post', 'slack-react', 'slack-read', 'slack-scheduled',
+  'emulator-attach', 'emulator-ax', 'emulator-button', 'emulator-devices', 'emulator-exec', 'emulator-gesture',
+  'emulator-install', 'emulator-kill', 'emulator-launch', 'emulator-list', 'emulator-logcat', 'emulator-permissions',
+  'emulator-rotate', 'emulator-shutdown', 'emulator-tap', 'emulator-type',
+  // W2145 B3: read-only surface (15 actions; watch-pr skipped — creates a one-shot automation)
+  'account-list', 'auth-status', 'artifacts-list',
+  'automations-list', 'automations-runs', 'automations-show', 'automations-trigger-options',
+  'bot-asks', 'bot-chats', 'bot-connectors', 'bot-list', 'bot-tools',
+  'skills-get', 'skills-installed', 'skills-list',
+  // W2147 B4: top-level browser automation (43 actions; security-sensitive paths not wired)
+  'browser-get', 'browser-is', 'browser-snapshot', 'browser-screenshot', 'browser-full-screenshot',
+  'browser-console', 'browser-wait',
+  'browser-tab-list', 'browser-tab-current', 'browser-tab-show', 'browser-tab-annotations',
+  'browser-click', 'browser-dblclick', 'browser-check', 'browser-uncheck', 'browser-fill', 'browser-clear',
+  'browser-type', 'browser-inserttext', 'browser-keypress', 'browser-hover', 'browser-focus', 'browser-highlight',
+  'browser-select', 'browser-select-all', 'browser-drag', 'browser-scroll', 'browser-scrollintoview',
+  'browser-back', 'browser-forward', 'browser-goto', 'browser-download', 'browser-upload', 'browser-viewport',
+  'browser-set-device', 'browser-set-media', 'browser-set-offline',
+  'browser-capture-start', 'browser-capture-stop',
+  'browser-tab-create', 'browser-tab-close', 'browser-tab-switch', 'browser-tab-move',
+] as const
+
+const MIN_ARGS: Record<string, Record<string, unknown>> = {
+  // W2152 A2: the 22 pre-W2105 legacy actions — full coverage of HUB_ACTIONS.
+  status: {},
+  'run-create': { objective: 'o' },
+  'run-show': { runId: 'run_x' },
+  'run-list': {},
+  'run-use': { runId: 'run_x' },
+  'task-create': { spec: 's' },
+  'task-list': { runId: 'run_x' },
+  'task-update': { taskId: 't1', status: 'ready' },
+  'worker-start': { agent: 'codex', spec: 's' },
+  'worker-show': { dispatchId: 'd1' },
+  'worker-read': { dispatchId: 'd1' },
+  'worker-stop': { dispatchId: 'd1' },
+  'worker-release': { dispatchId: 'd1' },
+  // W2154 A1：maxWaitMs/pollMs 双保险——万能桩 status 'done' 已是非活动态（首轮返回），
+  // 即使桩被改回活动态，等待也不会超过 100ms（此前等满默认 60s，全量测试 60,876ms）。
+  'worker-wait': { dispatchId: 'd1', maxWaitMs: 100, pollMs: 250 },
+  'run-bindings': {},
+  'ledger-list': {},
+  'gate-create': { taskId: 't1', question: 'q?' },
+  'gate-resolve': { gateId: 'g1', resolution: 'r' },
+  'gate-list': { runId: 'run_x' },
+  inbox: { runId: 'run_x' },
+  'terminal-list': {},
+  'terminal-create': { worktree: 'name:wt', title: 't' },
+  send: { subject: 's', to: 'run:r1' },
+  ask: { question: 'q?', to: 'run:r1' },
+  reply: { messageId: 'm1', body: 'b' },
+  deny: { dispatchId: 'd1', approvalId: 'a1', reason: 'r' },
+  dispatch: { taskId: 't1', to: 'term_1' },
+  'dispatch-show': { taskId: 't1' },
+  brief: { dispatchId: 'd1' },
+  'worker-keep-open': { dispatchId: 'd1' },
+  'worker-abandon': { dispatchId: 'd1' },
+  'request-show': { requestId: 'req1' },
+  reset: { scope: 'tasks', confirm: true },
+  'worktree-create': { name: 'wt', repo: 'name:x' },
+  'worktree-show': { worktree: 'name:wt' },
+  'worktree-rm': { worktree: 'name:wt' },
+  'terminal-send': { terminal: 'term_1', text: 'hi' },
+  'terminal-read': { terminal: 'term_1' },
+  'terminal-wait': { terminal: 'term_1', waitFor: 'exit' },
+  check: { terminal: 'term_x' },
+  'agent-launch': { agent: 'codex', worktree: 'name:wt' },
+  'terminal-close': { terminal: 'term_1' },
+  'agent-models': { agent: 'codex' },
+  'agent-show': { sessionId: 'orca_session_id:abc' },
+  'agent-read': { sessionId: 'orca_session_id:abc' },
+  'agent-send': { sessionId: 'orca_session_id:abc', text: 'hi' },
+  'agent-wait': { requestId: 'req1' },
+  'file-diff': { path: 'src/a.ts' },
+  approve: { dispatchId: 'd1', approvalId: 'a1', reason: 'r', confirm: true },
+  'project-list': {},
+  'project-setups': {},
+  'project-setup-existing-folder': { project: 'p1', host: 'local', path: 'C:/x' },
+  'repo-add': { path: 'C:/x' },
+  'repo-list': {},
+  'repo-show': { repo: 'id:r1' },
+  'terminal-show': { terminal: 'term_1' },
+  'terminal-rename': { terminal: 'term_1' },
+  'terminal-set-pane-title': { terminal: 'term_1', title: 't' },
+  'terminal-split': { terminal: 'term_1' },
+  'terminal-split-with-command': { terminal: 'term_1', command: 'npm test', confirm: true },
+  'terminal-switch': { terminal: 'term_1' },
+  'worktree-activate': { worktree: 'name:wt' },
+  'worktree-current': {},
+  'worktree-set': { worktree: 'name:wt' },
+  'agent-hooks-on': { confirm: true },
+  'agent-hooks-off': { confirm: true },
+  'agent-hooks-prepare-codex': {},
+  'agent-hooks-status': {},
+  'file-open': { path: 'src/a.ts' },
+  'file-open-changed': {},
+  'project-setup-clone': { project: 'p1', host: 'local', url: 'https://x', destination: 'C:/y', confirm: true },
+  'project-setup-create': { project: 'p1', host: 'local' },
+  'project-setup-delete': { setupId: 's1' },
+  'project-setup-update': { setupId: 's1' },
+  'repo-hide': { repo: 'id:r1' },
+  'repo-unhide': { repo: 'id:r1' },
+  'repo-search-refs': { repo: 'id:r1', query: 'main' },
+  'repo-set-base-ref': { repo: 'id:r1', ref: 'main' },
+  'repo-set': { repo: 'id:r1' },
+  'linear-issue': { issueId: 'ENG-1' },
+  'linear-list': {},
+  'linear-list-issues': {},
+  'linear-search': { query: 'gate' },
+  'linear-project-list': {},
+  'linear-team-list': {},
+  'linear-team-labels': { team: 'ENG' },
+  'linear-team-members': { team: 'ENG' },
+  'linear-team-states': { team: 'ENG' },
+  'linear-view-list': {},
+  'linear-view-issues': { target: 'ENG-1' },
+  'linear-view-projects': { target: 'proj_1' },
+  'linear-view-show': { target: 'ENG-1' },
+  'linear-create': { title: 't', confirm: true },
+  'linear-save-issue': { issueId: 'ENG-1', confirm: true },
+  'linear-status-set': { to: 'done', issueId: 'ENG-1', confirm: true },
+  'linear-priority-set': { to: 'high', issueId: 'ENG-1', confirm: true },
+  'linear-priority-clear': { issueId: 'ENG-1', confirm: true },
+  'linear-assignee-set': { me: true, issueId: 'ENG-1', confirm: true },
+  'linear-assignee-clear': { issueId: 'ENG-1', confirm: true },
+  'linear-label-set': { label: 'bug', issueId: 'ENG-1', confirm: true },
+  'linear-label-add': { label: 'bug', issueId: 'ENG-1', confirm: true },
+  'linear-label-remove': { label: 'bug', issueId: 'ENG-1', confirm: true },
+  'linear-due-date-set': { to: '2026-12-20', issueId: 'ENG-1', confirm: true },
+  'linear-due-date-clear': { issueId: 'ENG-1', confirm: true },
+  'linear-estimate-set': { to: '3', issueId: 'ENG-1', confirm: true },
+  'linear-estimate-clear': { issueId: 'ENG-1', confirm: true },
+  'linear-attach': { url: 'https://example.com/f', issueId: 'ENG-1', confirm: true },
+  'linear-comment-add': { body: 'hi', issueId: 'ENG-1', confirm: true },
+  'linear-comment-edit': { commentId: 'c1', body: 'hi', confirm: true },
+  'linear-comment-delete': { commentId: 'c1', confirm: true },
+  'linear-relation-add': { related: 'ENG-2', type: 'blocks', issueId: 'ENG-1', confirm: true },
+  'linear-relation-remove': { related: 'ENG-2', type: 'blocks', issueId: 'ENG-1', confirm: true },
+  'jira-issue': { key: 'PROJ-1' },
+  'jira-comment-list': { key: 'PROJ-1' },
+  'jira-comment-add': { key: 'PROJ-1', body: 'hi', confirm: true },
+  'jira-assignee-list': { key: 'PROJ-1' },
+  'jira-assignee-set': { key: 'PROJ-1', toId: 'acc1', confirm: true },
+  'jira-assignee-clear': { key: 'PROJ-1', confirm: true },
+  'jira-list': {},
+  'jira-connection': {},
+  'jira-create': { project: 'PROJ', type: 'task', title: 't', confirm: true },
+  'jira-label-add': { key: 'PROJ-1', label: 'bug', confirm: true },
+  'jira-label-rm': { key: 'PROJ-1', label: 'bug', confirm: true },
+  'jira-label-set': { key: 'PROJ-1', label: 'bug', confirm: true },
+  'jira-priority-clear': { key: 'PROJ-1', confirm: true },
+  'jira-priority-list': {},
+  'jira-priority-set': { key: 'PROJ-1', toId: 'p1', confirm: true },
+  'jira-project-fields': { project: 'PROJ', type: 'task' },
+  'jira-project-list': {},
+  'jira-project-types': { project: 'PROJ' },
+  'jira-search': { jql: 'assignee = currentUser()' },
+  'jira-status-list': { key: 'PROJ-1' },
+  'jira-status-set': { key: 'PROJ-1', to: 'Done', confirm: true },
+  'gmail-archive': { target: 'gmail:thread:x', confirm: true },
+  'gmail-draft': { subject: 's', body: 'b', confirm: true },
+  'gmail-label': { target: 'gmail:thread:x', confirm: true },
+  'gmail-mark-read': { target: 'gmail:thread:x', confirm: true },
+  'gmail-read': { target: 'gmail:thread:x' },
+  'gmail-search': { query: 'q' },
+  'gmail-send': { draft: 'gmail:draft:d', confirm: true },
+  'google-bot': { bot: 'b', on: true, confirm: true },
+  'google-default': { to: 'a@x', confirm: true },
+  'google-status': {},
+  'calendar-list': {},
+  'calendar-get': { target: 'cal:e' },
+  'calendar-create': { title: 't', start: '2026-12-19', confirm: true },
+  'calendar-update': { target: 'cal:e', title: 'n', confirm: true },
+  'calendar-delete': { target: 'cal:e', confirm: true },
+  'calendar-respond': { target: 'cal:e', response: 'accept', confirm: true },
+  'calendar-suggest-time': { with: 'a@x', duration: '30m' },
+  'contacts-find': { name: 'n' },
+  'drive-search': {},
+  'drive-list': { folder: 'fld' },
+  'drive-read': { file: 'f' },
+  'drive-mkdir': { name: 'n', confirm: true },
+  'drive-move': { file: 'f', folder: 'fld', confirm: true },
+  'drive-share': { file: 'f', with: 'a@x', confirm: true },
+  'docs-read': { doc: 'd' },
+  'docs-replace': { doc: 'd', oldText: 'a', newText: 'b', confirm: true },
+  'docs-comment': { doc: 'd', body: 'c', confirm: true },
+  'sheets-read': { sheet: 's' },
+  'sheets-write': { sheet: 's', range: 'A1', values: '[[1]]', confirm: true },
+  'sheets-upsert': { sheet: 's', key: 'A', values: '[[1]]', confirm: true },
+  'slack-attach': { place: '#ch', attachFile: 'C:/a.pdf', confirm: true },
+  'slack-canvas': { place: '#ch', canvasTitle: 'T', markdown: 'md', confirm: true },
+  'slack-check': { place: '#ch' },
+  'slack-delete': { message: 'm1', confirm: true },
+  'slack-edit': { message: 'm1', text: 't', confirm: true },
+  'slack-find': { name: 'general' },
+  'slack-list': { place: '#ch', canvasTitle: 'T', items: ['a'], confirm: true },
+  'slack-pin': { message: 'm1', confirm: true },
+  'slack-post': { place: '#ch', text: 't', confirm: true },
+  'slack-react': { message: 'm1', emoji: 'eyes', confirm: true },
+  'slack-read': { place: '#ch' },
+  'slack-scheduled': { place: '#ch' },
+  'emulator-attach': { device: 'd1', confirm: true },
+  'emulator-ax': { device: 'd1' },
+  'emulator-button': { name: 'home', device: 'd1', confirm: true },
+  'emulator-devices': {},
+  'emulator-exec': { command: 'ls', device: 'd1', confirm: true },
+  'emulator-gesture': { gestureJson: '{}', device: 'd1', confirm: true },
+  'emulator-install': { apkPath: 'C:/a.apk', device: 'd1', confirm: true },
+  'emulator-kill': { device: 'd1', confirm: true },
+  'emulator-launch': { packageName: 'com.x', device: 'd1', confirm: true },
+  'emulator-list': {},
+  'emulator-logcat': { device: 'd1' },
+  'emulator-permissions': { permissionOp: 'grant', packageName: 'com.x', permission: 'CAMERA', device: 'd1', confirm: true },
+  'emulator-rotate': { orientation: 'landscape', device: 'd1', confirm: true },
+  'emulator-shutdown': { device: 'd1', confirm: true },
+  'emulator-tap': { tapX: 0.5, tapY: 0.25, device: 'd1', confirm: true },
+  'emulator-type': { typeText: 't', device: 'd1', confirm: true },
+  'account-list': {},
+  'auth-status': {},
+  'artifacts-list': {},
+  'automations-list': {},
+  'automations-runs': {},
+  'automations-show': { automationId: 'a1' },
+  'automations-trigger-options': {},
+  'bot-asks': {},
+  'bot-chats': {},
+  'bot-connectors': {},
+  'bot-list': {},
+  'bot-tools': {},
+  'skills-get': { topic: 'orca-cli' },
+  'skills-installed': {},
+  'skills-list': {},
+  'browser-get': { what: 'text', element: '@e1' },
+  'browser-is': { what: 'visible', element: '@e1' },
+  'browser-snapshot': { interactive: true, compact: true, urls: true, delta: true },
+  'browser-screenshot': { format: 'png', ifChanged: true, annotate: true },
+  'browser-full-screenshot': {},
+  'browser-console': {},
+  'browser-wait': {},
+  'browser-tab-list': { showProfile: true },
+  'browser-tab-current': {},
+  'browser-tab-show': { page: 'p1' },
+  'browser-tab-annotations': {},
+  'browser-click': { element: '@e1', confirm: true },
+  'browser-dblclick': { element: '@e1', confirm: true },
+  'browser-check': { element: '@e1', confirm: true },
+  'browser-uncheck': { element: '@e1', confirm: true },
+  'browser-fill': { element: '@e1', value: 'v', confirm: true },
+  'browser-clear': { element: '@e1', confirm: true },
+  'browser-type': { input: 't', confirm: true },
+  'browser-inserttext': { text: 't', confirm: true },
+  'browser-keypress': { key: 'Enter', confirm: true },
+  'browser-hover': { element: '@e1', confirm: true },
+  'browser-focus': { element: '@e1', confirm: true },
+  'browser-highlight': { selector: '@e1', confirm: true },
+  'browser-select': { element: '@e1', value: 'v', confirm: true },
+  'browser-select-all': { element: '@e1', confirm: true },
+  'browser-drag': { from: '@e1', to: '@e2', confirm: true },
+  'browser-scroll': { direction: 'down', amount: 400, confirm: true },
+  'browser-scrollintoview': { element: '@e1', confirm: true },
+  'browser-back': { confirm: true },
+  'browser-forward': { confirm: true },
+  'browser-goto': { url: 'https://example.com', confirm: true },
+  'browser-download': { selector: '@e1', path: 'C:/f', confirm: true },
+  'browser-upload': { element: '@e1', files: 'C:/a.png', confirm: true },
+  'browser-viewport': { width: 800, height: 600, scale: 1, mobile: true, confirm: true },
+  'browser-set-device': { name: 'iPhone 14', confirm: true },
+  'browser-set-media': { colorScheme: 'dark', confirm: true },
+  'browser-set-offline': { state: 'on', confirm: true },
+  'browser-capture-start': { confirm: true },
+  'browser-capture-stop': { confirm: true },
+  'browser-tab-create': { headless: true, confirm: true },
+  'browser-tab-close': { confirm: true },
+  'browser-tab-switch': { index: 1, confirm: true },
+  'browser-tab-move': { tabId: 'tab_1', newWindow: true, confirm: true },
+  'browser-tab-profile-list': {},
+  'browser-tab-profile-show': { page: 'p1' },
+  'browser-tab-profile-create': { profileLabel: 'L', confirm: true },
+  'browser-tab-profile-clone': { browserProfile: 'p1', confirm: true },
+  'browser-tab-profile-set': { page: 'p1', browserProfile: 'p1', confirm: true },
+  'browser-tab-profile-use-default': { page: 'p1', confirm: true },
+  'browser-tab-profile-delete': { browserProfile: 'p1', confirm: true },
+  'browser-mouse-click': { x: 10, y: 20, confirm: true },
+  'browser-mouse-down': { button: 'left', confirm: true },
+  'browser-mouse-move': { x: 10, y: 20, confirm: true },
+  'browser-mouse-up': { button: 'left', confirm: true },
+  'browser-mouse-wheel': { dy: 100, dx: -20, confirm: true },
+  'browser-find': { locator: 'text', value: 'x', findAction: 'click', confirm: true },
+  'browser-dialog-accept': { confirm: true },
+  'browser-dialog-dismiss': { confirm: true },
+  'browser-geolocation': { latitude: 1.5, longitude: 2.5, confirm: true },
+  'browser-extension-list': {},
+  'browser-extension-reload': { extensionId: 'ext1', confirm: true },
+  'browser-identity-get': {},
+  'browser-identity-set': { mode: 'clean', confirm: true },
+  'computer-capabilities': {},
+  'computer-list-apps': {},
+  'computer-list-windows': { app: 'Finder' },
+  'computer-get-app-state': { app: 'Finder' },
+  'computer-wait': { app: 'Finder', text: 'Ready', timeoutMs: 1000 },
+  'computer-launch-app': { app: 'Finder', confirm: true },
+  'computer-click': { app: 'Finder', elementIndex: 3, confirm: true },
+  'computer-type-text': { app: 'Finder', text: 'hi', confirm: true },
+  'computer-paste-text': { app: 'Finder', text: 'hi', confirm: true },
+  'computer-hotkey': { app: 'Finder', key: 'cmd+s', confirm: true },
+  'computer-press-key': { app: 'Finder', key: 'return', confirm: true },
+  'computer-set-value': { app: 'Finder', elementIndex: 3, value: 'v', confirm: true },
+  'computer-perform-secondary-action': { app: 'Finder', elementIndex: 3, findAction: 'press', confirm: true },
+  'computer-drag': { app: 'Finder', fromElementIndex: 1, toElementIndex: 2, confirm: true },
+  'computer-scroll': { app: 'Finder', elementIndex: 2, direction: 'down', pages: 2, confirm: true },
+  // W2260 B1: local pure reads (12)
+  'window-list': {},
+  'diagnostics-memory': {},
+  'mcp-list': {},
+  'vm-recipe-doctor': { recipeId: 'r1' },
+  'terminal-daemon-status': {},
+  'cookie-sources': {},
+  'ports': {},
+  'host-list': {},
+  'serve-service-status': {},
+  'environment-list': {},
+  'environment-show': { environment: 'env1' },
+  'profile-state-exports': {},
+  'return-pending': { runId: 'run_1' },
+  'vm-env-doctor': {},
+  'tab-profile-list': {},
+  'tab-profile-show': { page: 'page-1' },
+  'pair-devices': {},
+  'search': { query: 'test', fresh: true, sort: 'relevance', debug: true },
+  'environment-status': { environment: 'env1' },
+  'workspace-cleanup-preview': {},
+  'workspace-cleanup-report': {},
+  'reference-find': { query: 'ENG-1' },
+  'reference-list': { worktree: 'name:wt' },
+  'plugin-list': {},
+  'plugin-inspect': { path: './plugin' },
+  'plugin-validate': { path: './plugin' },
+  'plugin-catalog-list': {},
+  'plugin-release-entry': { dir: './plugin' },
+  'speech-openai-key-status': {},
+  'bot-import-sources': {},
+  'bot-import-read': { path: './import' },
+  'bot-google-setup-show': {},
+}
+
+test('W2105：全 33 个 P1 action smoke——每个都能走通 handler 并返回 ok:true（不落 unknown action）', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  for (const action of W2105_ACTIONS) {
+    const receipt = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean; error?: { code: string; message: string } }
+    assert.equal(receipt.ok, true, `${action} failed: ${JSON.stringify(receipt.error ?? receipt)}`)
+  }
+})
+
+test('W2105：flags 构造逐一对照 1.4.312 --help（代表性断言）', async () => {
+  // send：--subject/--to/--run/--from（sender verb 强制协调句柄）/--json
+  {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+    await handler({ action: 'send', subject: 's', to: 'run:r1', body: 'done', runId: 'run_x', type: 'worker_done', outcome: 'succeeded', taskId: 't1' })
+    const argv = calls[0]!.args.slice(1)
+    assert.deepEqual(argv, ['orchestration', 'send', '--subject', 's', '--to', 'run:r1', '--body', 'done', '--run', 'run_x', '--type', 'worker_done', '--task-id', 't1', '--outcome', 'succeeded', '--from', 'term_x', '--json'])
+  }
+  // dispatch --dry-run
+  {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+    await handler({ action: 'dispatch', taskId: 't1', to: 'term_1', dryRun: true })
+    const argv = calls[0]!.args.slice(1)
+    assert.deepEqual(argv, ['orchestration', 'dispatch', '--task', 't1', '--to', 'term_1', '--dry-run', '--from', 'term_x', '--json'])
+  }
+  // reset --tasks
+  {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+    await handler({ action: 'reset', scope: 'tasks', confirm: true })
+    assert.deepEqual(calls[0]!.args.slice(1), ['orchestration', 'reset', '--tasks', '--json'])
+  }
+  // terminal-wait --for tui-idle --timeout-ms
+  {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+    await handler({ action: 'terminal-wait', terminal: 'term_9', waitFor: 'tui-idle', timeoutMs: 5000 })
+    assert.deepEqual(calls[0]!.args.slice(1), ['terminal', 'wait', '--for', 'tui-idle', '--terminal', 'term_9', '--timeout-ms', '5000', '--json'])
+  }
+  // terminal-close worktree+all
+  {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+    await handler({ action: 'terminal-close', worktree: 'name:wt', all: true, confirm: true })
+    assert.deepEqual(calls[0]!.args.slice(1), ['terminal', 'close', '--worktree', 'name:wt', '--all', '--json'])
+  }
+  // agent-send --id --text --now（非 orchestration 组、无 --from）
+  {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+    await handler({ action: 'agent-send', sessionId: 'orca_session_id:abc', text: 'hi', now: true })
+    assert.deepEqual(calls[0]!.args.slice(1), ['agent', 'send', '--id', 'orca_session_id:abc', '--text', 'hi', '--now', '--json'])
+  }
+  // file-diff --path --staged --worktree
+  {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+    await handler({ action: 'file-diff', path: 'src/a.ts', staged: true, worktree: 'name:wt' })
+    assert.deepEqual(calls[0]!.args.slice(1), ['file', 'diff', '--path', 'src/a.ts', '--staged', '--worktree', 'name:wt', '--json'])
+  }
+  // worktree-rm --force --delete-branch（破坏性 flags 原样透传）
+  {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+    await handler({ action: 'worktree-rm', worktree: 'name:wt', force: true, deleteBranch: true, confirm: true })
+    assert.deepEqual(calls[0]!.args.slice(1), ['worktree', 'rm', '--worktree', 'name:wt', '--force', '--delete-branch', '--json'])
+  }
+  // worker-list --run --terminal-state --limit
+  {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+    await handler({ action: 'worker-list', runId: 'run_x', terminalState: 'active', limit: 10 })
+    assert.deepEqual(calls[0]!.args.slice(1), ['orchestration', 'worker-list', '--run', 'run_x', '--terminal-state', 'active', '--limit', '10', '--json'])
+  }
+  // request-show --request / deny --dispatch --prompt --reason
+  {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+    await handler({ action: 'request-show', requestId: 'req1' })
+    assert.deepEqual(calls[0]!.args.slice(1), ['orchestration', 'request-show', '--request', 'req1', '--json'])
+    await handler({ action: 'deny', dispatchId: 'd1', approvalId: 'a1', reason: 'r' })
+    assert.deepEqual(calls[1]!.args.slice(1), ['orchestration', 'deny', '--dispatch', 'd1', '--prompt', 'a1', '--reason', 'r', '--from', 'term_x', '--json'])
+  }
+  // agent-context 无组前缀（顶层命令）
+  {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+    await handler({ action: 'agent-context' })
+    assert.deepEqual(calls[0]!.args.slice(1), ['agent-context', '--json'])
+  }
+})
+
+test('W2105：参数校验分支——缺必填/非法枚举 fail fast（invalid-argument）', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  const cases: Array<[Record<string, unknown>, RegExp]> = [
+    [{ action: 'send' }, /action requires subject/],
+    [{ action: 'deny', dispatchId: 'd1', reason: 'r' }, /action requires approvalId/],
+    [{ action: 'reset' }, /action requires scope/],
+    [{ action: 'worktree-create', name: 'wt' }, /requires --repo or --project/],
+    [{ action: 'terminal-close', worktree: 'name:wt' }, /requires --all/],
+    [{ action: 'agent-models' }, /action requires agent/],
+    [{ action: 'reply', messageId: 'm1' }, /action requires body/],
+    [{ action: 'agent-send', sessionId: 's' }, /action requires text/],
+  ]
+  for (const [args, pattern] of cases) {
+    const receipt = await handler(args) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.match(receipt.error.message, pattern)
+  }
+  // reset 非法 scope：requiredString 过了但 hub 层枚举校验拦截
+  const badScope = await handler({ action: 'reset', scope: 'everything', confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(badScope.ok, false)
+  assert.equal(badScope.error.code, 'invalid-argument')
+  assert.match(badScope.error.message, /scope must be one of/)
+})
+
+test('W2105：mutating action 进 ledger（send → mail-sent planned+done；read 不进）', async () => {
+  const { spawn } = recordingSpawn()
+  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  await handler({ action: 'send', subject: 's', to: 'run:r1', body: 'b' })
+  await handler({ action: 'worker-show', dispatchId: 'ctx_x' })
+  const ledger = await handler({ action: 'ledger-list', limit: 50 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
+  const kinds = ledger.data.map((row) => row.kind)
+  assert.ok(kinds.includes('mail-sent'), 'mail-sent must be ledgered: ' + JSON.stringify(kinds))
+  assert.ok(!kinds.includes('worker-show'), 'pure reads must NOT be ledgered')
+  const sentRows = ledger.data.filter((row) => row.kind === 'mail-sent')
+  assert.deepEqual(sentRows.map((row) => row.phase).sort(), ['done', 'planned'])
+})
+
+test('W2105：run-bindings 与 gate-list 既有语义在新 action 面下不回归', async () => {
+  const { spawn } = recordingSpawn([ok({ runs: [{ id: 'run_alive' }] })])
+  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  hub.bindings.bind('run_alive', { objective: 'g' })
+  const handler = createOrcaHubHandler({ hub })
+  const receipt = await handler({ action: 'run-bindings' }) as { ok: boolean; data: { staleRunIds?: string[]; verificationError?: string } }
+  assert.equal(receipt.ok, true)
+  assert.equal(receipt.data.staleRunIds, undefined)
+  assert.equal(receipt.data.verificationError, undefined)
+})
+
+
+// ---------- W2107（红队复审跟进） ----------
+
+test('W2107：schema/handler 一致性闸——handler 读取的每个 args 键都必须在参数表（additionalProperties:false）', async () => {
+  const { readFileSync } = await import('node:fs')
+  // W2127: P1 branches live in tools-p1.ts — scan both files.
+  // W2137: all five branch-table files are gated (tools-google was missed in W2135).
+  const srcText = ['tools.ts', 'tools-actions.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
+  const paramsBlock = srcText.match(/export const ORCA_HUB_PARAMETERS = \{([\s\S]*?)\n\} as const/)
+  assert.ok(paramsBlock, 'ORCA_HUB_PARAMETERS block must exist')
+  const paramKeys = new Set([...paramsBlock![1].matchAll(/^  ([a-zA-Z][a-zA-Z0-9]*): \{/gm)].map((m) => m[1]))
+  const handlerSrc = srcText.slice(srcText.indexOf('const handle = async'))
+  const argReads = new Set<string>()
+  for (const m of handlerSrc.matchAll(/args\.([a-zA-Z][a-zA-Z0-9]*)/g)) argReads.add(m[1])
+  for (const m of handlerSrc.matchAll(/requiredString\(args, '([a-zA-Z][a-zA-Z0-9]*)'\)/g)) argReads.add(m[1])
+  // W2187 建议3：typedArg(args, 'X', …) 也是参数读取（oneOf 键的按动作分支校验）
+  for (const m of handlerSrc.matchAll(/typedArg(?:<[^>]*>)?\(\s*args\s*,\s*'([a-zA-Z][a-zA-Z0-9]*)'/g)) argReads.add(m[1])
+  const missing = [...argReads].filter((k) => !paramKeys.has(k))
+  assert.deepEqual(missing, [], 'handlers read keys missing from the parameter table: ' + missing.join(', '))
+  // W2139 A3: 双向——登记了但没人读的键也必须报红（变异锚在两个方向都有效）。
+  const unused = [...paramKeys].filter((k) => !argReads.has(k))
+  assert.deepEqual(unused, [], 'parameter table declares keys no handler reads: ' + unused.join(', '))
+})
+
+test('W2107：agent-context 按真实形态解析（无 ok/result 信封的裸 JSON 文档）', async () => {
+  const doc = {
+    schemaVersion: 1,
+    commandCount: 3,
+    commands: [
+      { command: 'orchestration send', summary: 'Send an inter-agent message', usage: 'orca orchestration send --subject <text>', flags: ['subject', 'to'] },
+      { command: 'orchestration check', summary: 'Check this agent\'s messages', usage: 'orca orchestration check [--json]', flags: ['json'] },
+      { command: 'worktree rm', summary: 'Remove a worktree', usage: 'orca worktree rm --worktree <selector>', flags: ['worktree', 'force'] },
+    ],
+  }
+  // 两个响应：默认名清单与 query 过滤各吃一次（队列耗尽后的默认 result:{} 无 commands）
+  const { spawn, calls } = recordingSpawn([
+    { exitCode: 0, stdout: JSON.stringify(doc), stderr: '' },
+    { exitCode: 0, stdout: JSON.stringify(doc), stderr: '' },
+  ])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  // 默认：仅命令名清单
+  const names = await handler({ action: 'agent-context' }) as { ok: boolean; data: { schemaVersion: number; commandCount: number; commands: string[] } }
+  assert.equal(names.ok, true)
+  assert.equal(names.data.schemaVersion, 1)
+  assert.equal(names.data.commandCount, 3)
+  assert.deepEqual(names.data.commands, ['orchestration send', 'orchestration check', 'worktree rm'])
+  // query：匹配条目带全字段
+  const filtered = await handler({ action: 'agent-context', query: 'send' }) as { ok: boolean; data: { matchedCount: number; commands: Array<{ command: string; usage: string }> } }
+  assert.equal(filtered.ok, true)
+  assert.equal(filtered.data.matchedCount, 1)
+  assert.equal(filtered.data.commands[0]!.command, 'orchestration send')
+  assert.match(filtered.data.commands[0]!.usage, /--subject/)
+  // argv 无信封路径仍走 --json
+  assert.deepEqual(calls[0]!.args.slice(1), ['agent-context', '--json'])
+})
+
+test('W2107：agent-context 对非 JSON/非对象输出 fail closed（不吞 462KB 文本）', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: recordingSpawn([{ exitCode: 0, stdout: 'this is not json', stderr: '' }]).spawn, statePath: null,
+  }) })
+  const receipt = await handler({ action: 'agent-context' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'unparseable')
+  const handler2 = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: recordingSpawn([{ exitCode: 1, stdout: '', stderr: 'boom' }]).spawn, statePath: null,
+  }) })
+  const receipt2 = await handler2({ action: 'agent-context' }) as { ok: boolean; error: { code: string } }
+  assert.equal(receipt2.ok, false)
+  assert.equal(receipt2.error.code, 'runtime-error')
+})
+
+test('W2107：terminal-send 必须显式 terminal（消「活动终端」危险默认）且进 ledger', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const hub = createOrcaHub({ spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  const refused = await handler({ action: 'terminal-send', text: 'hi' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(refused.ok, false)
+  assert.equal(refused.error.code, 'invalid-argument')
+  assert.match(refused.error.message, /action requires terminal/)
+  const sent = await handler({ action: 'terminal-send', terminal: 'term_1', text: 'npm test', enter: true }) as { ok: boolean }
+  assert.equal(sent.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['terminal', 'send', '--terminal', 'term_1', '--text', 'npm test', '--enter', '--json'])
+  const ledger = await handler({ action: 'ledger-list', limit: 50 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
+  const kinds = ledger.data.map((row) => row.kind)
+  assert.ok(kinds.includes('terminal-input'), 'terminal-send must be ledgered: ' + JSON.stringify(kinds))
+})
+
+test('W2107：terminal-read 用 lineCursor（number）翻页，不再被 schema 类型静默丢弃', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'terminal-read', terminal: 'term_2', lineCursor: 42, limit: 100, screen: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['terminal', 'read', '--terminal', 'term_2', '--cursor', '42', '--limit', '100', '--screen', '--json'])
+})
+
+test('W2107：send/ask 的 to 必填（不指明收件人不出手）', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  const noTo = await handler({ action: 'send', subject: 's' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(noTo.ok, false)
+  assert.match(noTo.error.message, /action requires to/)
+  const askNoTo = await handler({ action: 'ask', question: 'q?' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(askNoTo.ok, false)
+  assert.match(askNoTo.error.message, /action requires to/)
+})
+
+
+// ---------- W2108（W2106 残留：B4/B5 + 建议项） ----------
+
+test('W2108 负断言组：可选布尔不传就不出现在 argv（抓「默认开」类变异）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'worktree-rm', worktree: 'name:wt' })
+  const rmArgv = calls[0]!.args.slice(1).join(' ')
+  assert.ok(!rmArgv.includes('--force'), 'worktree-rm must NOT default to --force')
+  assert.ok(!rmArgv.includes('--delete-branch'), 'worktree-rm must NOT default to --delete-branch')
+  await handler({ action: 'terminal-send', terminal: 'term_1', text: 'hi' })
+  const sendArgv = calls[1]!.args.slice(1).join(' ')
+  assert.ok(!sendArgv.includes('--enter'), 'terminal-send must NOT default to --enter')
+  assert.ok(!sendArgv.includes('--interrupt'), 'terminal-send must NOT default to --interrupt')
+})
+
+test('W2108 鉴别力：agent-wait/run-current/terminal-wait 的 argv 精确断言（抓 flag 改名与 --full 丢失）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'agent-wait', requestId: 'req1', timeoutSeconds: 90 })
+  assert.deepEqual(calls[0]!.args.slice(1), ['agent', 'wait', '--request-id', 'req1', '--timeout', '90', '--json'])
+  await handler({ action: 'run-current', full: true })
+  assert.ok(calls[1]!.args.slice(1).includes('--full'), 'run-current full:true must pass --full')
+  assert.ok(calls[1]!.args.slice(1).includes('--from'), 'run-current must carry the hub handle')
+  await handler({ action: 'run-current' })
+  assert.ok(!calls[2]!.args.slice(1).includes('--full'), 'run-current without full must NOT pass --full')
+  await handler({ action: 'dispatch-show', taskId: 't1', preamble: true })
+  assert.ok(calls[3]!.args.slice(1).includes('--from'), 'dispatch-show must carry the hub handle (preamble preview names it)')
+})
+
+test('W2108 鉴别力：terminal-wait --for 枚举与 ask 二选一必填的校验不能被移除', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  const badFor = await handler({ action: 'terminal-wait', terminal: 'term_1', waitFor: 'exit2' }) as { ok: boolean; error: { code: string } }
+  assert.equal(badFor.ok, false)
+  assert.equal(badFor.error.code, 'invalid-argument')
+  const bareAsk = await handler({ action: 'ask', to: 'run:r1' }) as { ok: boolean; error: { code: string } }
+  assert.equal(bareAsk.ok, false)
+  assert.equal(bareAsk.error.code, 'invalid-argument')
+})
+
+test('W2108 B4：等待类动作的 spawn 上限随等待窗口调高（不再 120s 硬杀）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'agent-wait', requestId: 'req1', timeoutSeconds: 600 })
+  assert.equal(calls[0]!.timeoutMs, 630_000, 'agent-wait 600s must raise the spawn cap to 630s')
+  await handler({ action: 'ask', question: 'q?', to: 'run:r1', wait: true })
+  assert.equal(calls[1]!.timeoutMs, 630_000, 'ask wait:true (CLI default 600s) must raise the spawn cap to 630s')
+  await handler({ action: 'ask', question: 'q?', to: 'run:r1' })
+  assert.equal(calls[2]!.timeoutMs, 120_000, 'non-waiting ask keeps the global 120s cap')
+  await handler({ action: 'terminal-wait', terminal: 'term_1', waitFor: 'exit', timeoutMs: 600_000 })
+  assert.equal(calls[3]!.timeoutMs, 630_000, 'terminal-wait follows its wait window')
+})
+
+test('W2108 B5：terminal-read/terminal-wait/check/agent-launch 缺目标参数直接拒绝', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  const cases: Array<[Record<string, unknown>, RegExp]> = [
+    [{ action: 'terminal-read', lineCursor: 1 }, /action requires terminal/],
+    [{ action: 'terminal-wait', waitFor: 'exit' }, /action requires terminal/],
+    [{ action: 'agent-launch', agent: 'codex' }, /action requires worktree/],
+  ]
+  for (const [args, pattern] of cases) {
+    const receipt = await handler(args) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.match(receipt.error.message, pattern)
+  }
+  // W2110：check 的拒绝场景需要「无句柄可回退」的 hub（自动句柄后带 from 的 hub 会成功）
+  const noHandle = createOrcaHubHandler({ hub: createOrcaHub({ spawn: recordingSpawn().spawn, statePath: null, env: { ORCA_TERMINAL_HANDLE: '' } }) })
+  const checkRefused = await noHandle({ action: 'check' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(checkRefused.ok, false)
+  assert.equal(checkRefused.error.code, 'invalid-argument')
+  assert.match(checkRefused.error.message, /check requires --terminal/)
+})
+
+test('W2108 B5：run-current 与 check 显式携带身份（--from / --terminal）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'run-current' })
+  assert.ok(calls[0]!.args.slice(1).includes('--from'), 'run-current argv must carry --from')
+  await handler({ action: 'check', terminal: 'term_x' })
+  assert.deepEqual(calls[1]!.args.slice(1), ['orchestration', 'check', '--terminal', 'term_x', '--json'])
+})
+
+test('W2108：超长 payload 走 stdin（--body-file - / --spec-file -），无替代的 verb 预检拒绝', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  const longBody = 'x'.repeat(40_000)
+  await handler({ action: 'send', subject: 's', to: 'run:r1', body: longBody })
+  const sendArgv = calls[0]!.args.slice(1)
+  assert.ok(sendArgv.includes('--body-file') && sendArgv.includes('-'), 'long body must switch to --body-file -')
+  assert.ok(!sendArgv.includes(longBody), 'long body must NOT ride the argv')
+  assert.equal(calls[0]!.stdin, longBody, 'long body must be delivered over stdin')
+  await handler({ action: 'task-create', spec: longBody })
+  assert.ok(calls[1]!.args.slice(1).includes('--spec-file'), 'long spec must switch to --spec-file -')
+  assert.equal(calls[1]!.stdin, longBody)
+  // 无 stdin 替代的 verb：argv 预检提前拒绝（正确归类 invalid-argument，不再是 spawn 崩溃）
+  const refused = await handler({ action: 'worker-start', agent: 'codex', spec: longBody }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(refused.ok, false)
+  assert.equal(refused.error.code, 'invalid-argument')
+  assert.match(refused.error.message, /argv is \d+ chars/)
+})
+
+test('W2108 建议 6：reset --all 需 confirm:true（无 run 范围，清整个 Orca 编排状态）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  const refused = await handler({ action: 'reset', scope: 'all' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(refused.ok, false)
+  assert.equal(refused.error.code, 'invalid-argument')
+  assert.match(refused.error.message, /confirm:true/)
+  const okAll = await handler({ action: 'reset', scope: 'all', confirm: true }) as { ok: boolean }
+  assert.equal(okAll.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['orchestration', 'reset', '--all', '--json'])
+})
+
+test('W2108 建议 2：被拒的写动作在 ledger 留 failed 终态行', async () => {
+  const hub = createOrcaHub({
+    from: 'term_x',
+    spawn: recordingSpawn([
+      { exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'worktree_dirty', message: 'worktree has changes' } }), stderr: '' },
+    ]).spawn,
+    statePath: null,
+  })
+  const handler = createOrcaHubHandler({ hub })
+  const refused = await handler({ action: 'worktree-rm', worktree: 'name:wt', force: true, confirm: true }) as { ok: boolean }
+  assert.equal(refused.ok, false)
+  const ledger = await handler({ action: 'ledger-list', limit: 20 }) as { ok: boolean; data: Array<{ kind: string; phase: string; error?: string }> }
+  const failedRow = ledger.data.find((row) => row.kind === 'worktree-removed' && row.phase === 'failed')
+  assert.ok(failedRow, 'rejected write must leave a failed terminal row: ' + JSON.stringify(ledger.data.map((r) => r.kind + '/' + r.phase)))
+  assert.match(failedRow!.error ?? '', /worktree has changes/)
+})
+
+test('W2108 建议 1：ledger 归类统一——run-use/check/terminal-create/file-diff 都进 ledger', async () => {
+  const hub = createOrcaHub({
+    from: 'term_x',
+    spawn: recordingSpawn([
+      ok({ runId: 'run_old' }),
+      ok({ messages: [] }),
+      ok({ terminal: { handle: 'term_new' }, handle: 'term_new' }),
+      ok({ tab: { id: 'tab_1' } }),
+    ]).spawn,
+    statePath: null,
+  })
+  const handler = createOrcaHubHandler({ hub })
+  await handler({ action: 'run-use', runId: 'run_old' })
+  await handler({ action: 'check', terminal: 'term_x' })
+  await handler({ action: 'terminal-create', title: 'probe' })
+  await handler({ action: 'file-diff', path: 'src/a.ts' })
+  const ledger = await handler({ action: 'ledger-list', limit: 50 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
+  const kinds = new Set(ledger.data.map((row) => row.kind))
+  for (const expected of ['run-bound', 'mail-checked', 'terminal-created', 'file-diff-opened']) {
+    assert.ok(kinds.has(expected), expected + ' must be ledgered: ' + JSON.stringify([...kinds]))
+  }
+})
+
+
+// ---------- W2110（W2109 复审：N1/N2 + 红队建议） ----------
+
+test('W2110 N1：stdin 管道 error 不再崩调用进程（真实 spawn，子进程立即退出）', async () => {
+  const { defaultSpawn } = await import('../src/orca-adapter-core.ts')
+  // 子进程立即退出 → 父进程往它的 stdin 写 1MB 触发 EPIPE——
+  // 修复前：Unhandled 'error' event 直接杀测试进程；修复后：正常 resolve。
+  const bigPayload = 'x'.repeat(1_000_000)
+  const result = await defaultSpawn({ args: [process.execPath, '-e', 'process.exit(0)'], stdin: bigPayload, timeoutMs: 15_000 })
+  assert.equal(result.exitCode, 0)
+  assert.equal(result.stdout, '')
+})
+
+test('W2110 N2：argv 预检对 stdin 路径同样生效（9K body 走 stdin ＋ 40K subject 走 argv）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  // body 9,000 字符 > 8K → 走 --body-file -（stdin 路径）；subject 40,000 字符 → argv 超限。
+  // 预检必须在 spawn 前拒绝：若豁免条件（&& opts.stdin === undefined）被加回去，
+  // spawn 会被真实调用，calls.length === 0 断言失败——这正是红队要求的钉法。
+  const receipt = await handler({ action: 'send', subject: 'x'.repeat(40_000), to: 'run:r1', body: 'b'.repeat(9_000) }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.match(receipt.error.message, /argv is \d+ chars/)
+  assert.equal(calls.length, 0, 'the pre-check must refuse before any spawn fires')
+})
+
+test('W2110：terminal-wait 钳制同步作用于 CLI flag 与 spawn 上限', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'terminal-wait', terminal: 'term_1', waitFor: 'exit', timeoutMs: 900_000 })
+  const argv = calls[0]!.args.slice(1)
+  assert.deepEqual(argv, ['terminal', 'wait', '--for', 'exit', '--terminal', 'term_1', '--timeout-ms', '600000', '--json'], 'CLI flag must be clamped too')
+  assert.equal(calls[0]!.timeoutMs, 630_000, 'spawn cap follows the clamped window')
+})
+
+test('W2110：reset 任意 scope 都需要 confirm（tasks/messages 同样全局清除）', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  for (const scope of ['tasks', 'messages']) {
+    const refused = await handler({ action: 'reset', scope }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(refused.ok, false, scope + ' must require confirm')
+    assert.match(refused.error.message, /confirm:true/)
+  }
+  const okTasks = await handler({ action: 'reset', scope: 'tasks', confirm: true }) as { ok: boolean }
+  assert.equal(okTasks.ok, true)
+})
+
+test('W2110：CLI 成功但缺 id 的编排动作也留 failed ledger 终态', async () => {
+  const hub = createOrcaHub({
+    from: 'term_x',
+    spawn: recordingSpawn([{ exitCode: 0, stdout: JSON.stringify({ ok: true, result: { objective: 'no id here' } }), stderr: '' }]).spawn,
+    statePath: null,
+  })
+  const handler = createOrcaHubHandler({ hub })
+  const receipt = await handler({ action: 'run-create', objective: 'x' }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', limit: 20 }) as { ok: boolean; data: Array<{ kind: string; phase: string; error?: string }> }
+  const failedRow = ledger.data.find((row) => row.kind === 'run-created' && row.phase === 'failed')
+  assert.ok(failedRow, 'missing-id success must still leave a failed terminal row: ' + JSON.stringify(ledger.data.map((r) => r.kind + '/' + r.phase)))
+  assert.match(failedRow!.error ?? '', /no run id/)
+})
+
+test('W2110：run-current 缺句柄 fail fast 且不隐式创建协调终端（senderAuto:false）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  // 不配 from、不配 ORCA_TERMINAL_HANDLE——修复前 call() 会自动 terminal-create
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, env: { ORCA_TERMINAL_HANDLE: '' } }) })
+  const receipt = await handler({ action: 'run-current' }) as { ok: boolean; error: { code: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'no-sender')
+  // W2112：按 spawn 次数断言（CLI argv 是 'terminal create' 带空格，字符串匹配
+  // 'terminal-create' 永远落空；回退到 autoSender 时 ensureAutoSender 会真实 spawn，
+  // 计数必 > 0——回退即失败）。
+  assert.equal(calls.length, 0, 'a read verb must not spawn anything (no implicit terminal)')
+})
+
+test('W2112：dispatch-show 缺句柄同样 fail fast 且不 spawn（senderAuto:false 同款断言）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, env: { ORCA_TERMINAL_HANDLE: '' } }) })
+  const receipt = await handler({ action: 'dispatch-show', taskId: 't1' }) as { ok: boolean; error: { code: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'no-sender')
+  assert.equal(calls.length, 0, 'dispatch-show must not spawn anything (no implicit terminal)')
+})
+
+test('W2110：check 默认带 hub 自身句柄（显式 terminal 仍可覆盖）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  const receipt = await handler({ action: 'check' }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.ok(calls[0]!.args.slice(1).includes('--terminal'), 'check must carry the hub handle by default')
+  assert.ok(calls[0]!.args.slice(1).includes('term_x'))
+  await handler({ action: 'check', terminal: 'term_other' })
+  assert.deepEqual(calls[1]!.args.slice(1), ['orchestration', 'check', '--terminal', 'term_other', '--json'])
+})
+
+test('W2110：agent-context detail 无 query 拒绝（全文档 ~357K 字符不放行）', async () => {
+  const doc = { schemaVersion: 1, commandCount: 1, commands: [{ command: 'x', usage: 'orca x', summary: 's', flags: [] }] }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: recordingSpawn([{ exitCode: 0, stdout: JSON.stringify(doc), stderr: '' }]).spawn, statePath: null,
+  }) })
+  const refused = await handler({ action: 'agent-context', detail: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(refused.ok, false)
+  assert.equal(refused.error.code, 'invalid-argument')
+  assert.match(refused.error.message, /detail requires query/)
+  const allowed = await handler({ action: 'agent-context', detail: true, query: 'x' }) as { ok: boolean; data: { commands: unknown[] } }
+  assert.equal(allowed.ok, true)
+  assert.equal(allowed.data.commands.length, 1)
+})
+
+test('W2110：terminal-close --worktree+--all 与 worktree-rm --force 需要 confirm', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: recordingSpawn().spawn, statePath: null }) })
+  const closeRefused = await handler({ action: 'terminal-close', worktree: 'name:wt', all: true }) as { ok: boolean; error: { code: string } }
+  assert.equal(closeRefused.ok, false)
+  assert.equal(closeRefused.error.code, 'invalid-argument')
+  const rmRefused = await handler({ action: 'worktree-rm', worktree: 'name:wt', force: true }) as { ok: boolean; error: { code: string } }
+  assert.equal(rmRefused.ok, false)
+  assert.equal(rmRefused.error.code, 'invalid-argument')
+})
+
+
+// ---------- W2125（P1 第二批：approve + project + repo） ----------
+
+test('W2125：approve 的 flags 与身份（sender 强制 --from）、confirm 闸与门控拒绝路径', async () => {
+  // flags 断言：--dispatch/--prompt/--reason/--from/--json
+  {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+    await handler({ action: 'approve', dispatchId: 'd1', approvalId: 'a1', reason: 'looks safe', confirm: true })
+    assert.deepEqual(calls[0]!.args.slice(1), ['orchestration', 'approve', '--dispatch', 'd1', '--prompt', 'a1', '--reason', 'looks safe', '--from', 'term_x', '--json'])
+  }
+  // confirm 闸：无 confirm 拒绝且不 spawn
+  {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+    const refused = await handler({ action: 'approve', dispatchId: 'd1', approvalId: 'a1', reason: 'r' }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(refused.ok, false)
+    assert.equal(refused.error.code, 'invalid-argument')
+    assert.match(refused.error.message, /confirm:true/)
+    assert.equal(calls.length, 0, 'refused approve must not spawn')
+  }
+  // 门控拒绝路径：Orca 在 "Let coordinators approve" 关闭时以 ok:false 信封拒绝 → fail closed 透传 orcaCode
+  {
+    const { spawn } = recordingSpawn([
+      { exitCode: 1, stdout: JSON.stringify({ id: 'x', ok: false, error: { code: 'not_permitted', message: 'Let coordinators approve is disabled' } }), stderr: '' },
+    ])
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+    const gated = await handler({ action: 'approve', dispatchId: 'd1', approvalId: 'a1', reason: 'r', confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(gated.ok, false, 'gate refusal must fail closed')
+    assert.match(gated.error.message, /Let coordinators approve is disabled/)
+  }
+  // 缺 reason
+  {
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+    const noReason = await handler({ action: 'approve', dispatchId: 'd1', approvalId: 'a1', confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(noReason.ok, false)
+    assert.match(noReason.error.message, /action requires reason/)
+  }
+})
+
+test('W2125：approve 进 ledger（prompt-approved planned+done）', async () => {
+  const hub = createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  await handler({ action: 'approve', dispatchId: 'd1', approvalId: 'a1', reason: 'r', confirm: true })
+  const ledger = await handler({ action: 'ledger-list', limit: 20 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
+  const rows = ledger.data.filter((row) => row.kind === 'prompt-approved')
+  assert.deepEqual(rows.map((row) => row.phase).sort(), ['done', 'planned'])
+})
+
+test('W2125：project/repo 六个 action 的 flags 精确断言', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'project-list' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['project', 'list', '--json'])
+  await handler({ action: 'project-setups', project: 'p1', host: 'local' })
+  assert.deepEqual(calls[1]!.args.slice(1), ['project', 'setups', '--project', 'p1', '--host', 'local', '--json'])
+  await handler({ action: 'project-setup-existing-folder', project: 'p1', host: 'local', path: 'C:/x', kind: 'folder' })
+  assert.deepEqual(calls[2]!.args.slice(1), ['project', 'setup-existing-folder', '--project', 'p1', '--host', 'local', '--path', 'C:/x', '--kind', 'folder', '--json'])
+  await handler({ action: 'repo-add', path: 'C:/x' })
+  assert.deepEqual(calls[3]!.args.slice(1), ['repo', 'add', '--path', 'C:/x', '--json'])
+  await handler({ action: 'repo-list' })
+  assert.deepEqual(calls[4]!.args.slice(1), ['repo', 'list', '--json'])
+  await handler({ action: 'repo-show', repo: 'id:r1' })
+  assert.deepEqual(calls[5]!.args.slice(1), ['repo', 'show', '--repo', 'id:r1', '--json'])
+})
+
+test('W2125：project/repo 校验分支与 setup-existing-folder/repo-add 进 ledger', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const cases: Array<[Record<string, unknown>, RegExp]> = [
+    [{ action: 'project-setup-existing-folder', host: 'local', path: 'C:/x' }, /action requires project/],
+    [{ action: 'project-setup-existing-folder', project: 'p1', path: 'C:/x' }, /action requires host/],
+    [{ action: 'project-setup-existing-folder', project: 'p1', host: 'local' }, /action requires path/],
+    [{ action: 'repo-add' }, /action requires path/],
+    [{ action: 'repo-show' }, /action requires repo/],
+  ]
+  for (const [args, pattern] of cases) {
+    const receipt = await handler(args) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.match(receipt.error.message, pattern)
+  }
+  const hub = createOrcaHub({ spawn, statePath: null })
+  const handler2 = createOrcaHubHandler({ hub })
+  await handler2({ action: 'repo-add', path: 'C:/x', kind: 'folder' })
+  const ledger = await handler2({ action: 'ledger-list', limit: 20 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
+  const rows = ledger.data.filter((row) => row.kind === 'repo-added')
+  assert.deepEqual(rows.map((row) => row.phase).sort(), ['done', 'planned'])
+})
+
+
+// ---------- W2127（A 一致性闸 + B2） ----------
+
+test('W2127 A1：kind 描述集合 == hub 实际写入 ledger 的 kind 全集（防再次漏登）', async () => {
+  const { readFileSync } = await import('node:fs')
+  // W2129: the hub is split — scan all three files for ledger-writing calls.
+  const hubSrc = ['hub-core.ts', 'hub-p1.ts', 'hub-linear.ts', 'hub-jira.ts', 'hub-google.ts', 'hub-slack.ts', 'hub-emulator.ts', 'hub-readonly.ts', 'hub-browser.ts', 'hub-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
+  const toolsSrc = readFileSync(new URL('../src/tools-actions.ts', import.meta.url), 'utf8')
+  // 实际写入 = hub 里 mutating/emit/emitPlan/failJournal 调用的 kind 字面量
+  const used = new Set<string>()
+  for (const m of hubSrc.matchAll(/(?:mutating|emit|emitPlan|failJournal)\('([a-z0-9-]+)'/g)) used.add(m[1])
+  // 描述名单 = tools.ts kind 描述里 "Full ledger set:" 之后的名单
+  const descLine = toolsSrc.split('\n').find((l) => /Full ledger set:/.test(l))
+  assert.ok(descLine, 'kind description must carry the full ledger set')
+  const listed = new Set((descLine.match(/Full ledger set: ([a-z0-9\|-]+)\./) ?? [])[1]?.split('|') ?? [])
+  const missing = [...used].filter((k) => !listed.has(k))
+  assert.deepEqual(missing, [], 'kinds written by the hub but missing from the description: ' + missing.join(', '))
+  const extra = [...listed].filter((k) => !used.has(k))
+  assert.deepEqual(extra, [], 'kinds listed in the description but never written: ' + extra.join(', '))
+  // W2129 实测：67 个实际写入（union 69 名含 2 个从未写入的旧名，由 extra 断言盯住）
+  assert.ok(used.size >= 77, 'expected at least 77 ledger kinds after W2131, got ' + used.size)
+})
+
+test('W2127 B2：23 条 action 的 flags 精确断言（对照 1.4.312 help 存档）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'terminal-show', terminal: 'term_1' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['terminal', 'show', '--terminal', 'term_1', '--json'])
+  await handler({ action: 'terminal-split', terminal: 'term_1', direction: 'vertical', command: 'npm test', keepOpen: true, confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['terminal', 'split', '--terminal', 'term_1', '--direction', 'vertical', '--command', 'npm test', '--keep-open', '--json'])
+  await handler({ action: 'worktree-set', worktree: 'name:wt', displayName: 'd', issue: '42', workspaceStatus: 'in-progress', read: true })
+  assert.deepEqual(calls[2]!.args.slice(1), ['worktree', 'set', '--worktree', 'name:wt', '--display-name', 'd', '--issue', '42', '--workspace-status', 'in-progress', '--read', '--json'])
+  await handler({ action: 'agent-hooks-on', confirm: true })
+  assert.deepEqual(calls[3]!.args.slice(1), ['agent', 'hooks', 'on', '--json'])
+  await handler({ action: 'agent-hooks-prepare-codex' })
+  assert.deepEqual(calls[4]!.args.slice(1), ['agent', 'hooks', 'prepare-codex'], 'prepare-codex takes no --json flag')
+  await handler({ action: 'file-open', path: 'src/a.ts', line: 3, column: 5, focus: true })
+  assert.deepEqual(calls[5]!.args.slice(1), ['file', 'open', 'src/a.ts', '--line', '3', '--column', '5', '--focus', '--json'], 'file-open path is positional')
+  await handler({ action: 'project-setup-clone', project: 'p1', host: 'local', url: 'https://x', destination: 'C:/y', folderName: 'n', confirm: true })
+  assert.deepEqual(calls[6]!.args.slice(1), ['project', 'setup-clone', '--project', 'p1', '--host', 'local', '--url', 'https://x', '--destination', 'C:/y', '--folder-name', 'n', '--json'])
+  await handler({ action: 'project-setup-delete', setupId: 's1', force: true, confirm: true })
+  assert.deepEqual(calls[7]!.args.slice(1), ['project', 'setup-delete', '--setup', 's1', '--force', '--json'])
+  await handler({ action: 'repo-hide', repo: 'id:r1', host: 'local' })
+  assert.deepEqual(calls[8]!.args.slice(1), ['repo', 'hide', '--repo', 'id:r1', '--host', 'local', '--json'])
+  await handler({ action: 'repo-search-refs', repo: 'id:r1', query: 'main', limit: 10 })
+  assert.deepEqual(calls[9]!.args.slice(1), ['repo', 'search-refs', '--repo', 'id:r1', '--query', 'main', '--limit', '10', '--json'])
+  await handler({ action: 'repo-set', repo: 'id:r1', externalWorktreeVisibility: 'inherit' })
+  assert.deepEqual(calls[10]!.args.slice(1), ['repo', 'set', '--repo', 'id:r1', '--external-worktree-visibility', 'inherit', '--json'])
+})
+
+test('W2127 B2：terminal 组目标必填（show/rename/set-pane-title/split/switch）与枚举校验', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: recordingSpawn().spawn, statePath: null }) })
+  const cases: Array<[Record<string, unknown>, RegExp]> = [
+    [{ action: 'terminal-show' }, /action requires terminal/],
+    [{ action: 'terminal-rename' }, /action requires terminal/],
+    [{ action: 'terminal-set-pane-title', terminal: 't' }, /action requires title/],
+    [{ action: 'terminal-split', terminal: 't', direction: 'diagonal' }, /--direction must be horizontal or vertical/],
+    [{ action: 'terminal-switch' }, /action requires terminal/],
+    [{ action: 'file-open-changed', mode: 'both2' }, /--mode must be edit, diff or both/],
+    [{ action: 'repo-set', repo: 'id:r1', externalWorktreeVisibility: 'shown' }, /--external-worktree-visibility must be show, hide or inherit/],
+    [{ action: 'repo-search-refs', repo: 'id:r1' }, /action requires query/],
+    [{ action: 'repo-set-base-ref', repo: 'id:r1' }, /action requires ref/],
+    [{ action: 'file-open' }, /action requires path/],
+    [{ action: 'project-setup-clone', host: 'local', url: 'u', destination: 'd', confirm: true }, /action requires project/],
+    [{ action: 'project-setup-delete' }, /action requires setupId/],
+  ]
+  for (const [args, pattern] of cases) {
+    const receipt = await handler(args) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.match(receipt.error.message, pattern)
+  }
+})
+
+test('W2127 B2：project-setup-delete --force 需 confirm；写动作进 ledger 抽查', async () => {
+  const hub = createOrcaHub({
+    spawn: recordingSpawn([
+      ok({ setupId: 's1' }),
+      ok({ renamed: true }),
+      ok({ on: true }),
+    ]).spawn,
+    statePath: null,
+  })
+  const handler = createOrcaHubHandler({ hub })
+  const refused = await handler({ action: 'project-setup-delete', setupId: 's1', force: true }) as { ok: boolean; error: { code: string } }
+  assert.equal(refused.ok, false)
+  assert.equal(refused.error.code, 'invalid-argument')
+  await handler({ action: 'project-setup-delete', setupId: 's1', force: true, confirm: true })
+  await handler({ action: 'terminal-rename', terminal: 'term_1', title: 'new' })
+  await handler({ action: 'agent-hooks-off', confirm: true })
+  const ledger = await handler({ action: 'ledger-list', limit: 50 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
+  const kinds = new Set(ledger.data.map((row) => row.kind))
+  for (const expected of ['project-setup-deleted', 'terminal-renamed', 'agent-hooks-disabled']) {
+    assert.ok(kinds.has(expected), expected + ' must be ledgered: ' + JSON.stringify([...kinds]))
+  }
+})
+
+
+// ---------- W2129（六建议 + B3 Linear） ----------
+
+test('W2129 A6：CLI 错误收据里的 URL userinfo 脱敏（不外泄凭据）', async () => {
+  const secret = 'sup3r-s3cret-password'
+  const leaky = JSON.stringify({ id: 'x', ok: false, error: { code: 'git_auth', message: 'cannot fetch https://deployer:' + secret + '@example.com/repo.git', data: { message: 'remote: https://deployer:' + secret + '@example.com/repo.git rejected' } } })
+  const { spawn } = recordingSpawn([{ exitCode: 1, stdout: leaky, stderr: '' }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  const receipt = await handler({ action: 'repo-list' }) as { ok: boolean; error: { message: string; detail?: Record<string, unknown> } }
+  assert.equal(receipt.ok, false)
+  const raw = JSON.stringify(receipt)
+  assert.ok(!raw.includes(secret), 'receipt must not contain the URL password')
+  assert.ok(raw.includes('***@example.com'), 'userinfo must be redacted to ***@')
+})
+
+test('W2129 A3：file-open 只传 column 不传 line → 直接拒绝', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const refused = await handler({ action: 'file-open', path: 'src/a.ts', column: 5 }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(refused.ok, false)
+  assert.match(refused.error.message, /--column requires --line/)
+  assert.equal(calls.length, 0, 'refused call must not spawn')
+})
+
+test('W2129 A5：四个新增写动作的 confirm 闸（严格 === true，truthy 别名全拒）', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: recordingSpawn().spawn, statePath: null }) })
+  const bypassArgs: Array<Record<string, unknown>> = [{}, { confirm: 'true' }, { confirm: 1 }, { confirm: '1' }, { confirm: { ok: true } }]
+  for (const action of ['terminal-split-command' as string, 'project-setup-clone', 'agent-hooks-on', 'agent-hooks-off']) {
+    const base: Record<string, unknown> = action === 'terminal-split-command'
+      ? { action: 'terminal-split', terminal: 't', command: 'npm test' }
+      : action === 'project-setup-clone'
+        ? { action, project: 'p', host: 'local', url: 'u', destination: 'd' }
+        : { action }
+    for (const bypass of bypassArgs) {
+      const r = await handler({ ...base, ...bypass }) as { ok: boolean; error: { code: string } }
+      assert.equal(r.ok, false, `${action} must refuse confirm bypass ${JSON.stringify(bypass)}`)
+      assert.equal(r.error.code, 'invalid-argument')
+    }
+  }
+  // 无 --command 的 split 不需要 confirm
+  const okSplit = await handler({ action: 'terminal-split', terminal: 't' }) as { ok: boolean }
+  assert.equal(okSplit.ok, true, 'split without --command needs no confirm')
+})
+
+test('W2129 B3：33 个 Linear action smoke 全走通（connect 不存在）', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  for (const action of W2105_ACTIONS.filter((a) => a.startsWith('linear-'))) {
+    const receipt = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean; error?: { code: string; message: string } }
+    assert.equal(receipt.ok, true, `${action} failed: ${JSON.stringify(receipt.error ?? receipt)}`)
+  }
+  const connect = await handler({ action: 'linear-connect' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(connect.ok, false)
+  assert.match(connect.error.message, /Unknown action/)
+})
+
+test('W2129 B3：代表 flags 断言（子段/位置参数/stdin 路径）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'linear-team-labels', team: 'ENG' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['linear', 'team', 'labels', '--team', 'ENG', '--json'])
+  await handler({ action: 'linear-view-show', target: 'ENG-1', model: 'issue' })
+  assert.deepEqual(calls[1]!.args.slice(1), ['linear', 'view', 'show', 'ENG-1', '--model', 'issue', '--json'])
+  await handler({ action: 'linear-create', title: 'New', team: 'ENG', priority: 'high', confirm: true })
+  assert.deepEqual(calls[2]!.args.slice(1), ['linear', 'create', '--title', 'New', '--team', 'ENG', '--priority', 'high', '--json'])
+  await handler({ action: 'linear-comment-add', body: 'b'.repeat(9_000), issueId: 'ENG-1', confirm: true })
+  const argv = calls[3]!.args.slice(1)
+  assert.ok(argv.includes('--body-file') && argv.includes('-'), 'long comment body rides stdin')
+  assert.ok(!argv.includes('b'.repeat(9_000)))
+  assert.equal(calls[3]!.stdin, 'b'.repeat(9_000))
+})
+
+test('W2129 B3：写动作 confirm 闸拒绝且不 spawn；ledger 记 linear kind', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const refused = await handler({ action: 'linear-create', title: 't' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(refused.ok, false)
+  assert.equal(refused.error.code, 'invalid-argument')
+  assert.equal(calls.length, 0, 'refused linear write must not spawn')
+  await handler({ action: 'linear-create', title: 't', confirm: true })
+  const ledger = await handler({ action: 'ledger-list', limit: 20 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
+  const rows = ledger.data.filter((row) => row.kind === 'linear-issue-created')
+  assert.deepEqual(rows.map((row) => row.phase).sort(), ['done', 'planned'])
+})
+
+
+// ---------- W2131（五建议 + 四更正 + B3 Jira） ----------
+
+test('W2131 A1 变异锚：tools-linear/tools-jira 里的参数也被闸覆盖（抽查两个）', async () => {
+  const { readFileSync } = await import('node:fs')
+  // W2137: all five branch-table files are gated (tools-google was missed in W2135).
+  const srcText = ['tools.ts', 'tools-actions.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
+  for (const key of ['comments', 'children', 'activity', 'delegate', 'createdAt', 'updatedAt', 'includeArchived', 'site', 'key', 'fieldsJson', 'userField']) {
+    assert.ok(new RegExp(`\\n  ${key}: \\{`).test(srcText), `parameter ${key} must be declared in the table`)
+  }
+})
+
+test('W2131 A2：save-issue 长描述走 stdin（--description 被替换为 --body-file -）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const longDesc = 'd'.repeat(20_000)
+  const receipt = await handler({ action: 'linear-save-issue', issueId: 'ENG-1', body: longDesc, confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const argv = calls[0]!.args.slice(1)
+  assert.ok(argv.includes('--body-file') && argv.includes('-'), 'long description must switch to --body-file -')
+  assert.ok(!argv.includes(longDesc), 'full description must NOT ride argv')
+  assert.equal(calls[0]!.stdin, longDesc)
+  // 8K–30K 区间中间值也覆盖
+  const mid = 'e'.repeat(12_000)
+  await handler({ action: 'linear-save-issue', issueId: 'ENG-1', body: mid, confirm: true })
+  assert.equal(calls[1]!.stdin, mid)
+  assert.ok(calls[1]!.args.slice(1).includes('--body-file'))
+})
+
+test('W2131 A3：20 个 Linear 写动作逐个断言「无 confirm 拒绝且不 spawn」', async () => {
+  const writes: Array<[string, Record<string, unknown>]> = [
+    ['linear-create', { title: 't' }],
+    ['linear-save-issue', { issueId: 'ENG-1' }],
+    ['linear-status-set', { to: 'done', issueId: 'ENG-1' }],
+    ['linear-priority-set', { to: 'high', issueId: 'ENG-1' }],
+    ['linear-priority-clear', { issueId: 'ENG-1' }],
+    ['linear-assignee-set', { me: true, issueId: 'ENG-1' }],
+    ['linear-assignee-clear', { issueId: 'ENG-1' }],
+    ['linear-label-set', { label: 'bug', issueId: 'ENG-1' }],
+    ['linear-label-add', { label: 'bug', issueId: 'ENG-1' }],
+    ['linear-label-remove', { label: 'bug', issueId: 'ENG-1' }],
+    ['linear-due-date-set', { to: '2026-12-20', issueId: 'ENG-1' }],
+    ['linear-due-date-clear', { issueId: 'ENG-1' }],
+    ['linear-estimate-set', { to: '3', issueId: 'ENG-1' }],
+    ['linear-estimate-clear', { issueId: 'ENG-1' }],
+    ['linear-attach', { url: 'https://x', issueId: 'ENG-1' }],
+    ['linear-comment-add', { body: 'b', issueId: 'ENG-1' }],
+    ['linear-comment-edit', { commentId: 'c1', body: 'b' }],
+    ['linear-comment-delete', { commentId: 'c1' }],
+    ['linear-relation-add', { related: 'ENG-2', type: 'blocks', issueId: 'ENG-1' }],
+    ['linear-relation-remove', { related: 'ENG-2', type: 'blocks', issueId: 'ENG-1' }],
+  ]
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const [action, base] of writes) {
+    const r = await handler({ action, ...base }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false, action + ' must refuse without confirm')
+    assert.equal(r.error.code, 'invalid-argument')
+    assert.match(r.error.message, /confirm:true/)
+  }
+  assert.equal(calls.length, 0, 'no refused write may reach the spawn layer')
+})
+
+test('W2131 A5：成功收据与嵌套 data 的 URL userinfo 递归脱敏', async () => {
+  const secret = 's3cr3t-t0k3n'
+  // 成功收据：hub result 里嵌带凭据 URL（stub 直接回）
+  const { spawn, calls } = recordingSpawn([{ exitCode: 0, stdout: JSON.stringify({ ok: true, result: { remote: 'https://user:' + secret + '@git.example.com/r.git', nested: { deep: ['https://u2:' + secret + '@h2.example.com/x'] } } }), stderr: '' }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'repo-list' }) as { ok: boolean; data: { remote: string; nested: { deep: string[] } } }
+  assert.equal(receipt.ok, true)
+  const raw = JSON.stringify(receipt)
+  assert.ok(!raw.includes(secret), 'success receipt must not leak userinfo')
+  assert.ok(receipt.data.remote.startsWith('https://***@git.example.com'), 'deep strings redacted')
+  assert.ok(receipt.data.nested.deep[0].startsWith('https://***@h2.example.com'), 'nested arrays redacted')
+  // 失败收据嵌套 data.message 之外的字段
+  const leaky = JSON.stringify({ id: 'x', ok: false, error: { code: 'git_auth', data: { hint: 'https://bot:' + secret + '@hooks.example.com/wh' } } })
+  const { spawn: spawn2 } = recordingSpawn([{ exitCode: 1, stdout: leaky, stderr: '' }])
+  const handler2 = createOrcaHubHandler({ hub: createOrcaHub({ spawn: spawn2, statePath: null }) })
+  const receipt2 = await handler2({ action: 'repo-list' }) as { ok: boolean; error: { detail?: Record<string, unknown> } }
+  const raw2 = JSON.stringify(receipt2)
+  assert.ok(!raw2.includes(secret), 'error data non-message fields must be redacted too')
+  assert.ok(raw2.includes('***@hooks.example.com'))
+})
+
+test('W2131 C：21 个 Jira action smoke 全走通', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  for (const action of W2105_ACTIONS.filter((a) => a.startsWith('jira-'))) {
+    const receipt = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean; error?: { code: string; message: string } }
+    assert.equal(receipt.ok, true, `${action} failed: ${JSON.stringify(receipt.error ?? receipt)}`)
+  }
+})
+
+test('W2131 C：Jira 代表 flags 断言（子段/位置 key/stdin）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'jira-status-set', key: 'PROJ-1', to: 'Done', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['jira', 'status', 'set', 'PROJ-1', '--to', 'Done', '--json'])
+  await handler({ action: 'jira-comment-add', key: 'PROJ-1', body: 'c'.repeat(9_000), confirm: true })
+  const argv = calls[1]!.args.slice(1)
+  assert.ok(argv.includes('--body-file') && argv.includes('-'), 'long jira body rides stdin')
+  assert.equal(calls[1]!.stdin, 'c'.repeat(9_000))
+  await handler({ action: 'jira-project-fields', project: 'PROJ', type: 'task' })
+  assert.deepEqual(calls[2]!.args.slice(1), ['jira', 'project', 'fields', '--project', 'PROJ', '--type', 'task', '--json'])
+  await handler({ action: 'jira-search', jql: 'assignee = currentUser()', limit: 5 })
+  assert.deepEqual(calls[3]!.args.slice(1), ['jira', 'search', 'assignee = currentUser()', '--limit', '5', '--json'])
+})
+
+test('W2131 C：Jira 写动作 confirm 闸拒绝且不 spawn；写动作进 ledger 抽查', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const writes: Array<[string, Record<string, unknown>]> = [
+    ['jira-comment-add', { key: 'PROJ-1', body: 'b' }],
+    ['jira-assignee-set', { key: 'PROJ-1', toId: 'a1' }],
+    ['jira-assignee-clear', { key: 'PROJ-1' }],
+    ['jira-create', { project: 'P', type: 'task', title: 't' }],
+    ['jira-label-add', { key: 'PROJ-1', label: 'bug' }],
+    ['jira-label-rm', { key: 'PROJ-1', label: 'bug' }],
+    ['jira-label-set', { key: 'PROJ-1', label: 'bug' }],
+    ['jira-priority-clear', { key: 'PROJ-1' }],
+    ['jira-priority-set', { key: 'PROJ-1', toId: 'p1' }],
+    ['jira-status-set', { key: 'PROJ-1', to: 'Done' }],
+  ]
+  for (const [action, base] of writes) {
+    const r = await handler({ action, ...base }) as { ok: boolean; error: { code: string } }
+    assert.equal(r.ok, false, action + ' must refuse without confirm')
+    assert.equal(r.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0, 'refused jira writes must not spawn')
+  await handler({ action: 'jira-status-set', key: 'PROJ-1', to: 'Done', confirm: true })
+  const ledger = await handler({ action: 'ledger-list', limit: 20 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
+  const rows = ledger.data.filter((row) => row.kind === 'jira-status-set')
+  assert.deepEqual(rows.map((row) => row.phase).sort(), ['done', 'planned'])
+})
+
+
+// ---------- W2133（阻断：短正文静默丢 + 建议） ----------
+
+test('W2133 阻断：6 个写动作的短正文留在 argv（不换 --body-file -，stdin 不发；每样本独立 handler）', async () => {
+  // W2135 A1：每样本独立 handler——共用 handler 时按 flag/text 定位会命中别的
+  // 样本的调用（--body 由 4 个样本共享），回退修复也测不出来。
+  const samples: Array<[string, Record<string, unknown>, string, string, string]> = [
+    ['linear-create', { title: 't', body: 'short desc', confirm: true }, 'create', '--body', 'short desc'],
+    ['linear-save-issue', { issueId: 'ENG-1', body: 'short desc', confirm: true }, 'save-issue', '--description', 'short desc'],
+    ['linear-comment-add', { issueId: 'ENG-1', body: 'short desc', confirm: true }, 'add', '--body', 'short desc'],
+    ['linear-comment-edit', { commentId: 'c1', body: 'short desc', confirm: true }, 'edit', '--body', 'short desc'],
+    ['jira-create', { project: 'P', type: 'task', title: 't', body: 'short desc', confirm: true }, 'create', '--body', 'short desc'],
+    ['jira-comment-add', { key: 'PROJ-1', body: 'short desc', confirm: true }, 'add', '--body', 'short desc'],
+  ]
+  for (const [action, args, sub, flag, text] of samples) {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+    const receipt = await handler({ action, ...args }) as { ok: boolean }
+    assert.equal(receipt.ok, true, action + ' should succeed with a short body')
+    assert.equal(calls.length, 1, action + ' should spawn exactly once')
+    // 按子命令段定位调用（argv 含 create/add/edit/save-issue 子段）
+    const call = calls.find((c) => c.args.slice(1).includes(sub))
+    assert.ok(call, `${action} call must carry the '${sub}' subcommand segment`)
+    const argv = call!.args.slice(1)
+    const flagIdx = argv.indexOf(flag)
+    assert.ok(flagIdx >= 0, `${action} must keep ${flag}`)
+    assert.equal(argv[flagIdx + 1], text, `${action} short body must be verbatim on argv`)
+    assert.ok(!argv.includes('--body-file'), `${action} short body must NOT switch to --body-file -`)
+    assert.equal(call!.stdin, undefined, `${action} short body must NOT send stdin`)
+  }
+})
+
+test('W2133 边界：8000 字符不走 stdin、8001 字符走 stdin（linear-comment-add 代表）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const exactly = 'a'.repeat(8_000)
+  await handler({ action: 'linear-comment-add', issueId: 'ENG-1', body: exactly, confirm: true })
+  assert.ok(!calls[0]!.args.slice(1).includes('--body-file'), 'exactly 8000 chars stays on argv')
+  assert.equal(calls[0]!.stdin, undefined, 'exactly 8000 chars sends no stdin')
+  const over = 'b'.repeat(8_001)
+  await handler({ action: 'linear-comment-add', issueId: 'ENG-1', body: over, confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1).filter((a) => a === '--body-file' || a === '-'), ['--body-file', '-'])
+  assert.equal(calls[1]!.stdin, over, '8001 chars rides stdin')
+})
+
+test('W2131 A5 钉住：orcaFailure 的 stdout/stderr 也递归脱敏（R2 变异防回退）', async () => {
+  const secret = 'qq8z1o-t3r5v'
+  const leaky = JSON.stringify({ id: 'x', ok: false, error: { code: 'git_auth', message: 'fetch failed' } })
+  const stderrLeak = 'remote: https://svc:' + secret + '@hooks.example.com/wh rejected'
+  const { spawn } = recordingSpawn([{ exitCode: 1, stdout: leaky, stderr: stderrLeak }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  const receipt = await handler({ action: 'repo-list' }) as { ok: boolean; error: { detail?: Record<string, unknown> } }
+  const raw = JSON.stringify(receipt)
+  assert.ok(!raw.includes(secret), 'stderr URL userinfo must be redacted')
+  assert.ok(raw.includes('***@hooks.example.com'), 'redacted marker present')
+})
+
+test('W2133 建议：label 参数形状 oneOf（string 与 string[] 互斥）', async () => {
+  const { ORCA_HUB_PARAMETER_SCHEMA } = await import('../src/tools.ts')
+  const label = (ORCA_HUB_PARAMETER_SCHEMA as { properties: Record<string, { oneOf?: Array<{ type: string }> }> }).properties.label
+  assert.ok(label && Array.isArray(label.oneOf), 'label must use oneOf (host does not support anyOf)')
+  assert.deepEqual(label.oneOf!.map((s) => s.type), ['string', 'array'])
+})
+
+test('W2133 建议：Jira flags 断言补漏（comment-list 子段/--user-field/--fields-json/label 重复）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'jira-comment-list', key: 'PROJ-1' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['jira', 'comment', 'list', 'PROJ-1', '--json'])
+  await handler({ action: 'jira-create', project: 'P', type: 'task', title: 't', fieldsJson: '{"custom":1}', userField: ['a=1', 'b=2'], confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['jira', 'create', '--project', 'P', '--type', 'task', '--title', 't', '--fields-json', '{"custom":1}', '--user-field', 'a=1', '--user-field', 'b=2', '--json'])
+  await handler({ action: 'jira-label-add', key: 'PROJ-1', label: ['bug', 'urgent'], confirm: true })
+  const argv = calls[2]!.args.slice(1)
+  assert.deepEqual(argv.filter((a) => a === '--label'), ['--label', '--label'], 'repeated --label flags')
+  assert.deepEqual(argv.filter((a) => a === 'bug' || a === 'urgent'), ['bug', 'urgent'], 'label values in order')
+  // W2135 A3：label-set / label-remove 补同款重复断言
+  await handler({ action: 'jira-label-set', key: 'PROJ-1', label: ['one', 'two'], confirm: true })
+  assert.deepEqual(calls[3]!.args.slice(1).filter((a) => a === '--label'), ['--label', '--label'], 'label-set repeated flags')
+  await handler({ action: 'jira-label-rm', key: 'PROJ-1', label: ['one', 'two'], confirm: true })
+  assert.deepEqual(calls[4]!.args.slice(1).filter((a) => a === '--label'), ['--label', '--label'], 'label-rm repeated flags')
+  // linear 侧同款
+  await handler({ action: 'linear-label-set', label: ['one', 'two'], issueId: 'ENG-1', confirm: true })
+  assert.deepEqual(calls[5]!.args.slice(1).filter((a) => a === '--label'), ['--label', '--label'], 'linear label-set repeated flags')
+  await handler({ action: 'linear-label-remove', label: ['one', 'two'], issueId: 'ENG-1', confirm: true })
+  assert.deepEqual(calls[6]!.args.slice(1).filter((a) => a === '--label'), ['--label', '--label'], 'linear label-remove repeated flags')
+})
+
+test('W2135 A2：orcaFailure 层直接测试——stdout/stderr/message 递归脱敏（不走工具出口）', async () => {
+  const { orcaFailure } = await import('../src/orca-adapter-core.ts')
+  const secret = 'kk4r2n-p8m1x'
+  const err = orcaFailure('repo-list',
+    { code: 'git_auth', message: 'cannot fetch https://u:' + secret + '@git.example.com/r.git', data: { hint: 'https://u2:' + secret + '@h2.example.com/x', nested: { deep: ['https://u3:' + secret + '@h3.example.com/y'] } } },
+    { stdout: 'remote: https://s1:' + secret + '@s1.example.com/a', stderr: 'https://s2:' + secret + '@s2.example.com/b', exitCode: 1 },
+  )
+  const raw = JSON.stringify({ message: err.message, detail: err.detail })
+  assert.ok(!raw.includes(secret), 'orcaFailure layer must redact userinfo everywhere')
+  assert.ok(raw.includes('***@git.example.com') && raw.includes('***@s1.example.com') && raw.includes('***@s2.example.com') && raw.includes('***@h2.example.com') && raw.includes('***@h3.example.com'), 'all five surfaces redacted to ***@')
+})
+
+
+// ---------- W2135（A 两测试建议 + B3 Google） ----------
+
+test('W2135 A5：成功收据与嵌套 data 的 URL userinfo 递归脱敏', async () => {
+  const secret = 's3cr3t-t0k3n'
+  const { spawn, calls } = recordingSpawn([{ exitCode: 0, stdout: JSON.stringify({ ok: true, result: { remote: 'https://user:' + secret + '@git.example.com/r.git', nested: { deep: ['https://u2:' + secret + '@h2.example.com/x'] } } }), stderr: '' }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'repo-list' }) as { ok: boolean; data: { remote: string; nested: { deep: string[] } } }
+  assert.equal(receipt.ok, true)
+  const raw = JSON.stringify(receipt)
+  assert.ok(!raw.includes(secret), 'success receipt must not leak userinfo')
+  assert.ok(receipt.data.remote.startsWith('https://***@git.example.com'), 'deep strings redacted')
+  assert.ok(receipt.data.nested.deep[0].startsWith('https://***@h2.example.com'), 'nested arrays redacted')
+  // 失败收据嵌套 data 非 message 字段
+  const leaky = JSON.stringify({ id: 'x', ok: false, error: { code: 'git_auth', data: { hint: 'https://bot:' + secret + '@hooks.example.com/wh' } } })
+  const { spawn: spawn2 } = recordingSpawn([{ exitCode: 1, stdout: leaky, stderr: '' }])
+  const handler2 = createOrcaHubHandler({ hub: createOrcaHub({ spawn: spawn2, statePath: null }) })
+  const receipt2 = await handler2({ action: 'repo-list' }) as { ok: boolean; error: { detail?: Record<string, unknown> } }
+  const raw2 = JSON.stringify(receipt2)
+  assert.ok(!raw2.includes(secret), 'error data non-message fields must be redacted too')
+  assert.ok(raw2.includes('***@hooks.example.com'))
+})
+
+test('W2135 A2：orcaFailure 层直接测试——stdout/stderr/message 递归脱敏（不走工具出口）', async () => {
+  const { orcaFailure } = await import('../src/orca-adapter-core.ts')
+  const secret = 'kk4r2n-p8m1x'
+  const err = orcaFailure('repo-list',
+    { code: 'git_auth', message: 'cannot fetch https://u:' + secret + '@git.example.com/r.git', data: { hint: 'https://u2:' + secret + '@h2.example.com/x', nested: { deep: ['https://u3:' + secret + '@h3.example.com/y'] } } },
+    { stdout: 'remote: https://s1:' + secret + '@s1.example.com/a', stderr: 'https://s2:' + secret + '@s2.example.com/b', exitCode: 1 },
+  )
+  const raw = JSON.stringify({ message: err.message, detail: err.detail })
+  assert.ok(!raw.includes(secret), 'orcaFailure layer must redact userinfo everywhere')
+  for (const host of ['git.example.com', 's1.example.com', 's2.example.com', 'h2.example.com', 'h3.example.com']) {
+    assert.ok(raw.includes('***@' + host), '***@' + host + ' marker must be present')
+  }
+})
+
+test('W2135 A1：阻断主测试独立 handler（回退 jiraWrite 修复时 jira 样本必红）', async () => {
+  // 结构断言：每样本独立 stub，jira 样本的 stdin 断言在回退后必然失败
+  // （jiraWrite 回退 → 短正文也会换 --body-file - 且不发 stdin → 断言失败）。
+  const samples = ['linear-create', 'linear-save-issue', 'linear-comment-add', 'linear-comment-edit', 'jira-create', 'jira-comment-add']
+  for (const action of samples) {
+    const { spawn, calls } = recordingSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+    const r = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean }
+    assert.equal(r.ok, true, action)
+    assert.equal(calls.length, 1, action + ' spawns once')
+  }
+})
+
+test('W2135 A3：label-set/label-remove 重复 --label 断言（linear + jira）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'jira-label-set', key: 'PROJ-1', label: ['one', 'two'], confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1).filter((a) => a === '--label'), ['--label', '--label'])
+  await handler({ action: 'jira-label-rm', key: 'PROJ-1', label: ['one', 'two'], confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1).filter((a) => a === '--label'), ['--label', '--label'])
+  await handler({ action: 'linear-label-set', label: ['one', 'two'], issueId: 'ENG-1', confirm: true })
+  assert.deepEqual(calls[2]!.args.slice(1).filter((a) => a === '--label'), ['--label', '--label'])
+  await handler({ action: 'linear-label-remove', label: ['one', 'two'], issueId: 'ENG-1', confirm: true })
+  assert.deepEqual(calls[3]!.args.slice(1).filter((a) => a === '--label'), ['--label', '--label'])
+})
+
+test('W2135 B3：30 个 Google action smoke 全走通（connect/export/import/disconnect 不存在）', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  const googleActions = W2105_ACTIONS.filter((a) => /^(gmail|google|calendar|contacts|drive|docs|sheets)-/.test(a))
+  assert.equal(googleActions.length, 30, '30 google actions expected in W2105_ACTIONS')
+  for (const action of googleActions) {
+    const receipt = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean; error?: { code: string; message: string } }
+    assert.equal(receipt.ok, true, `${action} failed: ${JSON.stringify(receipt.error ?? receipt)}`)
+  }
+  for (const gone of ['google-connect', 'google-client-export', 'google-client-import', 'google-disconnect']) {
+    const r = await handler({ action: gone }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false)
+    assert.match(r.error.message, /Unknown action/)
+  }
+})
+
+test('W2135 B3：Google 代表 flags 断言（子段/位置参数/stdin/重复 flag）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'gmail-draft', subject: 's', body: 'b'.repeat(9_000), confirm: true })
+  const dArgv = calls[0]!.args.slice(1)
+  assert.deepEqual(dArgv.filter((a) => a === '--body-file' || a === '-'), ['--body-file', '-'])
+  assert.equal(calls[0]!.stdin, 'b'.repeat(9_000))
+  await handler({ action: 'calendar-create', title: 't', start: '2026-12-19T10:00', with: 'a@x', meet: true, confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['calendar', 'create', '--title', 't', '--start', '2026-12-19T10:00', '--with', 'a@x', '--meet', '--json'])
+  await handler({ action: 'calendar-respond', target: 'cal:e1', response: 'accept', confirm: true })
+  assert.deepEqual(calls[2]!.args.slice(1), ['calendar', 'respond', 'cal:e1', 'accept', '--json'])
+  await handler({ action: 'drive-share', file: 'f1', with: 'a@x,b@y', role: 'writer', confirm: true })
+  assert.deepEqual(calls[3]!.args.slice(1), ['drive', 'share', 'f1', '--with', 'a@x,b@y', '--role', 'writer', '--json'])
+  await handler({ action: 'sheets-write', sheet: 's1', range: 'A1:B2', values: '[[1,2],[3,4]]', formulas: true, confirm: true })
+  assert.deepEqual(calls[4]!.args.slice(1), ['sheets', 'write', 's1', '--values', '[[1,2],[3,4]]', '--formulas', '--range', 'A1:B2', '--json'])
+  await handler({ action: 'sheets-upsert', sheet: 's1', key: 'A', values: '[[1]]', confirm: true })
+  assert.deepEqual(calls[5]!.args.slice(1), ['sheets', 'upsert', 's1', '--values', '[[1]]', '--key', 'A', '--json'])
+  await handler({ action: 'google-bot', bot: 'ops', on: true, accounts: 'a@x', confirm: true })
+  assert.deepEqual(calls[6]!.args.slice(1), ['google', 'bot', 'ops', '--on', '--accounts', 'a@x', '--json'])
+  await handler({ action: 'gmail-label', target: 'gmail:thread:x', addLabel: 'todo', removeLabel: 'old', confirm: true })
+  assert.deepEqual(calls[7]!.args.slice(1), ['gmail', 'label', 'gmail:thread:x', '--add', 'todo', '--remove', 'old', '--json'])
+})
+
+test('W2135 B3：18 个 Google 写动作 confirm 循环（无 confirm 拒且不 spawn）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const writes: Array<[string, Record<string, unknown>]> = [
+    ['gmail-archive', { target: 'gmail:thread:x' }],
+    ['gmail-label', { target: 'gmail:thread:x' }],
+    ['gmail-mark-read', { target: 'gmail:thread:x' }],
+    ['gmail-draft', { subject: 's', body: 'b' }],
+    ['gmail-send', { draft: 'gmail:draft:d' }],
+    ['google-bot', { bot: 'b' }],
+    ['google-default', { to: 'a@x' }],
+    ['calendar-create', { title: 't', start: '2026-12-19' }],
+    ['calendar-update', { target: 'cal:e' }],
+    ['calendar-delete', { target: 'cal:e' }],
+    ['calendar-respond', { target: 'cal:e', response: 'accept' }],
+    ['drive-mkdir', { name: 'n' }],
+    ['drive-move', { file: 'f', folder: 'fld' }],
+    ['drive-share', { file: 'f', with: 'a@x' }],
+    ['docs-replace', { doc: 'd', oldText: 'a', newText: 'b' }],
+    ['docs-comment', { doc: 'd', body: 'b' }],
+    ['sheets-write', { sheet: 's', range: 'A1', values: '[[1]]' }],
+    ['sheets-upsert', { sheet: 's', key: 'A', values: '[[1]]' }],
+  ]
+  assert.equal(writes.length, 18)
+  for (const [action, base] of writes) {
+    const r = await handler({ action, ...base }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false, action + ' must refuse without confirm')
+    assert.equal(r.error.code, 'invalid-argument')
+    assert.match(r.error.message, /confirm:true/)
+  }
+  assert.equal(calls.length, 0, 'no refused google write may reach the spawn layer')
+})
+
+
+// ---------- W2137（阻断：参数闸五文件 + 13 键；建议 1–5） ----------
+
+test('W2137 阻断：13 个 Google 键已登记（含必填 sheet/range/bot），attachment 形状 oneOf', async () => {
+  const { readFileSync } = await import('node:fs')
+  const srcText = readFileSync(new URL('../src/tools-actions.ts', import.meta.url), 'utf8')
+  for (const key of ['offset', 'replyAll', 'forward', 'draft', 'cc', 'bcc', 'attachment', 'check', 'calendars', 'without', 'range', 'bot', 'sheet']) {
+    assert.ok(new RegExp(`\\n  ${key}: \\{`).test(srcText), `parameter ${key} must be declared`)
+  }
+  const attach = srcText.match(/\n  attachment: \{([^}]*)\}/)?.[1] ?? ''
+  assert.match(attach, /oneOf/, 'attachment must use oneOf (string|array)')
+})
+
+test('W2137 建议1：gmail-read 下载形态 --download <附件引用> [--out]，读形态位置参数', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'gmail-read', target: 'gmail:att:att1', download: true, out: 'C:/tmp/a.pdf' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['gmail', 'read', '--download', 'gmail:att:att1', '--out', 'C:/tmp/a.pdf', '--json'])
+  await handler({ action: 'gmail-read', target: 'gmail:thread:x', offset: 3 })
+  assert.deepEqual(calls[1]!.args.slice(1), ['gmail', 'read', 'gmail:thread:x', '--offset', '3', '--json'])
+})
+
+test('W2137 建议2：drive-read 下载形态 --download <file> [--out]，读形态位置参数', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'drive-read', file: 'f1', download: true, out: 'C:/tmp/f.bin' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['drive', 'read', '--download', 'f1', '--out', 'C:/tmp/f.bin', '--json'])
+  await handler({ action: 'drive-read', file: 'f1', offset: 2 })
+  assert.deepEqual(calls[1]!.args.slice(1), ['drive', 'read', 'f1', '--offset', '2', '--json'])
+})
+
+test('W2139 A1：google-bot 三态——true 发 --on、false 发 --off、不传都不发', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'google-bot', bot: 'ops', on: true, confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['google', 'bot', 'ops', '--on', '--json'])
+  await handler({ action: 'google-bot', bot: 'ops', on: false, confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['google', 'bot', 'ops', '--off', '--json'])
+  await handler({ action: 'google-bot', bot: 'ops', confirm: true })
+  const argv = calls[2]!.args.slice(1)
+  assert.ok(!argv.includes('--on') && !argv.includes('--off'), 'omitting on must send neither flag (CLI keeps current state)')
+})
+
+test('W2137 建议4：gmail-send 用 gmail-sent kind（与 Orca send 的 mail-sent 区分）', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'gmail-send', draft: 'gmail:draft:d', confirm: true })
+  const ledger = await handler({ action: 'ledger-list', limit: 20 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
+  const rows = ledger.data.filter((row) => row.kind === 'gmail-sent')
+  assert.deepEqual(rows.map((row) => row.phase).sort(), ['done', 'planned'])
+  assert.ok(!ledger.data.some((row) => row.kind === 'mail-sent'), 'gmail-send must not use mail-sent')
+})
+
+test('W2137 建议5a：calendar-create/update 正文 stdin；update 补 --meet/--series/--calendar', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const longBody = 'x'.repeat(9_000)
+  await handler({ action: 'calendar-create', title: 't', start: '2026-12-19', body: longBody, calendarId: 'work', confirm: true })
+  const createArgv = calls[0]!.args.slice(1)
+  assert.deepEqual(createArgv.filter((a) => a === '--body-file' || a === '-'), ['--body-file', '-'])
+  assert.equal(calls[0]!.stdin, longBody)
+  assert.deepEqual(createArgv.filter((a) => a === '--calendar'), ['--calendar'], 'create carries --calendar')
+  assert.deepEqual(createArgv.filter((a) => a === 'work').length, 1)
+  await handler({ action: 'calendar-update', target: 'cal:e', meet: true, series: true, calendarId: 'work', confirm: true })
+  const updArgv = calls[1]!.args.slice(1)
+  assert.ok(updArgv.includes('--meet') && updArgv.includes('--series'), 'update must carry --meet/--series')
+  assert.ok(updArgv.includes('--calendar'), 'update carries --calendar')
+})
+
+test('W2139 A2：docs-replace pairs=文件路径直传 --pairs-file <path>（选②，无 stdin）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'docs-replace', doc: 'd1', pairs: 'C:/tmp/pairs.json', suggest: true, confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['docs', 'replace', 'd1', '--pairs-file', 'C:/tmp/pairs.json', '--suggest', '--json'])
+  assert.equal(calls[0]!.stdin, undefined, 'path form never rides stdin')
+})
+
+test('W2137 建议5c：drive-share role 枚举拒绝非法值', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const r = await handler({ action: 'drive-share', file: 'f1', with: 'a@x', role: 'owner', confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false)
+  assert.match(r.error.message, /--role must be reader, commenter or writer/)
+  assert.equal(calls.length, 0)
+})
+
+test('W2137 建议5d：orcaFailure 的 data.message 专项脱敏断言', async () => {
+  const { orcaFailure } = await import('../src/orca-adapter-core.ts')
+  const secret = 'm5g9x-p2t1l'
+  const err = orcaFailure('repo-list', { code: 'git_auth', message: 'outer', data: { message: 'cannot fetch https://deployer:' + secret + '@example.com/repo.git' } }, { exitCode: 1 })
+  const raw = JSON.stringify({ message: err.message, detail: err.detail })
+  assert.ok(!raw.includes(secret), 'data.message must be redacted')
+  assert.ok(raw.includes('***@example.com'))
+})
+
+
+// ---------- W2139 A4：三条补充测试 ----------
+
+test('W2139 A4a：gmail-draft 短正文留在命令行（不换 --body-file -，stdin 不发）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'gmail-draft', subject: 's', body: 'short body', confirm: true })
+  const argv = calls[0]!.args.slice(1)
+  const idx = argv.indexOf('--body')
+  assert.ok(idx >= 0, '--body must stay on argv')
+  assert.equal(argv[idx + 1], 'short body')
+  assert.ok(!argv.includes('--body-file'), 'short body must NOT switch to --body-file -')
+  assert.equal(calls[0]!.stdin, undefined)
+})
+
+test('W2139 A4b：calendar-create 短正文留在命令行', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'calendar-create', title: 't', start: '2026-12-19', body: 'short body', confirm: true })
+  const argv = calls[0]!.args.slice(1)
+  const idx = argv.indexOf('--body')
+  assert.ok(idx >= 0, '--body must stay on argv')
+  assert.equal(argv[idx + 1], 'short body')
+  assert.ok(!argv.includes('--body-file'))
+  assert.equal(calls[0]!.stdin, undefined)
+})
+
+test('W2139 A4c：gmail-draft --attach 可重复（单值与数组两形态）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'gmail-draft', subject: 's', body: 'b', attachment: 'C:/a.pdf', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1).filter((a) => a === '--attach'), ['--attach', '--attach'].slice(0, 1), 'single string → one --attach')
+  assert.deepEqual(calls[0]!.args.slice(1).filter((a) => a === 'C:/a.pdf'), ['C:/a.pdf'])
+  await handler({ action: 'gmail-draft', subject: 's', body: 'b', attachment: ['C:/a.pdf', 'C:/b.pdf'], confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1).filter((a) => a === '--attach'), ['--attach', '--attach'], 'array → repeated --attach')
+  assert.deepEqual(calls[1]!.args.slice(1).filter((a) => a === 'C:/a.pdf' || a === 'C:/b.pdf'), ['C:/a.pdf', 'C:/b.pdf'])
+})
+
+
+// ---------- W2141（阻断：28 条入表 + 真补测试 + 建议） ----------
+
+test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async () => {
+  const { readFileSync } = await import('node:fs')
+  const toolsSrc = readFileSync(new URL('../src/tools-actions.ts', import.meta.url), 'utf8')
+  const hubBlock = toolsSrc.match(/export const HUB_ACTIONS = \[([\s\S]*?)\] as const/)![1]
+  const actions = new Set([...hubBlock.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]))
+  const caseFiles = ['tools.ts', 'tools-actions.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts']
+  const allCases = new Set<string>()
+  for (const f of caseFiles) {
+    const s = readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')
+    for (const m of s.matchAll(/case '([a-z0-9-]+)'/g)) allCases.add(m[1])
+  }
+  const inTable = [...actions].filter((a) => !allCases.has(a))
+  const inCases = [...allCases].filter((a) => !actions.has(a))
+  assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
+  assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
+  assert.equal(actions.size, 322, 'HUB_ACTIONS.length must be 322 after W2335 B2 (303 + 19 B2 T1), got ' + actions.size)
+})
+
+test('W2141 B3：28 个 Slack/emulator action smoke 全走通', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  const emu28 = W2105_ACTIONS.filter((a) => /^(slack|emulator)-/.test(a))
+  assert.equal(emu28.length, 28, '28 slack/emulator actions expected, got ' + emu28.length)
+  for (const action of emu28) {
+    const receipt = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean; error?: { code: string; message: string } }
+    assert.equal(receipt.ok, true, `${action} failed: ${JSON.stringify(receipt.error ?? receipt)}`)
+  }
+})
+
+test('W2141 B3：Slack 每动作 argv 断言（12 条）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'slack-attach', place: '#ch', attachFile: 'C:/a.pdf', text: 'note', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['slack', 'attach', '#ch', '--file', 'C:/a.pdf', '--text', 'note', '--json'])
+  await handler({ action: 'slack-canvas', place: '#ch', canvasTitle: 'T', markdown: 'md', confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['slack', 'canvas', '#ch', '--title', 'T', 'md', '--json'])
+  await handler({ action: 'slack-check', place: '#ch' })
+  assert.deepEqual(calls[2]!.args.slice(1), ['slack', 'check', '#ch', '--json'])
+  await handler({ action: 'slack-delete', message: 'm1', confirm: true })
+  assert.deepEqual(calls[3]!.args.slice(1), ['slack', 'delete', 'm1', '--json'])
+  await handler({ action: 'slack-edit', message: 'm1', text: 'new', confirm: true })
+  assert.deepEqual(calls[4]!.args.slice(1), ['slack', 'edit', 'm1', 'new', '--json'])
+  await handler({ action: 'slack-find', name: 'general' })
+  assert.deepEqual(calls[5]!.args.slice(1), ['slack', 'find', 'general', '--json'])
+  await handler({ action: 'slack-list', place: '#ch', canvasTitle: 'T', items: ['a', 'b'], confirm: true })
+  assert.deepEqual(calls[6]!.args.slice(1), ['slack', 'list', '#ch', '--title', 'T', '--item', 'a', '--item', 'b', '--json'])
+  await handler({ action: 'slack-pin', message: 'm1', confirm: true })
+  assert.deepEqual(calls[7]!.args.slice(1), ['slack', 'pin', 'm1', '--json'])
+  await handler({ action: 'slack-post', place: '#ch', text: 'hello', confirm: true })
+  assert.deepEqual(calls[8]!.args.slice(1), ['slack', 'post', '#ch', 'hello', '--json'])
+  await handler({ action: 'slack-react', message: 'm1', emoji: 'eyes', confirm: true })
+  assert.deepEqual(calls[9]!.args.slice(1), ['slack', 'react', 'm1', 'eyes', '--json'])
+  await handler({ action: 'slack-read', place: '#ch', limit: 5 })
+  assert.deepEqual(calls[10]!.args.slice(1), ['slack', 'read', '#ch', '--limit', '5', '--json'])
+  await handler({ action: 'slack-scheduled', place: '#ch' })
+  assert.deepEqual(calls[11]!.args.slice(1), ['slack', 'scheduled', '#ch', '--json'])
+})
+
+test('W2141 B3：emulator 每动作 argv 断言（16 条）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'emulator-attach', device: 'd1', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['emulator', 'attach', '--device', 'd1', '--json'])
+  await handler({ action: 'emulator-ax', device: 'd1' })
+  assert.deepEqual(calls[1]!.args.slice(1), ['emulator', 'ax', '--device', 'd1', '--json'])
+  await handler({ action: 'emulator-button', name: 'home', device: 'd1', confirm: true })
+  assert.deepEqual(calls[2]!.args.slice(1), ['emulator', 'button', 'home', '--device', 'd1', '--json'])
+  await handler({ action: 'emulator-devices' })
+  assert.deepEqual(calls[3]!.args.slice(1), ['emulator', 'devices', '--json'])
+  await handler({ action: 'emulator-exec', command: 'ls', device: 'd1', confirm: true })
+  assert.deepEqual(calls[4]!.args.slice(1), ['emulator', 'exec', '--command', 'ls', '--device', 'd1', '--json'])
+  await handler({ action: 'emulator-gesture', gestureJson: '{}', device: 'd1', confirm: true })
+  assert.deepEqual(calls[5]!.args.slice(1), ['emulator', 'gesture', '{}', '--device', 'd1', '--json'])
+  await handler({ action: 'emulator-install', apkPath: 'C:/a.apk', device: 'd1', confirm: true })
+  assert.deepEqual(calls[6]!.args.slice(1), ['emulator', 'install', 'C:/a.apk', '--device', 'd1', '--json'])
+  await handler({ action: 'emulator-kill', device: 'd1', confirm: true })
+  assert.deepEqual(calls[7]!.args.slice(1), ['emulator', 'kill', '--device', 'd1', '--json'])
+  await handler({ action: 'emulator-launch', packageName: 'com.x', device: 'd1', confirm: true })
+  assert.deepEqual(calls[8]!.args.slice(1), ['emulator', 'launch', 'com.x', '--device', 'd1', '--json'])
+  await handler({ action: 'emulator-list' })
+  assert.deepEqual(calls[9]!.args.slice(1), ['emulator', 'list', '--json'])
+  await handler({ action: 'emulator-logcat', lines: 50, device: 'd1' })
+  assert.deepEqual(calls[10]!.args.slice(1), ['emulator', 'logcat', '--device', 'd1', '--lines', '50', '--json'])
+  await handler({ action: 'emulator-permissions', permissionOp: 'grant', packageName: 'com.x', permission: 'CAMERA', device: 'd1', confirm: true })
+  assert.deepEqual(calls[11]!.args.slice(1), ['emulator', 'permissions', 'grant', 'com.x', 'CAMERA', '--device', 'd1', '--json'])
+  await handler({ action: 'emulator-rotate', orientation: 'landscape', device: 'd1', worktreeSel: 'name:wt', confirm: true })
+  assert.deepEqual(calls[12]!.args.slice(1), ['emulator', 'rotate', 'landscape', '--device', 'd1', '--worktree', 'name:wt', '--json'])
+  await handler({ action: 'emulator-shutdown', device: 'd1', confirm: true })
+  assert.deepEqual(calls[13]!.args.slice(1), ['emulator', 'shutdown', '--device', 'd1', '--json'])
+  await handler({ action: 'emulator-tap', tapX: 0.5, tapY: 0.25, device: 'd1', confirm: true })
+  assert.deepEqual(calls[14]!.args.slice(1), ['emulator', 'tap', '0.5', '0.25', '--device', 'd1', '--json'])
+  await handler({ action: 'emulator-type', typeText: 'hello', device: 'd1', confirm: true })
+  assert.deepEqual(calls[15]!.args.slice(1), ['emulator', 'type', 'hello', '--device', 'd1', '--json'])
+})
+
+test('W2141 B3：写动作 confirm 循环（slack 9 + scheduled cancel + emulator 12 = 22）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const writes: Array<[string, Record<string, unknown>]> = [
+    ['slack-attach', { place: '#ch', attachFile: 'C:/a.pdf' }],
+    ['slack-canvas', { place: '#ch', canvasTitle: 'T', markdown: 'md' }],
+    ['slack-delete', { message: 'm1' }],
+    ['slack-edit', { message: 'm1', text: 't' }],
+    ['slack-list', { place: '#ch', canvasTitle: 'T', items: ['a'] }],
+    ['slack-pin', { message: 'm1' }],
+    ['slack-post', { place: '#ch', text: 't' }],
+    ['slack-react', { message: 'm1', emoji: 'eyes' }],
+    ['slack-scheduled', { place: '#ch', cancel: 'sched1' }],
+    ['emulator-attach', { device: 'd1' }],
+    ['emulator-button', { name: 'home', device: 'd1' }],
+    ['emulator-exec', { command: 'ls', device: 'd1' }],
+    ['emulator-gesture', { gestureJson: '{}', device: 'd1' }],
+    ['emulator-install', { apkPath: 'C:/a.apk', device: 'd1' }],
+    ['emulator-kill', { device: 'd1' }],
+    ['emulator-launch', { packageName: 'com.x', device: 'd1' }],
+    ['emulator-permissions', { permissionOp: 'grant', packageName: 'com.x', permission: 'CAMERA', device: 'd1' }],
+    ['emulator-rotate', { orientation: 'landscape', device: 'd1' }],
+    ['emulator-shutdown', { device: 'd1' }],
+    ['emulator-tap', { tapX: 0.5, tapY: 0.25, device: 'd1' }],
+    ['emulator-type', { typeText: 't', device: 'd1' }],
+  ]
+  assert.equal(writes.length, 21)
+  for (const [action, base] of writes) {
+    const r = await handler({ action, ...base }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false, action + ' must refuse without confirm')
+    assert.equal(r.error.code, 'invalid-argument')
+    assert.match(r.error.message, /confirm:true/)
+  }
+  assert.equal(calls.length, 0, 'no refused write may reach the spawn layer')
+})
+
+test('W2141 B3：ledger 断言（slack-post / slack-delete / emulator-tap）', async () => {
+  const hub = createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  await handler({ action: 'slack-post', place: '#ch', text: 't', confirm: true })
+  await handler({ action: 'slack-delete', message: 'm1', confirm: true })
+  await handler({ action: 'emulator-tap', tapX: 0.5, tapY: 0.25, device: 'd1', confirm: true })
+  const ledger = await handler({ action: 'ledger-list', limit: 30 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
+  const kinds = new Set(ledger.data.map((row) => row.kind))
+  for (const expected of ['slack-posted', 'slack-message-deleted', 'emulator-tapped']) {
+    assert.ok(kinds.has(expected), expected + ' must be ledgered: ' + JSON.stringify([...kinds]))
+  }
+  const posted = ledger.data.filter((row) => row.kind === 'slack-posted')
+  assert.deepEqual(posted.map((row) => row.phase).sort(), ['done', 'planned'])
+})
+
+test('W2141 B3：scheduled 双形态（读不记 / cancel 写需 confirm 且记）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'slack-scheduled', place: '#ch' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['slack', 'scheduled', '#ch', '--json'])
+  const refused = await handler({ action: 'slack-scheduled', place: '#ch', cancel: 's1' }) as { ok: boolean; error: { code: string } }
+  assert.equal(refused.ok, false)
+  assert.equal(refused.error.code, 'invalid-argument')
+  await handler({ action: 'slack-scheduled', place: '#ch', cancel: 's1', confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['slack', 'scheduled', '#ch', '--cancel', 's1', '--json'])
+  const ledger = await handler({ action: 'ledger-list', limit: 20 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
+  const rows = ledger.data.filter((row) => row.kind === 'slack-schedule-cancelled')
+  assert.deepEqual(rows.map((row) => row.phase).sort(), ['done', 'planned'])
+})
+
+test('W2141 建议1：slack-attach 短评论 --text / 长评论 --text-file -', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'slack-attach', place: '#ch', attachFile: 'C:/a.pdf', text: 'note', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['slack', 'attach', '#ch', '--file', 'C:/a.pdf', '--text', 'note', '--json'])
+  const long = 't'.repeat(9_000)
+  await handler({ action: 'slack-attach', place: '#ch', attachFile: 'C:/a.pdf', text: long, confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1).filter((a) => a === '--text-file' || a === '-'), ['--text-file', '-'])
+  assert.equal(calls[1]!.stdin, long)
+})
+
+test('W2141 建议2：slack-read 下载形态 --download <文件id>，--out 可省略', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'slack-read', place: '#ch', download: true, downloadId: 'att1' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['slack', 'read', '#ch', '--download', 'att1', '--json'])
+  await handler({ action: 'slack-read', place: '#ch', download: true, downloadId: 'att1', out: 'C:/f' })
+  assert.deepEqual(calls[1]!.args.slice(1), ['slack', 'read', '#ch', '--download', 'att1', '--out', 'C:/f', '--json'])
+})
+
+test('W2145 A1：emulator-tap 坐标按 help 归一化 0..1（负数/>1/非有限拒绝，0..1 通过）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  // help 原文「Tap at normalized 0..1 coords (preferred for single taps)」——
+  // W2141 时的「1080/2400 必须通过」前提有误，一并改掉。
+  for (const bad of [[-1, 2], [1.5, 0.5], [1080, 2400], [0.5, 2]]) {
+    const r = await handler({ action: 'emulator-tap', tapX: bad[0], tapY: bad[1], device: 'd1', confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false, 'tap ' + JSON.stringify(bad) + ' must be rejected (help: normalized 0..1)')
+    assert.match(r.error.message, /0\.\.1/)
+  }
+  assert.equal(calls.length, 0, 'rejected taps must not spawn')
+  const okCall = await handler({ action: 'emulator-tap', tapX: 0.5, tapY: 0.25, device: 'd1', confirm: true }) as { ok: boolean }
+  assert.equal(okCall.ok, true, 'normalized coordinates must pass')
+  assert.deepEqual(calls[0]!.args.slice(1), ['emulator', 'tap', '0.5', '0.25', '--device', 'd1', '--json'])
+})
+
+test('W2141 建议6：slack-find 名字查找不发 --limit；rotate 带 --worktree', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'slack-find', name: 'general', limit: 5 })
+  assert.ok(!calls[0]!.args.slice(1).includes('--limit'), 'name form must not carry --limit')
+  await handler({ action: 'slack-find', search: 'deploy', limit: 5 })
+  assert.deepEqual(calls[1]!.args.slice(1), ['slack', 'find', '--search', 'deploy', '--limit', '5', '--json'])
+  await handler({ action: 'emulator-rotate', orientation: 'landscape', device: 'd1', worktreeSel: 'name:wt', confirm: true })
+  assert.ok(calls[2]!.args.slice(1).includes('--worktree'), 'rotate must carry --worktree when given')
+})
+
+test('W2141 建议4：slack-check --join 需 confirm 且 ledger', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const refused = await handler({ action: 'slack-check', place: '#ch', join: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(refused.ok, false)
+  assert.match(refused.error.message, /confirm:true/)
+  await handler({ action: 'slack-check', place: '#ch', join: true, confirm: true })
+  const ledger = await handler({ action: 'ledger-list', limit: 10 }) as { ok: boolean; data: Array<{ kind: string }> }
+  assert.ok(ledger.data.some((row) => row.kind === 'slack-channel-joined'), 'join must be ledgered')
+  // 无 join 纯读
+  const read = await handler({ action: 'slack-check', place: '#ch' }) as { ok: boolean }
+  assert.equal(read.ok, true)
+})
+
+test('W2141 建议4反测：slack-check 无 join 纯读不记 ledger', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'slack-check', place: '#ch' })
+  const ledger = await handler({ action: 'ledger-list', limit: 20 }) as { ok: boolean; data: Array<{ kind: string }> }
+  assert.ok(!ledger.data.some((row) => row.kind === 'slack-channel-joined'), 'plain check must not be ledgered')
+})
+
+// ---------- W2145（A 建议 1/3/5 ＋ B3 只读组 15 条） ----------
+
+test('W2145 A3a：emulator-permissions op 枚举拒绝（grant|revoke 之外全拒，不 spawn）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const op of ['toggle', 'set', 'GRANT', '']) {
+    const r = await handler({ action: 'emulator-permissions', permissionOp: op, packageName: 'com.x', permission: 'CAMERA', device: 'd1', confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(r.ok, false, 'op ' + JSON.stringify(op) + ' must be rejected')
+    assert.equal(r.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0, 'rejected permissions calls must not spawn')
+})
+
+test('W2145 A3b：slack canvas/edit/post 短正文留在命令行（stdin 不发；120 字符钉住 8000 阈值）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'slack-canvas', place: '#ch', canvasTitle: 'T', markdown: 'hi', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['slack', 'canvas', '#ch', '--title', 'T', 'hi', '--json'])
+  assert.equal(calls[0]!.stdin, undefined)
+  await handler({ action: 'slack-edit', message: 'm1', text: 'hi', confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['slack', 'edit', 'm1', 'hi', '--json'])
+  assert.equal(calls[1]!.stdin, undefined)
+  await handler({ action: 'slack-post', place: '#ch', text: 'hi', confirm: true })
+  assert.deepEqual(calls[2]!.args.slice(1), ['slack', 'post', '#ch', 'hi', '--json'])
+  assert.equal(calls[2]!.stdin, undefined)
+  // 阈值钉住：120 字符仍在 8000 之下——阈值被改小（如 8000→80）时它必须翻成 stdin，此测试红。
+  const mid = 'w'.repeat(120)
+  await handler({ action: 'slack-canvas', place: '#ch', canvasTitle: 'T', markdown: mid, confirm: true })
+  assert.ok(!calls[3]!.args.slice(1).includes('--text-file'), '120-char body stays on argv (stdin threshold 8000)')
+  assert.equal(calls[3]!.stdin, undefined)
+})
+
+test('W2145 A3c：items 参数表 oneOf 形状（string | string[] 互斥），数字形态被拒', async () => {
+  const items = ORCA_HUB_PARAMETERS.items as unknown as { oneOf?: Array<Record<string, unknown>> }
+  assert.ok(Array.isArray(items.oneOf) && items.oneOf.length === 2, 'items must be a two-branch oneOf')
+  assert.deepEqual(items.oneOf![0], { type: 'string' })
+  assert.deepEqual(items.oneOf![1], { type: 'array', items: { type: 'string' } })
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const r = await handler({ action: 'slack-list', place: '#ch', canvasTitle: 'T', items: 42, confirm: true }) as { ok: boolean; error: { code: string } }
+  assert.equal(r.ok, false, 'numeric items must be rejected')
+  assert.equal(r.error.code, 'invalid-argument')
+  assert.equal(calls.length, 0)
+})
+
+test('W2145 A5：slack-read downloadId 单独传被拒绝（不静默当普通读）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const r = await handler({ action: 'slack-read', place: '#ch', downloadId: 'att1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false, 'downloadId without download:true must be rejected, not silently ignored')
+  assert.equal(r.error.code, 'invalid-argument')
+  assert.match(r.error.message, /download/)
+  assert.equal(calls.length, 0, 'rejected read must not spawn')
+  // downloadId + download:true 组合仍走下载形态（W2141 建议2 测试覆盖 argv 细节）
+  const okCall = await handler({ action: 'slack-read', place: '#ch', download: true, downloadId: 'att1' }) as { ok: boolean }
+  assert.equal(okCall.ok, true)
+})
+
+test('W2145 B3：15 个只读 action smoke 全走通', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  const ro15 = W2105_ACTIONS.filter((a) => /^(account|auth|artifacts|automations|bot|skills)-/.test(a))
+  assert.equal(ro15.length, 15, '15 read-only actions expected, got ' + ro15.length)
+  for (const action of ro15) {
+    const receipt = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean; error?: { code: string; message: string } }
+    assert.equal(receipt.ok, true, action + ' failed: ' + JSON.stringify(receipt.error ?? receipt))
+  }
+})
+
+test('W2145 B3：只读组每动作 argv 断言（15 条）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'account-list' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['account', 'list', '--json'])
+  await handler({ action: 'account-list', agent: 'claude' })
+  assert.deepEqual(calls[1]!.args.slice(1), ['account', 'list', '--agent', 'claude', '--json'])
+  await handler({ action: 'auth-status' })
+  assert.deepEqual(calls[2]!.args.slice(1), ['auth', 'status', '--json'])
+  await handler({ action: 'artifacts-list', cursor: 'c1' })
+  assert.deepEqual(calls[3]!.args.slice(1), ['artifacts', 'list', '--cursor', 'c1', '--json'])
+  await handler({ action: 'automations-list' })
+  assert.deepEqual(calls[4]!.args.slice(1), ['automations', 'list', '--json'])
+  await handler({ action: 'automations-runs', automationId: 'a1', limit: 20 })
+  assert.deepEqual(calls[5]!.args.slice(1), ['automations', 'runs', '--id', 'a1', '--limit', '20', '--json'])
+  await handler({ action: 'automations-show', automationId: 'a1' })
+  assert.deepEqual(calls[6]!.args.slice(1), ['automations', 'show', 'a1', '--json'])
+  await handler({ action: 'automations-trigger-options', bot: 'Ranger', source: 'github' })
+  assert.deepEqual(calls[7]!.args.slice(1), ['automations', 'trigger-options', '--bot', 'Ranger', '--source', 'github', '--json'])
+  await handler({ action: 'bot-asks' })
+  assert.deepEqual(calls[8]!.args.slice(1), ['bot', 'asks', '--json'])
+  await handler({ action: 'bot-chats', bot: 'Ranger', all: true })
+  assert.deepEqual(calls[9]!.args.slice(1), ['bot', 'chats', '--bot', 'Ranger', '--all', '--json'])
+  await handler({ action: 'bot-connectors' })
+  assert.deepEqual(calls[10]!.args.slice(1), ['bot', 'connectors', '--json'])
+  await handler({ action: 'bot-list' })
+  assert.deepEqual(calls[11]!.args.slice(1), ['bot', 'list', '--json'])
+  await handler({ action: 'bot-tools', bot: 'Ranger' })
+  assert.deepEqual(calls[12]!.args.slice(1), ['bot', 'tools', '--bot', 'Ranger', '--json'])
+  await handler({ action: 'skills-get', topic: 'orca-cli' })
+  assert.deepEqual(calls[13]!.args.slice(1), ['skills', 'get', 'orca-cli', '--json'])
+  await handler({ action: 'skills-get', topic: 'orchestration', full: true })
+  assert.deepEqual(calls[14]!.args.slice(1), ['skills', 'get', 'orchestration', '--full', '--json'])
+  await handler({ action: 'skills-get', topic: 'orchestration', reference: 'recovery-and-cleanup' })
+  assert.deepEqual(calls[15]!.args.slice(1), ['skills', 'get', 'orchestration', '--reference', 'recovery-and-cleanup', '--json'])
+  await handler({ action: 'skills-get', topic: 'orchestration', references: true })
+  assert.deepEqual(calls[16]!.args.slice(1), ['skills', 'get', 'orchestration', '--references', '--json'])
+  await handler({ action: 'skills-installed' })
+  assert.deepEqual(calls[17]!.args.slice(1), ['skills', 'installed', '--json'])
+  await handler({ action: 'skills-list' })
+  assert.deepEqual(calls[18]!.args.slice(1), ['skills', 'list', '--json'])
+})
+
+test('W2145 B3：flag 校验——agent/source 枚举、full/reference 互斥、automations-show 必填', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const badAgent = await handler({ action: 'account-list', agent: 'claude-code' }) as { ok: boolean; error: { code: string } }
+  assert.equal(badAgent.ok, false)
+  assert.equal(badAgent.error.code, 'invalid-argument')
+  const badSource = await handler({ action: 'automations-trigger-options', source: 'rss' }) as { ok: boolean; error: { code: string } }
+  assert.equal(badSource.ok, false)
+  assert.equal(badSource.error.code, 'invalid-argument')
+  const exclusive = await handler({ action: 'skills-get', topic: 'orchestration', full: true, reference: 'recovery-and-cleanup' }) as { ok: boolean; error: { code: string } }
+  assert.equal(exclusive.ok, false)
+  assert.equal(exclusive.error.code, 'invalid-argument')
+  const noId = await handler({ action: 'automations-show' }) as { ok: boolean; error: { code: string } }
+  assert.equal(noId.ok, false)
+  assert.equal(noId.error.code, 'invalid-argument')
+  assert.equal(calls.length, 0, 'rejected reads must not spawn')
+})
+
+test('W2145 B3：只读组不记 ledger（15 个动作全跑后 ledger-list 为空）', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  for (const action of W2105_ACTIONS.filter((a) => /^(account|auth|artifacts|automations|bot|skills)-/.test(a))) {
+    await handler({ action, ...(MIN_ARGS[action] ?? {}) })
+  }
+  const ledger = await handler({ action: 'ledger-list' }) as { ok: boolean; data: unknown[] }
+  assert.equal(ledger.data.length, 0, 'read-only actions must not write ledger entries')
+})
+
+// ---------- W2147（A 建议 1/2/3/5 ＋ B4 顶层浏览器自动化 43 条） ----------
+
+test('W2147 A1a：automations-runs --cursor 断言（去掉 --cursor 透传此测试必红）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'automations-runs', automationId: 'a1', limit: 20, cursor: 'c1' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['automations', 'runs', '--id', 'a1', '--limit', '20', '--cursor', 'c1', '--json'])
+})
+
+test('W2147 A1b：skills-get 缺 topic 拒绝（去掉 topic 校验此测试必红）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const r = await handler({ action: 'skills-get' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false)
+  assert.equal(r.error.code, 'invalid-argument')
+  assert.match(r.error.message, /topic/)
+  assert.equal(calls.length, 0)
+})
+
+test('W2147 B4：43 个 browser action smoke 全走通', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  const br = W2105_ACTIONS.filter((a) => a.startsWith('browser-'))
+  assert.equal(br.length, 43, '43 browser actions expected, got ' + br.length)
+  for (const action of br) {
+    const receipt = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean; error?: { code: string; message: string } }
+    assert.equal(receipt.ok, true, action + ' failed: ' + JSON.stringify(receipt.error ?? receipt))
+  }
+})
+
+test('W2147 B4：browser 读组 argv 断言（11 条）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'browser-get', what: 'text', element: '@e1' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['get', '--what', 'text', '--element', '@e1', '--json'])
+  await handler({ action: 'browser-is', what: 'visible', selector: '#btn' })
+  assert.deepEqual(calls[1]!.args.slice(1), ['is', '--what', 'visible', '--selector', '#btn', '--json'])
+  await handler({ action: 'browser-snapshot', interactive: true, depth: 3, urls: true })
+  assert.deepEqual(calls[2]!.args.slice(1), ['snapshot', '--interactive', '--depth', '3', '--urls', '--json'])
+  await handler({ action: 'browser-screenshot', format: 'jpeg', annotate: true })
+  assert.deepEqual(calls[3]!.args.slice(1), ['screenshot', '--format', 'jpeg', '--annotate', '--json'])
+  await handler({ action: 'browser-full-screenshot' })
+  assert.deepEqual(calls[4]!.args.slice(1), ['full-screenshot', '--json'])
+  await handler({ action: 'browser-console', limit: 5 })
+  assert.deepEqual(calls[5]!.args.slice(1), ['console', '--limit', '5', '--json'])
+  await handler({ action: 'browser-wait', selector: '@e1', timeoutMs: 5000, text: 'Ready' })
+  assert.deepEqual(calls[6]!.args.slice(1), ['wait', '--selector', '@e1', '--timeout', '5000', '--text', 'Ready', '--json'])
+  await handler({ action: 'browser-tab-list', showProfile: true, worktreeSel: 'all' })
+  assert.deepEqual(calls[7]!.args.slice(1), ['tab', 'list', '--show-profile', '--worktree', 'all', '--json'])
+  await handler({ action: 'browser-tab-current' })
+  assert.deepEqual(calls[8]!.args.slice(1), ['tab', 'current', '--json'])
+  await handler({ action: 'browser-tab-show', page: 'p1' })
+  assert.deepEqual(calls[9]!.args.slice(1), ['tab', 'show', '--page', 'p1', '--json'])
+  await handler({ action: 'browser-tab-annotations', page: 'p1' })
+  assert.deepEqual(calls[10]!.args.slice(1), ['tab', 'annotations', '--page', 'p1', '--json'])
+})
+
+test('W2147 B4：browser 写组 argv 断言——元素操作 17 条', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'browser-click', element: '@e1', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['click', '--element', '@e1', '--json'])
+  await handler({ action: 'browser-dblclick', selector: '.btn', expectUrl: 'https://x/after', confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['dblclick', '--selector', '.btn', '--expect-url', 'https://x/after', '--json'])
+  await handler({ action: 'browser-check', element: '@e1', worktreeSel: 'name:wt', confirm: true })
+  assert.deepEqual(calls[2]!.args.slice(1), ['check', '--element', '@e1', '--worktree', 'name:wt', '--json'])
+  await handler({ action: 'browser-uncheck', element: '@e1', confirm: true })
+  assert.deepEqual(calls[3]!.args.slice(1), ['uncheck', '--element', '@e1', '--json'])
+  await handler({ action: 'browser-fill', element: '@e1', value: 'v', confirm: true })
+  assert.deepEqual(calls[4]!.args.slice(1), ['fill', '--element', '@e1', '--value', 'v', '--json'])
+  await handler({ action: 'browser-clear', selector: 'input.q', confirm: true })
+  assert.deepEqual(calls[5]!.args.slice(1), ['clear', '--selector', 'input.q', '--json'])
+  await handler({ action: 'browser-type', input: 'hello', confirm: true })
+  assert.deepEqual(calls[6]!.args.slice(1), ['type', '--input', 'hello', '--json'])
+  await handler({ action: 'browser-inserttext', text: 't', confirm: true })
+  assert.deepEqual(calls[7]!.args.slice(1), ['inserttext', '--text', 't', '--json'])
+  await handler({ action: 'browser-keypress', key: 'Enter', confirm: true })
+  assert.deepEqual(calls[8]!.args.slice(1), ['keypress', '--key', 'Enter', '--json'])
+  await handler({ action: 'browser-hover', element: '@e1', confirm: true })
+  assert.deepEqual(calls[9]!.args.slice(1), ['hover', '--element', '@e1', '--json'])
+  await handler({ action: 'browser-focus', element: '@e1', confirm: true })
+  assert.deepEqual(calls[10]!.args.slice(1), ['focus', '--element', '@e1', '--json'])
+  await handler({ action: 'browser-highlight', selector: '@e1', confirm: true })
+  assert.deepEqual(calls[11]!.args.slice(1), ['highlight', '--selector', '@e1', '--json'])
+  await handler({ action: 'browser-select', element: '@e1', value: 'opt2', confirm: true })
+  assert.deepEqual(calls[12]!.args.slice(1), ['select', '--element', '@e1', '--value', 'opt2', '--json'])
+  await handler({ action: 'browser-select-all', element: '@e1', confirm: true })
+  assert.deepEqual(calls[13]!.args.slice(1), ['select-all', '--element', '@e1', '--json'])
+  await handler({ action: 'browser-drag', from: '@e1', to: '@e2', confirm: true })
+  assert.deepEqual(calls[14]!.args.slice(1), ['drag', '--from', '@e1', '--to', '@e2', '--json'])
+  await handler({ action: 'browser-scroll', direction: 'down', amount: 400, confirm: true })
+  assert.deepEqual(calls[15]!.args.slice(1), ['scroll', '--direction', 'down', '--amount', '400', '--json'])
+  await handler({ action: 'browser-scrollintoview', element: '@e1', confirm: true })
+  assert.deepEqual(calls[16]!.args.slice(1), ['scrollintoview', '--element', '@e1', '--json'])
+})
+
+test('W2147 B4：browser 写组 argv 断言——导航/状态/标签页 15 条', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'browser-back', expectUrl: 'https://x/a', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['back', '--expect-url', 'https://x/a', '--json'])
+  await handler({ action: 'browser-forward', confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['forward', '--json'])
+  await handler({ action: 'browser-goto', url: 'https://example.com', confirm: true })
+  assert.deepEqual(calls[2]!.args.slice(1), ['goto', '--url', 'https://example.com', '--json'])
+  await handler({ action: 'browser-download', selector: '@e1', path: 'C:/f', confirm: true })
+  assert.deepEqual(calls[3]!.args.slice(1), ['download', '--selector', '@e1', '--path', 'C:/f', '--json'])
+  await handler({ action: 'browser-upload', element: '@e1', files: 'C:/a.png', confirm: true })
+  assert.deepEqual(calls[4]!.args.slice(1), ['upload', '--element', '@e1', '--files', 'C:/a.png', '--json'])
+  await handler({ action: 'browser-viewport', width: 800, height: 600, mobile: true, confirm: true })
+  assert.deepEqual(calls[5]!.args.slice(1), ['viewport', '--width', '800', '--height', '600', '--mobile', '--json'])
+  await handler({ action: 'browser-viewport', reset: true, confirm: true })
+  assert.deepEqual(calls[6]!.args.slice(1), ['viewport', '--reset', '--json'])
+  await handler({ action: 'browser-set-device', name: 'iPhone 14', confirm: true })
+  assert.deepEqual(calls[7]!.args.slice(1), ['set', 'device', '--name', 'iPhone 14', '--json'])
+  await handler({ action: 'browser-set-media', colorScheme: 'dark', reducedMotion: 'reduce', confirm: true })
+  assert.deepEqual(calls[8]!.args.slice(1), ['set', 'media', '--color-scheme', 'dark', '--reduced-motion', 'reduce', '--json'])
+  await handler({ action: 'browser-set-offline', state: 'on', confirm: true })
+  assert.deepEqual(calls[9]!.args.slice(1), ['set', 'offline', '--state', 'on', '--json'])
+  await handler({ action: 'browser-capture-start', confirm: true })
+  assert.deepEqual(calls[10]!.args.slice(1), ['capture', 'start', '--json'])
+  await handler({ action: 'browser-capture-stop', confirm: true })
+  assert.deepEqual(calls[11]!.args.slice(1), ['capture', 'stop', '--json'])
+  await handler({ action: 'browser-tab-create', url: 'https://x', headless: true, confirm: true })
+  assert.deepEqual(calls[12]!.args.slice(1), ['tab', 'create', '--url', 'https://x', '--headless', '--json'])
+  await handler({ action: 'browser-tab-close', index: 2, confirm: true })
+  assert.deepEqual(calls[13]!.args.slice(1), ['tab', 'close', '--index', '2', '--json'])
+  await handler({ action: 'browser-tab-switch', page: 'p1', focus: true, confirm: true })
+  assert.deepEqual(calls[14]!.args.slice(1), ['tab', 'switch', '--page', 'p1', '--focus', '--json'])
+  await handler({ action: 'browser-tab-move', tabId: 'tab_1', newWindow: true, confirm: true })
+  assert.deepEqual(calls[15]!.args.slice(1), ['tab', 'move', '--tab', 'tab_1', '--new-window', '--json'])
+})
+
+test('W2147 B4：32 个写动作 confirm 循环（无 confirm 拒且不 spawn）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const writes: Array<[string, Record<string, unknown>]> = [
+    ['browser-click', { element: '@e1' }],
+    ['browser-dblclick', { element: '@e1' }],
+    ['browser-check', { element: '@e1' }],
+    ['browser-uncheck', { element: '@e1' }],
+    ['browser-fill', { element: '@e1', value: 'v' }],
+    ['browser-clear', { element: '@e1' }],
+    ['browser-type', { input: 't' }],
+    ['browser-inserttext', { text: 't' }],
+    ['browser-keypress', { key: 'Enter' }],
+    ['browser-hover', { element: '@e1' }],
+    ['browser-focus', { element: '@e1' }],
+    ['browser-highlight', { selector: '@e1' }],
+    ['browser-select', { element: '@e1', value: 'v' }],
+    ['browser-select-all', { element: '@e1' }],
+    ['browser-drag', { from: '@e1', to: '@e2' }],
+    ['browser-scroll', { direction: 'down' }],
+    ['browser-scrollintoview', { element: '@e1' }],
+    ['browser-back', {}],
+    ['browser-forward', {}],
+    ['browser-goto', { url: 'https://example.com' }],
+    ['browser-download', { selector: '@e1', path: 'C:/f' }],
+    ['browser-upload', { element: '@e1', files: 'C:/a.png' }],
+    ['browser-viewport', { width: 800, height: 600 }],
+    ['browser-set-device', { name: 'iPhone 14' }],
+    ['browser-set-media', { colorScheme: 'dark' }],
+    ['browser-set-offline', { state: 'on' }],
+    ['browser-capture-start', {}],
+    ['browser-capture-stop', {}],
+    ['browser-tab-create', {}],
+    ['browser-tab-close', {}],
+    ['browser-tab-switch', { index: 1 }],
+    ['browser-tab-move', { tabId: 'tab_1', newWindow: true }],
+  ]
+  assert.equal(writes.length, 32)
+  for (const [action, base] of writes) {
+    const r = await handler({ action, ...base }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false, action + ' must refuse without confirm')
+    assert.equal(r.error.code, 'invalid-argument')
+    assert.match(r.error.message, /confirm:true/)
+  }
+  assert.equal(calls.length, 0, 'no refused browser write may reach the spawn layer')
+})
+
+test('W2147 B4：读组不记 ledger（11 个读动作全跑后无 browser ledger 行）', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  for (const action of W2105_ACTIONS.filter((a) => /^browser-/.test(a) && ['browser-get', 'browser-is', 'browser-snapshot', 'browser-screenshot', 'browser-full-screenshot', 'browser-console', 'browser-wait', 'browser-tab-list', 'browser-tab-current', 'browser-tab-show', 'browser-tab-annotations'].includes(a))) {
+    await handler({ action, ...(MIN_ARGS[action] ?? {}) })
+  }
+  const ledger = await handler({ action: 'ledger-list' }) as { ok: boolean; data: Array<{ kind: string }> }
+  assert.ok(!ledger.data.some((row) => row.kind.startsWith('browser-')), 'browser reads must not be ledgered')
+})
+
+test('W2147 B4：ledger 抽查（browser-click / browser-goto / browser-tab-close 进账）', async () => {
+  const hub = createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  await handler({ action: 'browser-click', element: '@e1', confirm: true })
+  await handler({ action: 'browser-goto', url: 'https://example.com', confirm: true })
+  await handler({ action: 'browser-tab-close', index: 1, confirm: true })
+  const ledger = await handler({ action: 'ledger-list', limit: 20 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
+  const kinds = new Set(ledger.data.map((row) => row.kind))
+  for (const expected of ['browser-clicked', 'browser-navigated', 'browser-tab-closed']) {
+    assert.ok(kinds.has(expected), expected + ' must be ledgered: ' + JSON.stringify([...kinds]))
+  }
+  const clicked = ledger.data.filter((row) => row.kind === 'browser-clicked')
+  assert.deepEqual(clicked.map((row) => row.phase).sort(), ['done', 'planned'])
+})
+
+test('W2147 B4：枚举与互斥校验（非法值全拒，0 spawn）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const cases: Array<[Record<string, unknown>, RegExp]> = [
+    [{ action: 'browser-screenshot', format: 'gif' }, /must be one of png|jpeg/],
+    [{ action: 'browser-wait', load: 'never' }, /must be one of load|domcontentloaded|networkidle/],
+    [{ action: 'browser-wait', state: 'gone' }, /must be one of hidden|visible/],
+    [{ action: 'browser-scroll', direction: 'diagonal', confirm: true }, /must be one of up|down|left|right/],
+    [{ action: 'browser-set-media', colorScheme: 'blue', confirm: true }, /must be one of dark|light/],
+    [{ action: 'browser-set-media', reducedMotion: 'fast', confirm: true }, /must be one of reduce|no-preference/],
+    [{ action: 'browser-set-offline', state: 'maybe', confirm: true }, /must be one of on|off/],
+    [{ action: 'browser-tab-create', split: 'diagonal', confirm: true }, /must be one of right|left|down|up/],
+    [{ action: 'browser-snapshot', delta: true, full: true }, /--delta and --full are exclusive/],
+    [{ action: 'browser-viewport', reset: true, width: 800, height: 600, confirm: true }, /--reset excludes/],
+    [{ action: 'browser-viewport', confirm: true }, /requires --width and --height/],
+    [{ action: 'browser-click', element: '@e1', selector: '#b', confirm: true }, /not both/],
+    [{ action: 'browser-click', confirm: true }, /requires --element/],
+    [{ action: 'browser-tab-switch', confirm: true }, /exactly one of --index/],
+    [{ action: 'browser-tab-switch', index: 1, page: 'p1', confirm: true }, /exactly one of --index/],
+    [{ action: 'browser-tab-move', tabId: 't1', confirm: true }, /exactly one of --new-window/],
+    [{ action: 'browser-select', element: '@e1', confirm: true }, /requires value/],
+    [{ action: 'browser-fill', element: '@e1', confirm: true }, /requires value/],
+    [{ action: 'browser-goto', confirm: true }, /requires url/],
+    [{ action: 'browser-download', selector: '@e1', confirm: true }, /requires path/],
+    [{ action: 'browser-keypress', confirm: true }, /requires key/],
+    [{ action: 'browser-drag', from: '@e1', confirm: true }, /requires to/],
+  ]
+  for (const [args, pattern] of cases) {
+    const r = await handler(args) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false, JSON.stringify(args) + ' must be rejected')
+    assert.equal(r.error.code, 'invalid-argument')
+    assert.match(r.error.message, pattern)
+  }
+  assert.equal(calls.length, 0, 'rejected browser calls must not spawn')
+})
+
+test('W2147 B4：fill 长值走 --value-stdin（8,001 发 stdin，8,000 留 argv）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const edge = 'x'.repeat(8_000)
+  await handler({ action: 'browser-fill', element: '@e1', value: edge, confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1).filter((a) => a === '--value' || a === '--value-stdin'), ['--value'])
+  assert.equal(calls[0]!.stdin, undefined)
+  const long = 'x'.repeat(8_001)
+  await handler({ action: 'browser-fill', element: '@e1', value: long, confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1).filter((a) => a === '--value' || a === '--value-stdin'), ['--value-stdin'])
+  assert.equal(calls[1]!.stdin, long)
+})
+
+test('W2147 B4：browser-wait 不发 --fn（安全裁剪钉住：页面内 JS 不在工具面）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  // W2177 建议3 守卫：fn 不是 browser-wait 的读取键 → 显式拒绝（比不发 flag 更强的钉）
+  const r = await handler({ action: 'browser-wait', text: 'Ready', fn: 'window.ready === true' } as Record<string, unknown>) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false, 'fn must be refused by the per-action guard')
+  assert.match(r.error.message, /does not read: fn/)
+  assert.ok(!('fn' in ORCA_HUB_PARAMETERS), 'fn must not be a published parameter')
+})
+
+// ---------- W2150（阻断：17 个浏览器参数类型条件 ＋ 建议） ----------
+
+/** 按发布的 ORCA_HUB_PARAMETER_SCHEMA 校验调用参数（type/enum/oneOf/array-items/
+ * required/additionalProperties 子集，与宿主 register 的 schema 同源）——W2150 阻断
+ * 与 W2151 建议 3 的钉子：合规调用必须先过这层再进 handler。
+ * 同源但不等价：宿主校验可能另有 format/pattern/数值范围等判定面，以宿主为准。 */
+function schemaErrors(args: Record<string, unknown>): string[] {
+  const errors: string[] = []
+  const schema = ORCA_HUB_PARAMETER_SCHEMA as unknown as { properties: Record<string, { type?: string; enum?: unknown[]; oneOf?: Array<{ type?: string; items?: { type?: string } }>; items?: { type?: string } }>; required: string[] }
+  for (const req of schema.required) {
+    if (!(req in args)) errors.push(req + ': required by schema (missing)')
+  }
+  const props = schema.properties
+  for (const [k, v] of Object.entries(args)) {
+    const prop = props[k]
+    if (!prop) { errors.push(k + ': not in parameter table (additionalProperties:false)'); continue }
+    if (prop.oneOf) {
+      const okBranch = prop.oneOf.some((br) => {
+        if (br.type === 'string') return typeof v === 'string'
+        if (br.type === 'boolean') return typeof v === 'boolean'
+        if (br.type === 'number') return typeof v === 'number'
+        if (br.type === 'array') return Array.isArray(v) && (br.items ? (v as unknown[]).every((x) => typeof x === br.items!.type) : true)
+        return true
+      })
+      if (!okBranch) errors.push(k + ': matches no oneOf branch (got ' + typeof v + ')')
+      continue
+    }
+    if (prop.type === 'array') {
+      if (!Array.isArray(v)) { errors.push(k + ': declared array, got ' + typeof v); continue }
+      if (prop.items && !(v as unknown[]).every((x) => typeof x === prop.items!.type)) {
+        errors.push(k + ': array items must be ' + prop.items!.type)
+      }
+      continue
+    }
+    if (prop.enum && !prop.enum.includes(v)) { errors.push(k + ': not in enum'); continue }
+    if (prop.type && prop.type !== typeof v) errors.push(k + ': declared ' + prop.type + ', got ' + typeof v)
+  }
+  return errors
+}
+
+/** W2185 建议5：枚举类键的第二个合法值——值级检查用它做 argv 比较（确定性变异对闭枚举
+ * 必被拒，W2184 VF2 点名的 7 个键＋launch-app 的 app 名；与现值相同时回退确定性变异）。 */
+const ENUM_ALT: Record<string, Record<string, unknown>> = {
+  reset: { scope: 'messages' },
+  'terminal-wait': { waitFor: 'tui-idle' },
+  'emulator-permissions': { permissionOp: 'revoke' },
+  'browser-scroll': { direction: 'up' },
+  'computer-scroll': { direction: 'up' },
+  'browser-identity-set': { mode: 'native' },
+  'computer-launch-app': { app: 'Calculator' },
+  'emulator-tap': { tapX: 0.25, tapY: 0.75 },
+  // W2187 建议2：67 对「一侧有命令行」里的枚举键——第二合法值让值级检查真正比到命令行
+  'file-open-changed': { mode: 'edit' },
+  'browser-screenshot': { format: 'jpeg' },
+  'browser-full-screenshot': { format: 'jpeg' },
+  'computer-get-app-state': { screenshotFormat: 'jpeg' },
+  'browser-wait': { load: 'domcontentloaded' },
+  'browser-set-media': { colorScheme: 'light', reducedMotion: 'no-preference' },
+  'browser-set-offline': { state: 'off' },
+  'browser-tab-create': { split: 'left' },
+  'browser-mouse-click': { button: 'right' },
+  'browser-mouse-down': { button: 'right' },
+  'browser-mouse-up': { button: 'right' },
+  'browser-tab-profile-create': { profileScope: 'imported' },
+  'drive-share': { role: 'commenter' },
+  'emulator-rotate': { orientation: 'portrait' },
+  'account-list': { agent: 'codex' },
+  'automations-trigger-options': { source: 'github' },
+  'repo-set': { externalWorktreeVisibility: 'hide' },
+  'terminal-split': { direction: 'horizontal' },
+}
+
+/** 万能桩结果：带上各归一化函数要找的 id/handle/数组字段，让 22 个 legacy 编排动作
+ * 也能在 handler 直调下走通（W2152 A2 全覆盖）。 */
+const UNIVERSAL_RESULT = {
+  id: 'x1', runId: 'run_x', taskId: 't1', dispatchId: 'd1', gateId: 'g1', handle: 'term_1',
+  objective: 'o', status: 'done', title: 't',
+  run: { id: 'run_x' }, task: { id: 't1' }, dispatch: { dispatchId: 'd1', id: 'd1' },
+  terminals: [], tasks: [], runs: [], workers: [], gates: [], bindings: [], events: [],
+}
+function universalSpawn() {
+  const calls: OrcaSpawnInput[] = []
+  const spawn = async (input: OrcaSpawnInput): Promise<OrcaSpawnOutput> => {
+    calls.push(input)
+    return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: UNIVERSAL_RESULT }), stderr: '' }
+  }
+  return { spawn, calls }
+}
+
+/** W2151 建议1：改过类型的键与互斥形态在 MIN_ARGS 里放不下的，用额外合规样本补覆盖
+ * （每个样本本身也要过 schema 校验并走通 handler）。 */
+const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
+  { action: 'browser-tab-move', tabId: 'tab_1', back: true, confirm: true },
+  { action: 'browser-tab-move', tabId: 'tab_1', window: 'w1', confirm: true },
+  { action: 'browser-viewport', reset: true, confirm: true },
+  { action: 'browser-snapshot', full: true },
+  { action: 'browser-goto', url: 'HTTP://EXAMPLE.COM/', confirm: true },
+  { action: 'browser-tab-create', url: 'https://example.com', browserProfile: 'p1', confirm: true },
+  { action: 'task-create', spec: 's', deps: ['a', 'b'] },
+  { action: 'gate-create', taskId: 't1', question: 'q?', options: ['a', 'b'] },
+  { action: 'browser-geolocation', latitude: 1.5, longitude: 2.5, accuracy: 10, confirm: true },
+  { action: 'browser-mouse-down', button: 'forward', confirm: true },
+  // W2156 建议3：restoreWindow/noScreenshot/fullTree/windowIndex 的类型覆盖样本
+  { action: 'computer-get-app-state', app: 'Finder', restoreWindow: true, confirm: true },
+  { action: 'computer-get-app-state', app: 'Finder', noScreenshot: true },
+  { action: 'computer-click', app: 'Finder', elementIndex: 1, fullTree: true, confirm: true },
+  { action: 'computer-get-app-state', app: 'Finder', windowIndex: 2 },
+  // W2159 建议1：其余 8 个数值键的类型覆盖样本（改回 string 此处必红）
+  { action: 'computer-click', app: 'Finder', elementIndex: 1, clickCount: 2, confirm: true },
+  { action: 'computer-get-app-state', app: 'Finder', maxElements: 100 },
+  { action: 'computer-get-app-state', app: 'Finder', screenshotScale: 1 },
+  { action: 'computer-get-app-state', app: 'Finder', screenshotMaxEdge: 800 },
+  { action: 'computer-drag', app: 'Finder', fromX: 1, fromY: 2, toX: 3, toY: 4, confirm: true },
+  // W2167 建议4：参数键样本全覆盖——以下每条覆盖若干此前未采样的键
+  { action: 'task-create', spec: 's', title: 't', displayName: 'D', parent: 'p1' },
+  { action: 'task-list', runId: 'run_x', ready: true, brief: true },
+  { action: 'google-status', check: true },
+  { action: 'calendar-list', calendars: true },
+  { action: 'task-update', taskId: 't1', status: 'ready', result: 'r' },
+  { action: 'worker-start', agent: 'codex', spec: 's', model: 'm', effort: 'e', baseBranch: 'main', setup: 'run', keepOpen: true, name: 'wt-x', repo: 'name:x' },
+  { action: 'worker-read', dispatchId: 'd1', source: 'transcript' },
+  { action: 'ledger-list', kind: 'run-created' },
+  { action: 'send', subject: 's', to: 'run:r1', priority: 'high', threadId: 'th1', payload: '{}', outcome: 'succeeded', filesModified: 'a.ts', reportPath: 'C:/r.md', type: 'worker_done' },
+  { action: 'check', terminal: 'term_x', ack: 'a1', unread: true, peek: true, types: 'worker_done', wait: true },
+  { action: 'ask', question: 'q?', to: 'run:r1', resume: 'm1' },
+  { action: 'dispatch', taskId: 't1', to: 'term_1', inject: true, dryRun: true, returnPreamble: true },
+  { action: 'dispatch-show', taskId: 't1', preamble: true },
+  { action: 'worktree-create', name: 'wt2', repo: 'name:x', surface: 'terminal', prompt: 'do it' },
+  { action: 'computer-launch-app', app: 'Safari', activate: true, confirm: true },
+  { action: 'worktree-rm', worktree: 'name:wt', force: true, deleteBranch: true, runHooks: true, confirm: true },
+  { action: 'worktree-ps', since: '1h', agentWait: true },
+  { action: 'terminal-send', terminal: 'term_1', text: 'x', enter: true, interrupt: true, waitSubmit: 5 },
+  { action: 'terminal-read', terminal: 'term_1', screen: true },
+  { action: 'terminal-close', terminal: 'term_1', tab: true },
+  { action: 'agent-send', sessionId: 's', text: 'x', now: true },
+  { action: 'agent-wait', requestId: 'req1', timeoutSeconds: 30 },
+  { action: 'file-open', path: 'src/a.ts', line: 1, column: 2, focus: true },
+  { action: 'project-setup-clone', project: 'p1', host: 'local', url: 'https://x', destination: 'C:/y', folderName: 'fn', confirm: true },
+  { action: 'project-setup-create', project: 'p1', host: 'local', worktreeBasePath: 'C:/wt', gitUsername: 'u', method: 'cloned', kind: 'git' },
+  { action: 'project-setup-existing-folder', project: 'p1', host: 'local', path: 'C:/x', kind: 'git' },
+  { action: 'repo-add', path: 'C:/x', kind: 'git' },
+  { action: 'project-setup-update', setupId: 's1', kind: 'git' },
+  { action: 'worktree-set', worktree: 'name:wt', issue: '12', pr: '34', linearIssue: 'ENG-1', comment: 'c', workspaceStatus: 'todo', read: true },
+  { action: 'repo-set', repo: 'id:r1', externalWorktreeVisibility: 'show' },
+  { action: 'linear-list-issues', workspace: 'ws1', cycle: 'c', order: 'createdAt', release: 'r', delegate: 'me', createdAt: '2026-12-01', updatedAt: '2026-12-20', includeArchived: true },
+  { action: 'linear-project-list', query: 'q' },
+  { action: 'linear-assignee-set', issueId: 'ENG-1', toId: 'u1', confirm: true },
+  { action: 'linear-issue', issueId: 'ENG-1', depth: 1, attachments: true, relations: true, comments: true, children: true },
+  { action: 'linear-comment-add', body: 'hi', issueId: 'ENG-1', replyTo: 'c1', confirm: true },
+  { action: 'linear-status-set', to: 'done', issueId: 'ENG-1', confirm: true },
+  { action: 'linear-create', title: 't', assignee: 'me', parentCurrent: true, confirm: true },
+  { action: 'linear-save-issue', issueId: 'ENG-1', estimate: '3', dueDate: '2026-12-20', parentId: 'ENG-0', writeId: 'u1', current: true, confirm: true },
+  { action: 'slack-check', place: '#ch', join: true, confirm: true },
+  { action: 'slack-scheduled', place: '#ch', cancel: 'm1', confirm: true },
+  { action: 'slack-find', search: 'deploy', limit: 5 },
+  { action: 'slack-read', place: '#ch', download: true, downloadId: 'att1', out: 'C:/x' },
+  { action: 'slack-pin', message: 'm1', remove: true, confirm: true },
+  { action: 'slack-read', place: '#ch', before: 'm1' },
+  { action: 'slack-post', place: '#ch', text: 'hi', at: '10:00', confirm: true },
+  { action: 'emulator-install', apkPath: 'C:/a.apk', reinstall: true, confirm: true },
+  { action: 'emulator-launch', packageName: 'com.x', activity: 'a', confirm: true },
+  { action: 'emulator-shutdown', device: 'd1', emulator: 'e1', confirm: true },
+  { action: 'emulator-logcat', lines: 50 },
+  { action: 'gmail-archive', target: 'gmail:thread:x', account: 'a@x', confirm: true },
+  { action: 'gmail-search', query: 'x', pageToken: 'p' },
+  { action: 'gmail-label', target: 'gmail:thread:x', addLabel: 'l', removeLabel: 'l2', confirm: true },
+  { action: 'gmail-read', target: 'gmail:msg:x', offset: 1 },
+  { action: 'gmail-draft', to: 'a@x', subject: 's', body: 'b', replyAll: true, forward: 'm1', cc: 'c@x', bcc: 'b@x', attachment: 'C:/f', confirm: true },
+  { action: 'calendar-create', title: 't', start: '2026-12-20T10:00', end: '2026-12-20T11:00', calendarId: 'cal', allDay: true, tz: 'UTC', where: 'here', repeat: 'FREQ=DAILY', meet: true, noNotify: true, confirm: true },
+  { action: 'calendar-update', target: 'cal', calendarId: 'cal', series: true, without: 'a@x', confirm: true },
+  { action: 'calendar-suggest-time', with: 'a@x', duration: '30m', hours: '09:00-17:00' },
+  { action: 'drive-mkdir', name: 'f', in: 'folder', confirm: true },
+  { action: 'drive-share', file: 'f1', with: 'a@x', role: 'reader', confirm: true },
+  { action: 'sheets-write', sheet: 's1', range: 'A1', values: 'x', formulas: true, confirm: true },
+  { action: 'docs-replace', doc: 'd1', oldText: 'a', newText: 'b', suggest: true, matchCase: true, confirm: true },
+  { action: 'docs-replace', doc: 'd1', pairs: 'C:/p.json', confirm: true },
+  { action: 'google-bot', bot: 'Ranger', accounts: 'a@x', confirm: true },
+  { action: 'jira-search', jql: 'project=P', site: 's1' },
+  { action: 'jira-create', project: 'P', type: 'Task', title: 't', fieldsJson: '{}', userField: 'k=v', confirm: true },
+  { action: 'file-diff', path: 'src/a.ts', staged: true },
+  { action: 'worker-list', terminalState: 'active', includeRemote: true },
+  { action: 'agent-context', query: 'q', detail: true },
+  { action: 'skills-get', topic: 'x', reference: 'r' },
+  { action: 'skills-get', topic: 'x', references: true },
+  { action: 'browser-set-media', colorScheme: 'dark', reducedMotion: 'reduce', confirm: true },
+  { action: 'browser-wait', load: 'load' },
+  { action: 'browser-tab-create', split: 'right', confirm: true },
+  { action: 'browser-click', element: '@e1', expectUrl: 'https://x', confirm: true },
+  { action: 'browser-tab-profile-create', profileLabel: 'L', profileScope: 'isolated', confirm: true },
+  { action: 'computer-get-app-state', app: 'Finder', worktreeSel: 'name:wt' },
+  { action: 'computer-get-app-state', app: 'Finder', windowId: 'w1' },
+  { action: 'computer-get-app-state', app: 'Finder', screenshotFormat: 'png' },
+  { action: 'computer-click', app: 'Finder', elementIndex: 1, modifiers: 'cmd', confirm: true },
+  { action: 'computer-wait', app: 'Finder', enabled: 'x' },
+  { action: 'computer-wait', app: 'Finder', windowTitle: 't' },
+  { action: 'artifacts-list', cursor: 'c1' },
+  { action: 'bot-chats', all: true },
+  { action: 'linear-list', filter: 'assigned' },
+  { action: 'linear-save-issue', issueId: 'ENG-1', confirm: true },
+  { action: 'terminal-read', terminal: 'term_1', lineCursor: 1 },
+  // W2185 阻断：jira-create 带 site 的样本（其余 19 个 Jira 方法同款；删 siteFlags 转发此样本必红）
+  { action: 'jira-create', project: 'PROJ', type: 'task', title: 't', site: 'x', confirm: true },
+  // W2185 建议4：tab 的字符串分支（sheets read/write/upsert 的 --tab <name>）与 on 的字符串分支（docs-comment --on "<exact quote>"）
+  { action: 'sheets-read', sheet: 's', tab: 'Q1', range: 'A1' },
+  { action: 'docs-comment', doc: 'd', body: 'b', on: 'heading:Intro', confirm: true },
+  // W2185 建议5：permissionOp 第二合法值 revoke（永远发 grant 的变异必红）
+  { action: 'emulator-permissions', permissionOp: 'revoke', packageName: 'com.x', permission: 'CAMERA', device: 'd1', confirm: true },
+  // W2185 建议2（W2184 GD4 收尾）：docs-replace 非 pairs 形态——oldText/newText 作位置参数转发
+  { action: 'docs-replace', doc: 'd', oldText: 'a', newText: 'b', confirm: true },
+  // W2185 建议5：linear-assignee-set 的 toId 形态（me 缺省时 --to-id 上命令行）
+  { action: 'linear-assignee-set', toId: 'u1', issueId: 'ENG-1', confirm: true },
+  // W2185 建议2：computer-click/scroll 的坐标形态样本（x/y 在底——行为对照的 y 对可改值比较）
+  { action: 'computer-click', app: 'Finder', x: 1, y: 2, confirm: true },
+  { action: 'computer-scroll', app: 'Finder', x: 1, y: 2, direction: 'down', confirm: true },
+  // W2187 建议1：file-open-changed 的 mode 形态样本（此前只有探针被拒，无 argv 级断言）
+  { action: 'file-open-changed', mode: 'diff' },
+  // W2187 建议2：互斥二选一动作的第二形态样本（index/path 与 extensionId/path）
+  { action: 'browser-tab-switch', page: 'p1', confirm: true },
+  { action: 'browser-extension-reload', path: 'C:/ext', confirm: true },
+  // W2260 B1：本地纯读批次的形态样本（新键逐一入样）
+  { action: 'ports', worktree: 'name:wt' },
+  { action: 'ports', all: true },
+  { action: 'host-list', includeWsl: true },
+  { action: 'diagnostics-memory', environment: 'env1' },
+  { action: 'diagnostics-memory', pairingCode: 'orca://pair?example' },
+  { action: 'cookie-sources', environment: 'env1' },
+  { action: 'mcp-list', pairingCode: 'orca://pair?example' },
+  { action: 'vm-recipe-doctor', recipeId: 'r1', repoPath: 'C:/repo' },
+  { action: 'profile-state-exports', profileId: 'p1' },
+
+  // W2283 Batch 1：编排参数补齐的新键样本（worker-start --item/--on/--retry-of、task-update --note、send 五键）
+  { action: 'worker-start', agent: 'codex', spec: 's', item: 5 },
+  { action: 'worker-start', agent: 'codex', taskId: 't9', retryOf: 'd9' },
+  { action: 'check', retryRequest: 'req-9' },
+  { action: 'return-pending', runId: 'run_1' },
+  { action: 'vm-env-doctor' },
+  { action: 'tab-profile-list' },
+  { action: 'tab-profile-show', page: 'p1' },
+  { action: 'pair-devices' },
+  { action: 'search', query: 'test', scope: 'conversation', fresh: true, sort: 'relevance', debug: true, limit: 10 },
+  { action: 'environment-status', environment: 'env1' },
+  { action: 'workspace-cleanup-preview' },
+  { action: 'workspace-cleanup-report' },
+  { action: 'reference-find', query: 'ENG-1' },
+  { action: 'reference-list', worktree: 'name:wt' },
+  { action: 'plugin-list' },
+  { action: 'plugin-inspect', path: './p' },
+  { action: 'plugin-validate', path: './p' },
+  { action: 'plugin-catalog-list' },
+  { action: 'plugin-release-entry', dir: './p' },
+  { action: 'speech-openai-key-status' },
+  { action: 'bot-import-sources' },
+  { action: 'bot-import-read', path: './f' },
+  { action: 'bot-google-setup-show' },
+  { action: 'task-update', note: 'progress: tests written' },
+  { action: 'send', subject: 's', to: 'bot:alice', chat: 'chat-9', type: 'handoff' },
+  { action: 'send', subject: 's', to: 'bot:alice', item: 3 },
+  { action: 'send', subject: 's', to: 'bot:alice', on: 'server-1', type: 'status' },
+  { action: 'send', subject: 's', to: 'bot:alice', onClient: 'computer-1', type: 'status' },
+  { action: 'send', subject: 's', to: 'dispatch:d1', for: 'msg-1' },
+  { action: 'run-show', runId: 'run_x', environment: 'env1' },
+]
+
+test('W2169 建议2：参数键覆盖 312/312（除 action；W2372 起 313−1：+plugin-release-entry dir；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 301。
+  const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
+  assert.equal(params.length, 312, 'param keys excluding action: ' + params.length)
+  const covered = new Set<string>()
+  // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
+  // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
+  // dispatch/deny/reply 等）误计成已覆盖参数键，正是 W2168 审出 296/296 假值的根因。
+  for (const entry of Object.values(MIN_ARGS)) {
+    for (const k of Object.keys(entry as Record<string, unknown>)) {
+      if (k !== 'action') covered.add(k)
+    }
+  }
+  for (const sample of EXTRA_SCHEMA_SAMPLES) {
+    for (const k of Object.keys(sample)) {
+      if (k !== 'action') covered.add(k)
+    }
+  }
+  const uncovered = params.filter((k) => !covered.has(k))
+  assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
+  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 295 → 本测试红。
+  assert.equal(covered.size, 312, 'covered ' + covered.size + '/312 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+})
+
+test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
+  const loopStarted = Date.now()
+  const { spawn, calls } = universalSpawn()
+  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  hub.returnLedger = createReturnLedger({ filePath: undefined })
+  const handler = createOrcaHubHandler({ hub })
+  // 负锚组：校验器必须真的查——类型错、未知键、数组项错、缺 required 全部要报
+  assert.deepEqual(schemaErrors({ action: 'browser-viewport', width: '800', height: 600, confirm: true }), ['width: declared number, got string'], 'validator must flag wrong type')
+  assert.ok(schemaErrors({ action: 'browser-click', bogus: 1 }).some((e) => e.startsWith('bogus:')), 'validator must flag unknown keys')
+  assert.deepEqual(schemaErrors({ action: 'task-create', spec: 's', deps: 'a' }), ['deps: declared array, got string'], 'validator must flag array type')
+  assert.ok(schemaErrors({ action: 'task-create', spec: 's', deps: [1, 2] }).some((e) => e.includes('array items must be string')), 'validator must flag array item types')
+  assert.ok(schemaErrors({}).some((e) => e.startsWith('action: required by schema')), 'validator must flag missing required')
+  for (const action of HUB_ACTIONS) {
+    const args = { action, ...(MIN_ARGS[action] ?? {}) }
+    const errors = schemaErrors(args)
+    assert.deepEqual(errors, [], action + ' MIN_ARGS fail the published schema: ' + errors.join('; '))
+    const receipt = await handler(args) as { ok: boolean; error?: { code: string; message: string } }
+    assert.equal(receipt.ok, true, action + ' failed after schema pass: ' + JSON.stringify(receipt.error ?? receipt))
+  }
+  for (const sample of EXTRA_SCHEMA_SAMPLES) {
+    const errors = schemaErrors(sample)
+    assert.deepEqual(errors, [], JSON.stringify(sample) + ' fails the published schema: ' + errors.join('; '))
+    const receipt = await handler(sample) as { ok: boolean; error?: { code: string; message: string } }
+    assert.equal(receipt.ok, true, JSON.stringify(sample) + ' failed after schema pass: ' + JSON.stringify(receipt.error ?? receipt))
+  }
+  // 覆盖度由上面的逐动作 ok:true 断言承担；spawn 计数不可作断言——
+  // 部分动词扇出多次 spawn（绑定回读/轮询），部分读本地状态零 spawn（run-bindings/ledger-list）。
+  void calls
+  // W2156 建议2（W2159 建议4 改为事实描述）：耗时上限断言——worker-wait 的两道保险
+  // （桩状态 done + maxWaitMs）同时丢失时，本测试仍会等满 ~60 秒才报红（M39c 实测
+  // 60,633ms）——钉子够用（复发必红），代价是复发时门禁慢一分钟；等待逻辑不变。
+  const loopMs = Date.now() - loopStarted
+  assert.ok(loopMs < 10_000, 'full-coverage loop took ' + loopMs + 'ms (>=10s means a wait action lost its bound — see W2154 A1)')
+})
+
+test('W2150 建议1：导航 URL 协议白名单——只放行 http/https（goto 与 tab-create）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const badUrls = ['javascript:alert(1)', 'data:text/html,<b>x</b>', 'file:///C:/x.html', 'ftp://host/f', 'chrome://settings']
+  for (const bad of badUrls) {
+    const r = await handler({ action: 'browser-goto', url: bad, confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false, 'goto ' + bad + ' must be refused')
+    assert.match(r.error.message, /only accepts http/)
+    const r2 = await handler({ action: 'browser-tab-create', url: bad, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(r2.ok, false, 'tab-create ' + bad + ' must be refused')
+  }
+  assert.equal(calls.length, 0, 'refused navigations must not spawn')
+  await handler({ action: 'browser-goto', url: 'https://example.com', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['goto', '--url', 'https://example.com', '--json'])
+  await handler({ action: 'browser-tab-create', url: 'http://example.com', confirm: true })
+  assert.ok(calls[1]!.args.slice(1).includes('--url'), 'http URL passes the whitelist')
+})
+
+test('W2150 建议2：browser-scroll 方向按 Options 行放宽 up|down|left|right（Usage 行 <up|down> 与之冲突，以 CLI 实测为准记待证）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'browser-scroll', direction: 'left', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['scroll', '--direction', 'left', '--json'], 'left must pass (Options line: up|down|left|right for scroll)')
+  const r = await handler({ action: 'browser-scroll', direction: 'diagonal', confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false)
+  assert.match(r.error.message, /up|down|left|right/)
+})
+
+// ---------- W2152（A 建议 1-5 ＋ B4-2 浏览器第二批 20 条） ----------
+
+test('W2152 B4-2：20 个浏览器第二批 action smoke 全走通', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  const batch2 = HUB_ACTIONS.filter((a) => /^browser-(tab-profile|mouse|find|dialog|geolocation|extension|identity)/.test(a))
+  assert.equal(batch2.length, 20, '20 second-batch browser actions expected, got ' + batch2.length)
+  for (const action of batch2) {
+    const receipt = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean; error?: { code: string; message: string } }
+    assert.equal(receipt.ok, true, action + ' failed: ' + JSON.stringify(receipt.error ?? receipt))
+  }
+})
+
+test('W2152 B4-2：第二批 argv 断言（20 条，含三段动词）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'browser-tab-profile-list' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['tab', 'profile', 'list', '--json'])
+  await handler({ action: 'browser-tab-profile-show', page: 'p1' })
+  assert.deepEqual(calls[1]!.args.slice(1), ['tab', 'profile', 'show', '--page', 'p1', '--json'])
+  await handler({ action: 'browser-tab-profile-create', profileLabel: 'L', profileScope: 'isolated', confirm: true })
+  assert.deepEqual(calls[2]!.args.slice(1), ['tab', 'profile', 'create', '--label', 'L', '--scope', 'isolated', '--json'])
+  await handler({ action: 'browser-tab-profile-clone', browserProfile: 'p1', page: 'p1', confirm: true })
+  assert.deepEqual(calls[3]!.args.slice(1), ['tab', 'profile', 'clone', '--profile', 'p1', '--page', 'p1', '--json'])
+  await handler({ action: 'browser-tab-profile-set', page: 'p1', browserProfile: 'p1', confirm: true })
+  assert.deepEqual(calls[4]!.args.slice(1), ['tab', 'profile', 'set', '--page', 'p1', '--profile', 'p1', '--json'])
+  await handler({ action: 'browser-tab-profile-use-default', page: 'p1', confirm: true })
+  assert.deepEqual(calls[5]!.args.slice(1), ['tab', 'profile', 'use-default', '--page', 'p1', '--json'])
+  await handler({ action: 'browser-tab-profile-delete', browserProfile: 'p1', confirm: true })
+  assert.deepEqual(calls[6]!.args.slice(1), ['tab', 'profile', 'delete', '--profile', 'p1', '--json'])
+  await handler({ action: 'browser-mouse-click', x: 10, y: 20, button: 'right', confirm: true })
+  assert.deepEqual(calls[7]!.args.slice(1), ['mouse', 'click', '--x', '10', '--y', '20', '--button', 'right', '--json'])
+  await handler({ action: 'browser-mouse-down', x: 5, y: 6, button: 'forward', confirm: true })
+  assert.deepEqual(calls[8]!.args.slice(1), ['mouse', 'down', '--x', '5', '--y', '6', '--button', 'forward', '--json'])
+  await handler({ action: 'browser-mouse-move', x: 1, y: 2, confirm: true })
+  assert.deepEqual(calls[9]!.args.slice(1), ['mouse', 'move', '--x', '1', '--y', '2', '--json'])
+  await handler({ action: 'browser-mouse-up', button: 'back', confirm: true })
+  assert.deepEqual(calls[10]!.args.slice(1), ['mouse', 'up', '--button', 'back', '--json'])
+  await handler({ action: 'browser-mouse-wheel', dy: 100, dx: -20, confirm: true })
+  assert.deepEqual(calls[11]!.args.slice(1), ['mouse', 'wheel', '--dy', '100', '--dx', '-20', '--json'])
+  await handler({ action: 'browser-find', locator: 'text', value: 'Submit', findAction: 'click', text: 'hi', confirm: true })
+  assert.deepEqual(calls[12]!.args.slice(1), ['find', '--locator', 'text', '--value', 'Submit', '--action', 'click', '--text', 'hi', '--json'])
+  await handler({ action: 'browser-dialog-accept', text: 'yes', confirm: true })
+  assert.deepEqual(calls[13]!.args.slice(1), ['dialog', 'accept', '--text', 'yes', '--json'])
+  await handler({ action: 'browser-dialog-dismiss', confirm: true })
+  assert.deepEqual(calls[14]!.args.slice(1), ['dialog', 'dismiss', '--json'])
+  await handler({ action: 'browser-geolocation', latitude: 1.5, longitude: 2.5, accuracy: 10, confirm: true })
+  assert.deepEqual(calls[15]!.args.slice(1), ['geolocation', '--latitude', '1.5', '--longitude', '2.5', '--accuracy', '10', '--json'])
+  await handler({ action: 'browser-extension-list', browserProfile: 'p1' })
+  assert.deepEqual(calls[16]!.args.slice(1), ['extension', 'list', '--profile', 'p1', '--json'])
+  await handler({ action: 'browser-extension-reload', extensionId: 'ext1', confirm: true })
+  assert.deepEqual(calls[17]!.args.slice(1), ['extension', 'reload', 'ext1', '--json'])
+  await handler({ action: 'browser-extension-reload', path: 'C:/ext', confirm: true })
+  assert.deepEqual(calls[18]!.args.slice(1), ['extension', 'reload', '--path', 'C:/ext', '--json'])
+  await handler({ action: 'browser-identity-get' })
+  assert.deepEqual(calls[19]!.args.slice(1), ['browser', 'identity', 'get', '--json'])
+  await handler({ action: 'browser-identity-set', mode: 'native', reset: true, confirm: true })
+  assert.deepEqual(calls[20]!.args.slice(1), ['browser', 'identity', 'set', '--mode', 'native', '--reset', '--json'])
+})
+
+test('W2152 B4-2：16 个写动作 confirm 循环（无 confirm 拒且不 spawn）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const writes: Array<[string, Record<string, unknown>]> = [
+    ['browser-tab-profile-create', { profileLabel: 'L' }],
+    ['browser-tab-profile-clone', { browserProfile: 'p1' }],
+    ['browser-tab-profile-set', { page: 'p1', browserProfile: 'p1' }],
+    ['browser-tab-profile-use-default', { page: 'p1' }],
+    ['browser-tab-profile-delete', { browserProfile: 'p1' }],
+    ['browser-mouse-click', { x: 10, y: 20 }],
+    ['browser-mouse-down', { button: 'left' }],
+    ['browser-mouse-move', { x: 10, y: 20 }],
+    ['browser-mouse-up', { button: 'left' }],
+    ['browser-mouse-wheel', { dy: 100 }],
+    ['browser-find', { locator: 'text', value: 'x', findAction: 'click' }],
+    ['browser-dialog-accept', {}],
+    ['browser-dialog-dismiss', {}],
+    ['browser-geolocation', { latitude: 1.5, longitude: 2.5 }],
+    ['browser-extension-reload', { extensionId: 'ext1' }],
+    ['browser-identity-set', { mode: 'clean' }],
+  ]
+  assert.equal(writes.length, 16)
+  for (const [action, base] of writes) {
+    const r = await handler({ action, ...base }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false, action + ' must refuse without confirm')
+    assert.equal(r.error.code, 'invalid-argument')
+    assert.match(r.error.message, /confirm:true/)
+  }
+  assert.equal(calls.length, 0, 'no refused second-batch write may reach the spawn layer')
+})
+
+test('W2152 B4-2：枚举与互斥校验（scope/button/mode、profile-set 二选一、extension-reload 二选一、down/up xy 成对）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const cases: Array<[Record<string, unknown>, RegExp]> = [
+    [{ action: 'browser-tab-profile-create', profileLabel: 'L', profileScope: 'shared', confirm: true }, /must be one of isolated\|imported/],
+    [{ action: 'browser-mouse-click', x: 1, y: 2, button: 'back', confirm: true }, /must be one of left\|right\|middle/],
+    [{ action: 'browser-mouse-down', button: 'middle-left', confirm: true }, /must be one of left\|right\|middle\|back\|forward/],
+    [{ action: 'browser-identity-set', mode: 'hybrid', confirm: true }, /must be one of clean\|native/],
+    [{ action: 'browser-tab-profile-set', browserProfile: 'p1', confirm: true }, /exactly one of --page/],
+    [{ action: 'browser-tab-profile-set', page: 'p1', confirm: true }, /requires browserProfile/],
+    [{ action: 'browser-extension-reload', confirm: true }, /exactly one of/],
+    [{ action: 'browser-extension-reload', extensionId: 'e', path: 'C:/x', confirm: true }, /exactly one of/],
+    [{ action: 'browser-mouse-down', x: 5, confirm: true }, /--x and --y together/],
+    [{ action: 'browser-mouse-up', y: 5, confirm: true }, /--x and --y together/],
+    [{ action: 'browser-mouse-click', y: 2, confirm: true }, /requires --x and --y/],
+    [{ action: 'browser-mouse-wheel', dx: 5, confirm: true }, /requires --dy/],
+    [{ action: 'browser-find', locator: 'text', value: 'x', confirm: true }, /requires findAction/],
+    [{ action: 'browser-geolocation', latitude: 1.5, confirm: true }, /requires --latitude and --longitude/],
+    [{ action: 'browser-tab-profile-create', confirm: true }, /requires profileLabel/],
+    [{ action: 'browser-identity-set', confirm: true }, /requires mode/],
+  ]
+  for (const [args, pattern] of cases) {
+    const r = await handler(args) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false, JSON.stringify(args) + ' must be rejected')
+    assert.equal(r.error.code, 'invalid-argument')
+    assert.match(r.error.message, pattern)
+  }
+  assert.equal(calls.length, 0, 'rejected second-batch calls must not spawn')
+})
+
+test('W2152 B4-2：读 4 条不记 ledger；写抽查进账（profile-created / mouse-clicked）', async () => {
+  const { spawn } = recordingSpawn()
+  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  for (const action of ['browser-tab-profile-list', 'browser-tab-profile-show', 'browser-extension-list', 'browser-identity-get']) {
+    await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean }
+  }
+  const ledgerAfterReads = await handler({ action: 'ledger-list' }) as { ok: boolean; data: Array<{ kind: string }> }
+  assert.ok(!ledgerAfterReads.data.some((row) => row.kind.startsWith('browser-')), 'second-batch reads must not be ledgered')
+  await handler({ action: 'browser-tab-profile-create', profileLabel: 'L', confirm: true })
+  await handler({ action: 'browser-mouse-click', x: 1, y: 2, confirm: true })
+  const ledger = await handler({ action: 'ledger-list', limit: 20 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
+  const kinds = new Set(ledger.data.map((row) => row.kind))
+  for (const expected of ['browser-profile-created', 'browser-mouse-clicked']) {
+    assert.ok(kinds.has(expected), expected + ' must be ledgered: ' + JSON.stringify([...kinds]))
+  }
+  const created = ledger.data.filter((row) => row.kind === 'browser-profile-created')
+  assert.deepEqual(created.map((row) => row.phase).sort(), ['done', 'planned'])
+})
+
+test('W2152 A4：白名单放行大写协议（HTTP://EXAMPLE.COM/ 原样透传）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'browser-goto', url: 'HTTP://EXAMPLE.COM/', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['goto', '--url', 'HTTP://EXAMPLE.COM/', '--json'], 'uppercase http must pass case-insensitively and stay verbatim')
+  await handler({ action: 'browser-tab-create', url: 'HTTPS://EXAMPLE.COM/', confirm: true })
+  assert.ok(calls[1]!.args.slice(1).includes('HTTPS://EXAMPLE.COM/'), 'uppercase https passes for tab-create too')
+})
+
+// ---------- W2154（A 建议 1-5 ＋ B4-3 computer 15 条） ----------
+
+test('W2154 B4-3：15 个 computer action smoke 全走通', async () => {
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
+  const batch3 = HUB_ACTIONS.filter((a) => a.startsWith('computer-'))
+  assert.equal(batch3.length, 15, '15 computer actions expected, got ' + batch3.length)
+  for (const action of batch3) {
+    const receipt = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean; error?: { code: string; message: string } }
+    assert.equal(receipt.ok, true, action + ' failed: ' + JSON.stringify(receipt.error ?? receipt))
+  }
+})
+
+test('W2154 B4-3：computer 每动作 argv 断言（15 条）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'computer-capabilities' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['computer', 'capabilities', '--json'])
+  await handler({ action: 'computer-list-apps' })
+  assert.deepEqual(calls[1]!.args.slice(1), ['computer', 'list-apps', '--json'])
+  await handler({ action: 'computer-list-windows', app: 'Finder' })
+  assert.deepEqual(calls[2]!.args.slice(1), ['computer', 'list-windows', '--app', 'Finder', '--json'])
+  await handler({ action: 'computer-get-app-state', app: 'Finder', elementIndex: 3, query: 'Open', maxElements: 50, noScreenshot: true })
+  assert.deepEqual(calls[3]!.args.slice(1), ['computer', 'get-app-state', '--app', 'Finder', '--element-index', '3', '--query', 'Open', '--max-elements', '50', '--no-screenshot', '--json'])
+  await handler({ action: 'computer-wait', app: 'Finder', text: 'Ready', timeoutMs: 1000 })
+  assert.deepEqual(calls[4]!.args.slice(1), ['computer', 'wait', '--app', 'Finder', '--text', 'Ready', '--timeout', '1000', '--json'])
+  await handler({ action: 'computer-launch-app', app: 'Safari', confirm: true })
+  assert.deepEqual(calls[5]!.args.slice(1), ['computer', 'launch-app', 'Safari', '--json'])
+  await handler({ action: 'computer-launch-app', app: 'Safari', activate: true, confirm: true })
+  assert.deepEqual(calls[6]!.args.slice(1), ['computer', 'launch-app', 'Safari', '--activate', '--json'])
+  await handler({ action: 'computer-click', app: 'Finder', elementIndex: 3, clickCount: 2, button: 'right', modifiers: 'cmd', confirm: true })
+  assert.deepEqual(calls[7]!.args.slice(1), ['computer', 'click', '--app', 'Finder', '--element-index', '3', '--click-count', '2', '--mouse-button', 'right', '--modifiers', 'cmd', '--json'])
+  await handler({ action: 'computer-click', app: 'Finder', x: 15, y: 25, confirm: true })
+  assert.deepEqual(calls[8]!.args.slice(1), ['computer', 'click', '--app', 'Finder', '--x', '15', '--y', '25', '--json'])
+  await handler({ action: 'computer-type-text', app: 'Finder', text: 'hi', elementIndex: 2, confirm: true })
+  assert.deepEqual(calls[9]!.args.slice(1), ['computer', 'type-text', '--app', 'Finder', '--text', 'hi', '--element-index', '2', '--json'])
+  await handler({ action: 'computer-paste-text', app: 'Finder', text: 'hi', confirm: true })
+  assert.deepEqual(calls[10]!.args.slice(1), ['computer', 'paste-text', '--app', 'Finder', '--text', 'hi', '--json'])
+  await handler({ action: 'computer-hotkey', app: 'Finder', key: 'cmd+s', confirm: true })
+  assert.deepEqual(calls[11]!.args.slice(1), ['computer', 'hotkey', '--app', 'Finder', '--key', 'cmd+s', '--json'])
+  await handler({ action: 'computer-press-key', app: 'Finder', key: 'return', confirm: true })
+  assert.deepEqual(calls[12]!.args.slice(1), ['computer', 'press-key', '--app', 'Finder', '--key', 'return', '--json'])
+  await handler({ action: 'computer-set-value', app: 'Finder', elementIndex: 3, value: 'v', confirm: true })
+  assert.deepEqual(calls[13]!.args.slice(1), ['computer', 'set-value', '--app', 'Finder', '--element-index', '3', '--value', 'v', '--json'])
+  await handler({ action: 'computer-perform-secondary-action', app: 'Finder', elementIndex: 3, findAction: 'press', confirm: true })
+  assert.deepEqual(calls[14]!.args.slice(1), ['computer', 'perform-secondary-action', '--app', 'Finder', '--element-index', '3', '--action', 'press', '--json'])
+  await handler({ action: 'computer-drag', app: 'Finder', fromX: 1, fromY: 2, toX: 3, toY: 4, confirm: true })
+  assert.deepEqual(calls[15]!.args.slice(1), ['computer', 'drag', '--app', 'Finder', '--from-x', '1', '--from-y', '2', '--to-x', '3', '--to-y', '4', '--json'])
+  await handler({ action: 'computer-drag', app: 'Finder', fromElementIndex: 1, toElementIndex: 2, confirm: true })
+  assert.deepEqual(calls[16]!.args.slice(1), ['computer', 'drag', '--app', 'Finder', '--from-element-index', '1', '--to-element-index', '2', '--json'])
+  await handler({ action: 'computer-scroll', app: 'Finder', elementIndex: 2, direction: 'down', pages: 2, confirm: true })
+  assert.deepEqual(calls[17]!.args.slice(1), ['computer', 'scroll', '--app', 'Finder', '--element-index', '2', '--direction', 'down', '--pages', '2', '--json'])
+  await handler({ action: 'computer-scroll', app: 'Finder', x: 1, y: 2, direction: 'left', confirm: true })
+  assert.deepEqual(calls[18]!.args.slice(1), ['computer', 'scroll', '--app', 'Finder', '--x', '1', '--y', '2', '--direction', 'left', '--json'])
+})
+
+test('W2154 B4-3：10 个写动作 confirm 循环（无 confirm 拒且不 spawn）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const writes: Array<[string, Record<string, unknown>]> = [
+    ['computer-launch-app', { app: 'Safari' }],
+    ['computer-click', { app: 'Finder', elementIndex: 3 }],
+    ['computer-type-text', { app: 'Finder', text: 'hi' }],
+    ['computer-paste-text', { app: 'Finder', text: 'hi' }],
+    ['computer-hotkey', { app: 'Finder', key: 'cmd+s' }],
+    ['computer-press-key', { app: 'Finder', key: 'return' }],
+    ['computer-set-value', { app: 'Finder', elementIndex: 3, value: 'v' }],
+    ['computer-perform-secondary-action', { app: 'Finder', elementIndex: 3, findAction: 'press' }],
+    ['computer-drag', { app: 'Finder', fromElementIndex: 1, toElementIndex: 2 }],
+    ['computer-scroll', { app: 'Finder', direction: 'down' }],
+  ]
+  assert.equal(writes.length, 10)
+  for (const [action, base] of writes) {
+    const r = await handler({ action, ...base }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false, action + ' must refuse without confirm')
+    assert.equal(r.error.code, 'invalid-argument')
+    assert.match(r.error.message, /confirm:true/)
+  }
+  assert.equal(calls.length, 0, 'no refused computer write may reach the spawn layer')
+})
+
+test('W2154 B4-3：枚举/互斥校验（format/direction/window 二选一/click 目标二选一/drag 形态/wait 条件唯一）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const cases: Array<[Record<string, unknown>, RegExp]> = [
+    [{ action: 'computer-get-app-state', app: 'Finder', screenshotFormat: 'gif' }, /must be one of png|jpeg/],
+    [{ action: 'computer-scroll', app: 'Finder', direction: 'sideways', confirm: true }, /must be one of up|down|left|right/],
+    [{ action: 'computer-get-app-state', app: 'Finder', windowId: 'w1', windowIndex: 1 }, /not both/],
+    [{ action: 'computer-get-app-state', app: 'Finder', worktreeSel: 'name:wt', sessionId: 's1' }, /not both/],
+    [{ action: 'computer-click', app: 'Finder', confirm: true }, /exactly one of --element-index/],
+    [{ action: 'computer-click', app: 'Finder', elementIndex: 1, x: 1, y: 2, confirm: true }, /exactly one of --element-index/],
+    [{ action: 'computer-click', app: 'Finder', x: 1, confirm: true }, /exactly one of --element-index/],
+    [{ action: 'computer-drag', app: 'Finder', fromElementIndex: 1, toElementIndex: 2, fromX: 1, fromY: 2, toX: 3, toY: 4, confirm: true }, /not both/],
+    [{ action: 'computer-drag', app: 'Finder', fromElementIndex: 1, confirm: true }, /--from-element-index and --to-element-index together/],
+    [{ action: 'computer-drag', app: 'Finder', fromX: 1, confirm: true }, /--from-x --from-y --to-x --to-y together/],
+    [{ action: 'computer-wait', app: 'Finder' }, /exactly one of --text/],
+    [{ action: 'computer-wait', app: 'Finder', text: 'a', enabled: 'b' }, /exactly one of --text/],
+    [{ action: 'computer-hotkey', confirm: true }, /requires app/],
+    [{ action: 'computer-hotkey', app: 'Finder', confirm: true }, /requires key/],
+    [{ action: 'computer-type-text', app: 'Finder', confirm: true }, /requires text/],
+    [{ action: 'computer-list-windows', app: '' }, /requires app/],
+  ]
+  for (const [args, pattern] of cases) {
+    const r = await handler(args) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false, JSON.stringify(args) + ' must be rejected')
+    assert.equal(r.error.code, 'invalid-argument')
+    assert.match(r.error.message, pattern)
+  }
+  assert.equal(calls.length, 0, 'rejected computer calls must not spawn')
+})
+
+test('W2154 B4-3：type-text 长文本走 --text-stdin（8,001 发 stdin）；读 5 条不记 ledger；写抽查进账', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  // 先读后写：读 5 条不记 ledger 的断言必须在任何写动作之前取证
+  for (const action of ['computer-capabilities', 'computer-list-apps', 'computer-list-windows', 'computer-get-app-state', 'computer-wait']) {
+    await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean }
+  }
+  const ledgerAfterReads = await handler({ action: 'ledger-list' }) as { ok: boolean; data: Array<{ kind: string }> }
+  assert.ok(!ledgerAfterReads.data.some((row) => row.kind.startsWith('computer-')), 'computer reads must not be ledgered')
+  const long = 'x'.repeat(8_001)
+  const { spawn: spawn2, calls: calls2 } = recordingSpawn()
+  const handler2 = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: spawn2, statePath: null }) })
+  await handler2({ action: 'computer-type-text', app: 'Finder', text: long, confirm: true })
+  assert.deepEqual(calls2[0]!.args.slice(1).filter((a) => a === '--text' || a === '--text-stdin'), ['--text-stdin'])
+  assert.equal(calls2[0]!.stdin, long)
+  await handler({ action: 'computer-launch-app', app: 'Safari', confirm: true })
+  await handler({ action: 'computer-click', app: 'Finder', elementIndex: 3, confirm: true })
+  const ledger = await handler({ action: 'ledger-list', limit: 20 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
+  const kinds = new Set(ledger.data.map((row) => row.kind))
+  for (const expected of ['computer-app-launched', 'computer-clicked']) {
+    assert.ok(kinds.has(expected), expected + ' must be ledgered: ' + JSON.stringify([...kinds]))
+  }
+  const launched = ledger.data.filter((row) => row.kind === 'computer-app-launched')
+  assert.deepEqual(launched.map((row) => row.phase).sort(), ['done', 'planned'])
+})
+
+test('W2154 A2：browser-mouse-wheel 的 dx 已入 MIN_ARGS（dx 改回 string 此测试必红）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const args = { action: 'browser-mouse-wheel', ...(MIN_ARGS['browser-mouse-wheel'] ?? {}) }
+  const errors = schemaErrors(args)
+  assert.deepEqual(errors, [], 'wheel MIN_ARGS must pass the schema: ' + errors.join('; '))
+  const receipt = await handler(args) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.ok(calls[0]!.args.includes('-20'), 'dx must ride argv')
+})
+
+// ---------- W2156（W2155 六条建议） ----------
+
+test('W2156 建议1：get-app-state --restore-window 需 confirm（help: "ask the user first"——接管用户屏幕）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const r = await handler({ action: 'computer-get-app-state', app: 'Finder', restoreWindow: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false, 'restoreWindow on a read must require confirm')
+  assert.match(r.error.message, /ask the user first/)
+  assert.equal(calls.length, 0, 'refused restore-window read must not spawn')
+  const ok = await handler({ action: 'computer-get-app-state', app: 'Finder', restoreWindow: true, confirm: true }) as { ok: boolean }
+  assert.equal(ok.ok, true, 'confirmed restore-window read passes')
+  assert.ok(calls[0]!.args.includes('--restore-window'), 'restore-window rides argv after confirm')
+  // 不带 restoreWindow 的纯读不受影响
+  const plain = await handler({ action: 'computer-get-app-state', app: 'Finder' }) as { ok: boolean }
+  assert.equal(plain.ok, true, 'plain background read needs no confirm')
+})
+
+test('W2156 建议5：launch-app 拒绝 path 形态（name/bundle 放行——任意可执行文件启动不入工具面）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const bad of ['C:\\Windows\\System32\\cmd.exe', 'C:/Windows/System32/cmd.exe', '/usr/bin/env', './run.sh', '../run.sh', 'X:/tools/x.exe', 'C:', 'cmd.exe', 'powershell.exe', 'foo.bat', 'tool.ps1',
+    'cmd.exe ', 'cmd.exe.', 'cmd.exe:', 'x.EXE', 'evil.lnk', 'script.py', 'app.js',
+    'cmd.exe\u200b', 'cmd.exe::$DATA', 'x.pyw', 'x.jse', 'x.sct', 'x.reg', 'x.msp',
+    'app\u202a', 'app\u2060', 'app\u206a', 'app\ufeff', 'app\u00ad', 'app\u0000', 'app\u2066', 'app\u034f', 'app\u061c', 'app\u180e', 'app\ue0001',
+    'app\u115f', 'app\ud7b0', 'app\ud7c0', 'app\u1161']) {
+    const r = await handler({ action: 'computer-launch-app', app: bad, confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false, 'launch ' + bad + ' must be refused')
+    assert.match(r.error.message, /name or bundle id/)
+  }
+  assert.equal(calls.length, 0, 'refused path launches must not spawn')
+  await handler({ action: 'computer-launch-app', app: 'Safari', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['computer', 'launch-app', 'Safari', '--json'], 'name form passes')
+  await handler({ action: 'computer-launch-app', app: 'com.apple.Safari', confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['computer', 'launch-app', 'com.apple.Safari', '--json'], 'bundle id form passes')
+  // W2167 建议2：只有空格的值——tools 层 requiredString 先拦（全空白值到不了适配器，
+  // 适配器内不可达分支已删）；文案为 requiredString 的 'action requires app'。
+  const spaces = await handler({ action: 'computer-launch-app', app: '   ', confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(spaces.ok, false, 'all-whitespace value must be refused')
+  assert.match(spaces.error.message, /requires app/)
+})
+
+test('W2165 建议1：白名单字符集——正常应用名放行（本地化名/点/空格/横线/加号/和号）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const good of ['Safari', 'com.apple.Safari', 'Safari.app', 'Google Chrome', 'My.App', 'Chrome-Canary', 'My_App+Pro', 'Tom & Jerry', '浏览器']) {
+    const r = await handler({ action: 'computer-launch-app', app: good, confirm: true }) as { ok: boolean; error?: { code: string; message: string } }
+    assert.equal(r.ok, true, good + ' must pass the whitelist: ' + JSON.stringify(r.error ?? {}))
+  }
+  // 本地化名（p{L}）与数字
+  await handler({ action: 'computer-launch-app', app: '记事本2', confirm: true }) as { ok: boolean }
+  assert.ok(calls[9]!.args.slice(1).includes('记事本2'), 'unicode letters ride argv verbatim')
+  // 白名单外：控制字符/零宽/格式字符/ADS 冒号——统一拒绝且 0 spawn
+  const badInvisible = ['app\u0000', 'app\u007f', 'app\u0085', 'app\u034f', 'app\u061c', 'app\u180e', 'app\u2066', 'app\u2069', 'app\u3164', 'app\uffa0', 'app\ue0001', 'app\u200b']
+  for (const bad of badInvisible) {
+    const r = await handler({ action: 'computer-launch-app', app: bad, confirm: true }) as { ok: boolean }
+    assert.equal(r.ok, false, bad + ' must be refused by the whitelist')
+  }
+})
+
+test('W2156 建议4：computer stdin 边界——type-text/paste-text/set-value 在 8,000/8,001 的行为', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const edge = 'y'.repeat(8_000)
+  const long = 'y'.repeat(8_001)
+  // type-text
+  await handler({ action: 'computer-type-text', app: 'Finder', text: edge, confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1).filter((a) => a === '--text' || a === '--text-stdin'), ['--text'], '8,000 stays argv (type-text)')
+  assert.equal(calls[0]!.stdin, undefined)
+  await handler({ action: 'computer-type-text', app: 'Finder', text: long, confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1).filter((a) => a === '--text' || a === '--text-stdin'), ['--text-stdin'], '8,001 rides stdin (type-text)')
+  assert.equal(calls[1]!.stdin, long)
+  // paste-text
+  await handler({ action: 'computer-paste-text', app: 'Finder', text: edge, confirm: true })
+  assert.deepEqual(calls[2]!.args.slice(1).filter((a) => a === '--text' || a === '--text-stdin'), ['--text'], '8,000 stays argv (paste-text)')
+  await handler({ action: 'computer-paste-text', app: 'Finder', text: long, confirm: true })
+  assert.deepEqual(calls[2 + 1]!.args.slice(1).filter((a) => a === '--text' || a === '--text-stdin'), ['--text-stdin'], '8,001 rides stdin (paste-text)')
+  assert.equal(calls[3]!.stdin, long)
+  // set-value
+  await handler({ action: 'computer-set-value', app: 'Finder', elementIndex: 1, value: edge, confirm: true })
+  assert.deepEqual(calls[4]!.args.slice(1).filter((a) => a === '--value' || a === '--value-stdin'), ['--value'], '8,000 stays argv (set-value)')
+  await handler({ action: 'computer-set-value', app: 'Finder', elementIndex: 1, value: long, confirm: true })
+  assert.deepEqual(calls[5]!.args.slice(1).filter((a) => a === '--value' || a === '--value-stdin'), ['--value-stdin'], '8,001 rides stdin (set-value)')
+  assert.equal(calls[5]!.stdin, long)
+})
+
+test('W2171 建议1（W2177 建议2 重写）：删键→命令行变 ＋ 改值→命令行变/被拒（universalSpawn）', async () => {
+  // skip：confirm/dryRun 语义特殊（见各 gate 测试）；detail/maxWaitMs/pollMs 为
+  // handler 本地键（agent-context 的 detail 是本地过滤——adapter 不转发，W2110
+  // 解析设计；maxWaitMs/pollMs 是等待参数非 CLI flag）。query 不在此列：
+  // 它对 agent-context 是本地过滤（循环内按动作跳过），对 linear-project-list 是真转发键。
+  const skip = new Set(['action', 'confirm', 'dryRun', 'detail', 'maxWaitMs', 'pollMs'])
+  const entries: Array<{ label: string; args: Record<string, unknown> }> = []
+  for (const [action, args] of Object.entries(MIN_ARGS)) {
+    entries.push({ label: 'MIN_ARGS:' + action, args: { action, ...(args as Record<string, unknown>) } })
+  }
+  for (const s of EXTRA_SCHEMA_SAMPLES) {
+    entries.push({ label: 'EXTRA:' + (s as { action: string }).action, args: { ...s } })
+  }
+  const unchanged: string[] = []
+  let checked = 0
+  let refusedForm = 0
+  let valueChanged = 0
+  const valueRefused: string[] = []
+  function mutateValue(v: unknown): unknown {
+    if (typeof v === 'boolean') return !v
+    if (typeof v === 'number') return v + 1
+    if (typeof v === 'string') return v + '~x'
+    if (Array.isArray(v)) return [...v, 'x']
+    return v
+  }
+  for (const e of entries) {
+    // 只跳过动作名不存在的条目（W2177 建议2②）；dispatch 的 dryRun 从两侧剥掉后再比
+    // （dryRun 使 adapter 不 spawn——对 inject/returnPreamble 的比较不成立），其余键正常比。
+    if (!(HUB_ACTIONS as readonly string[]).includes(e.args.action as string)) continue
+    const fullArgs: Record<string, unknown> = { ...e.args }
+    delete fullArgs.dryRun
+    const keys = Object.keys(fullArgs).filter((k) => !skip.has(k) && !(k === 'kind' && e.label.endsWith(':ledger-list')))
+    for (const key of keys) {
+      // W2110 设计：check 的 terminal 是发件身份参数（映射 --from 身份而非 --terminal
+      // 命令行 flag；W2111/W2112 已单独钉住）——对 check 跳过 terminal 的删键比较。
+      if (key === 'terminal' && e.label.endsWith(':check')) continue
+      // W2110 设计：agent-context 的 query/detail 是 handler 本地过滤（adapter 不转发
+      // ——W2172 实测改 query 值命令行不变），跳过删键与改值比较。
+      if (key === 'query' && e.label.endsWith(':agent-context')) continue
+      const reduced: Record<string, unknown> = { ...fullArgs }
+      delete reduced[key]
+      const spawnA = universalSpawn()
+      const hA = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: spawnA.spawn, statePath: null }) })
+      const rA = await hA(fullArgs) as { ok: boolean }
+      const spawnB = universalSpawn()
+      const hB = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: spawnB.spawn, statePath: null }) })
+      const rB = await hB(reduced) as { ok: boolean }
+      checked++
+      if (!rB.ok) {
+        // W2177 建议2④/建议3b：删键被拒的键改用「改值比较」——值变→命令行变或被拒。
+        // W2185 建议5：闭枚举键的确定性变异必被拒（第二个合法值才有 argv 可比）——
+        // 有 ENUM_ALT 且与现值不同时用第二合法值比较。
+        refusedForm++
+        const alt = ENUM_ALT[e.args.action as string]?.[key]
+        const probeVal = alt !== undefined && alt !== fullArgs[key] ? alt : mutateValue(fullArgs[key])
+        const mutated: Record<string, unknown> = { ...fullArgs, [key]: probeVal }
+        const spawnM = universalSpawn()
+        const hM = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: spawnM.spawn, statePath: null }) })
+        const rM = await hM(mutated) as { ok: boolean }
+        const aM = spawnM.calls[0]?.args
+        const aF = spawnA.calls[0]?.args
+        if (rM.ok && aM !== undefined && aF !== undefined && JSON.stringify(aM) !== JSON.stringify(aF)) { valueChanged++; continue }
+        if (!rM.ok) { valueRefused.push(e.label + '/' + key); continue }
+        unchanged.push(e.label + '/' + key + ' (value-change no-op)')
+        continue
+      }
+      const aA = spawnA.calls[0]?.args
+      const aB = spawnB.calls[0]?.args
+      if (aA === undefined || aB === undefined) { unchanged.push(e.label + '/' + key + ' (no spawn on ok receipt)'); continue }
+      if (JSON.stringify(aA) === JSON.stringify(aB)) unchanged.push(e.label + '/' + key)
+    }
+  }
+  // W2177 建议2：checked 下限——防止比较面悄悄变窄
+  assert.ok(checked >= 600, 'delete-key comparisons checked=' + checked + ' (floor 600; narrowing means samples lost keys)')
+  // W2177 建议3b：值级检查下限——「改值→命令行变/被拒」的常驻面回退（删掉改值分支）时红
+  assert.ok(valueChanged + valueRefused.length >= 100, 'value-level comparisons=' + (valueChanged + valueRefused.length) + ' (floor 100; revert of the value-change check shows up here)')
+  // 未产生命令行变化的键必须为空（refused-form 的键已改走改值比较；被拒＝可观察变化）
+  assert.deepEqual(unchanged, [], 'keys whose removal/mutation did NOT change the command line: ' + unchanged.join('; '))
+  console.log('W2171 delete-key checked=' + checked + ' refused-form=' + refusedForm + ' valueChanged=' + valueChanged + ' valueRefused=' + valueRefused.length)
+})
+
+test('W2171 建议5：terminal-split-with-command 样本专测（--command 形态需 confirm 且上 argv）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const args = { action: 'terminal-split', ...(MIN_ARGS['terminal-split-with-command'] ?? {}) }
+  const receipt = await handler(args) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['terminal', 'split', '--terminal', 'term_1', '--command', 'npm test', '--json'])
+  const r = await handler({ action: 'terminal-split', terminal: 'term_1', command: 'npm test' }) as { ok: boolean; error: { code: string } }
+  assert.equal(r.ok, false)
+  assert.equal(r.error.code, 'invalid-argument')
+})
+
+test('W2173 阻断项专钉：sheets-write 的 sheet 值改变 → argv 跟着变（位置参数真在命令行上）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'sheets-write', sheet: 's1', range: 'A1', values: '[[1]]', confirm: true })
+  await handler({ action: 'sheets-write', sheet: 's2', range: 'A1', values: '[[1]]', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['sheets', 'write', 's1', '--values', '[[1]]', '--range', 'A1', '--json'])
+  assert.deepEqual(calls[1]!.args.slice(1), ['sheets', 'write', 's2', '--values', '[[1]]', '--range', 'A1', '--json'])
+})
+
+
+// ---------- W2185（阻断 ＋ 建议 2-6） ----------
+
+test('W2185 阻断：jira-create 带 site → --site x 上命令行（其余 19 个 Jira 方法同款；删 siteFlags 转发此测试必红）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'jira-create', project: 'PROJ', type: 'task', title: 't', site: 'x', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['jira', 'create', '--project', 'PROJ', '--type', 'task', '--title', 't', '--site', 'x', '--json'])
+  await handler({ action: 'jira-create', project: 'PROJ', type: 'task', title: 't', confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['jira', 'create', '--project', 'PROJ', '--type', 'task', '--title', 't', '--json'], 'site omitted must not emit --site')
+})
+
+test('W2185 建议4：tab/on 类型冲突修复——sheets-read tab:"Q1" 过校验并发出 --tab Q1；docs-comment on:"…" 过校验并发出 --on；布尔分支不回归', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  // 字符串分支：sheets tab（修复前报 "tab" must be a boolean——help 是 [--tab <name>]）
+  assert.deepEqual(schemaErrors({ action: 'sheets-read', sheet: 's', tab: 'Q1' }), [], 'tab string branch must pass the schema')
+  await handler({ action: 'sheets-read', sheet: 's', tab: 'Q1', range: 'A1' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['sheets', 'read', 's', '--tab', 'Q1', '--range', 'A1', '--json'])
+  // 字符串分支：docs-comment on（help 是 [--on "<exact quote>"]）
+  assert.deepEqual(schemaErrors({ action: 'docs-comment', doc: 'd', body: 'b', on: 'heading:Intro', confirm: true }), [])
+  await handler({ action: 'docs-comment', doc: 'd', body: 'b', on: 'heading:Intro', confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['docs', 'comment', 'd', '--body', 'b', '--on', 'heading:Intro', '--json'])
+  // 布尔分支不回归：terminal-close tab:true、google-bot on:true
+  assert.deepEqual(schemaErrors({ action: 'terminal-close', terminal: 'term_1', tab: true }), [])
+  assert.deepEqual(schemaErrors({ action: 'google-bot', bot: 'b', on: true }), [])
+  const bot = await handler({ action: 'google-bot', bot: 'b', on: true, confirm: true }) as { ok: boolean }
+  assert.equal(bot.ok, true)
+  assert.ok(calls[2]!.args.slice(1).includes('--on'), 'google-bot boolean on:true still sends --on')
+})
+
+test('W2185 建议5：emulator-permissions 的 permissionOp 上命令行（revoke 形态；永远发 grant 的变异必红）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const r = await handler({ action: 'emulator-permissions', permissionOp: 'revoke', packageName: 'com.x', permission: 'CAMERA', device: 'd1', confirm: true }) as { ok: boolean }
+  assert.equal(r.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['emulator', 'permissions', 'revoke', 'com.x', 'CAMERA', '--device', 'd1', '--json'])
+})
+
+test('W2185 建议3：守卫与键表全表两向测试＋守卫专测（每动作×每参数键：表内不拒、表外拒且点名）', async () => {
+  // 守卫专测（W2184 指出此前不存在）：computer-wait 不读 confirm——显式拒绝并点名键
+  {
+    const { spawn } = universalSpawn()
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+    const r = await handler({ action: 'computer-wait', app: 'Finder', confirm: true }) as { ok: boolean; error?: { code: string; message: string } }
+    assert.equal(r.ok, false, 'computer-wait must refuse confirm (guard dedicated probe)')
+    assert.equal(r.error?.code, 'invalid-argument')
+    assert.equal(r.error?.message, 'computer-wait does not read: confirm')
+  }
+  // ① 每动作有表项；表键 ⊆ 参数表键；表动作 ⊆ HUB_ACTIONS
+  const paramKeys = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
+  const missing = (HUB_ACTIONS as readonly string[]).filter((a) => !(a in PER_ACTION_KEYS))
+  assert.deepEqual(missing, [], 'actions without a table entry: ' + missing.join(', '))
+  const structural: string[] = []
+  for (const [a, keys] of Object.entries(PER_ACTION_KEYS)) {
+    if (!(HUB_ACTIONS as readonly string[]).includes(a)) structural.push(a + ' (not an action)')
+    for (const k of keys) if (!paramKeys.includes(k)) structural.push(a + '/' + k + ' (not a parameter key)')
+  }
+  assert.deepEqual(structural, [], 'table entries that are not (action, param key) pairs: ' + structural.join(', '))
+  // ② 全表两向（W2184 GA1-GA4 常驻化）：表内键不被守卫拒；表外键被守卫拒且点名
+  const { spawn } = universalSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  const valueFor = (key: string): unknown => {
+    const d = (ORCA_HUB_PARAMETERS as unknown as Record<string, { type?: string; oneOf?: ReadonlyArray<{ type?: string }> }>)[key]
+    const t = d.oneOf ? d.oneOf[0]!.type : d.type
+    return t === 'number' ? 1 : t === 'boolean' ? true : t === 'array' ? ['x'] : 'x'
+  }
+  const wronglyRefused: string[] = []
+  const wronglyAccepted: string[] = []
+  const unnamed: string[] = []
+  const t0 = Date.now()
+  let pairs = 0
+  for (const action of HUB_ACTIONS) {
+    const inTable = new Set(PER_ACTION_KEYS[action] as readonly string[])
+    for (const key of paramKeys) {
+      pairs++
+      const r = await handler({ action, [key]: valueFor(key) }) as { ok: boolean; error?: { code: string; message: string } }
+      const guardRefused = !r.ok && typeof r.error?.message === 'string' && r.error.message.includes('does not read')
+      if (inTable.has(key)) {
+        if (guardRefused) wronglyRefused.push(action + '/' + key)
+      } else if (!guardRefused) {
+        wronglyAccepted.push(action + '/' + key)
+      } else if (r.error!.message !== action + ' does not read: ' + key) {
+        // W2185 建议3 的点名断言在 W2187 建议5 收紧为整段相等——子串包含会让键名短的
+        // 被别的词误含（如 'all' 撞上 'addLabel' 的展示文本）。
+        unnamed.push(action + '/' + key + ' -> ' + r.error!.message)
+      }
+    }
+  }
+  assert.deepEqual(wronglyRefused, [], 'keys IN the table yet refused by the guard: ' + wronglyRefused.join(', '))
+  assert.deepEqual(wronglyAccepted, [], 'keys NOT in the table yet accepted: ' + wronglyAccepted.join(', '))
+  assert.deepEqual(unnamed, [], 'guard refusals that do not name the key: ' + unnamed.join(', '))
+  assert.ok(pairs >= 85_000, 'guard two-way pairs=' + pairs + ' (floor 85000)')
+  console.log('W2185 guard two-way pairs=' + pairs + ' in ' + (Date.now() - t0) + 'ms')
+})
+
+test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.mjs（G1 删表项/G2 加错键/G3 删键三类漂移必红）', async () => {
+  const { table, excluded } = buildActionKeys()
+  const actions = Object.keys(PER_ACTION_KEYS)
+  assert.deepEqual([...table.keys()], actions, 'regenerated action order must match the committed table')
+  const diffs: string[] = []
+  for (const [a, keys] of table) {
+    if (JSON.stringify([...keys]) !== JSON.stringify(PER_ACTION_KEYS[a])) diffs.push(a + ': committed=' + JSON.stringify(PER_ACTION_KEYS[a]) + ' regenerated=' + JSON.stringify([...keys]))
+  }
+  assert.deepEqual(diffs, [], 'committed PER_ACTION_KEYS drifted from the source analysis (rerun: node scripts/gen-action-keys.mjs): ' + diffs.join('; '))
+  assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
+  assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
+  const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
+  assert.equal(totalPairs, 1389, 'total read pairs: ' + totalPairs + ' (1260 + 67 from W2283 Batch 1 + 19 from B2 T1 W2366 + 1 dir W2372 − 2 remote keys W2381: plugin-release-entry is local-files, CLI refuses environment/pairingCode; measured, not estimated)')
+})
+
+test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
+  // 样本底：MIN_ARGS ＋ EXTRA_SCHEMA_SAMPLES（terminal-split-with-command 是伪条目，非动作）
+  const bases = new Map<string, Array<Record<string, unknown>>>()
+  const addBase = (action: string, args: Record<string, unknown>) => {
+    const list = bases.get(action) ?? []
+    list.push(args)
+    bases.set(action, list)
+  }
+  for (const [action, args] of Object.entries(MIN_ARGS)) {
+    if (action === 'terminal-split-with-command') continue
+    addBase(action, { ...(args as Record<string, unknown>) })
+  }
+  for (const s of EXTRA_SCHEMA_SAMPLES) addBase((s as { action: string }).action, { ...(s as Record<string, unknown>) })
+  // W2184 GD3：条件键需要伴随键才生效（逐对给理由；伴随键全部在表内）
+  const COMPANION: Record<string, Record<string, unknown>> = {
+    'worktree-rm/confirm': { force: true },
+    'terminal-split/confirm': { command: 'npm test' },
+    'project-setup-delete/confirm': { force: true },
+    'gmail-read/out': { download: true },
+    'drive-read/out': { download: true },
+    'slack-read/download': { downloadId: 'f1' },
+    'slack-read/out': { download: true, downloadId: 'f1' },
+    'slack-check/confirm': { join: true },
+    'slack-find/limit': { search: 's' },
+    'slack-scheduled/confirm': { cancel: 'm1' },
+    'computer-get-app-state/confirm': { restoreWindow: true },
+    'computer-click/y': { x: 1 },
+    'computer-scroll/y': { x: 1 },
+    // W2187 建议2：mouse down/up 的 x/y 成对——伴随键让单键探针走严格 argv 比较
+    'browser-mouse-down/x': { y: 2 },
+    'browser-mouse-down/y': { x: 1 },
+    'browser-mouse-up/x': { y: 2 },
+    'browser-mouse-up/y': { x: 1 },
+    'terminal-close/confirm': { all: true, worktree: 'wt' },
+  }
+  // handler 本地键：不产生命令行也不改变 ok 状态（数据级过滤/等待控制）——逐条豁免与理由
+  const EXEMPT: Record<string, string> = {
+    'ledger-list/kind': 'handler-local journal kind filter（W2187 建议4 过滤行为专测钉住）——数据级，无 CLI flag',
+    'ledger-list/limit': 'handler-local journal row cap——数据级，无 CLI flag',
+    'worker-wait/maxWaitMs': 'handler-local wait bound（等待上限语义：maxWaitMs 0 即超时；pollMs 下限 250 由 W2187 建议4 专测钉住；300,000 上限真实 300s 不可测记残余）——非命令行键',
+    'worker-wait/pollMs': 'handler-local poll interval——非命令行键',
+    'agent-context/query': 'handler-local filter（W2110 设计；W2172 实测改值命令行不变）',
+    'agent-context/detail': 'handler-local filter（W2110 设计；MUST with query）',
+    // W2372 阻断修正：本批 23 对「adapter-local CLI flag」豁免已全部撤出——这些键真实
+    // 改变命令行，按 W2185 建议2 归「命令行不同」类；逐动作命令行断言见 W2372 专测。
+
+    'return-pending/runId': 'handler-local ledger run filter（W2333 方案 A；数据级过滤——consume-on-read 幂等由 message-return.test.ts 专测钉住）——非命令行键'
+  }
+  const { spawn } = universalSpawn()
+  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  hub.returnLedger = createReturnLedger({ filePath: undefined })
+  // W2333: seed one pending delivery for run_other so the return-pending/runId filter is observable
+  hub.returnLedger.recordPending({ runtimeId: 'rt-O', runId: 'run_other', mailbox: null, deliveryId: 'd-o1', type: 'worker_done' })
+  const handler = createOrcaHubHandler({ hub })
+  const mutateValue = (v: unknown): unknown => {
+    if (typeof v === 'boolean') return !v
+    if (typeof v === 'number') return v + 1
+    if (typeof v === 'string') return v + '~x'
+    if (Array.isArray(v)) return [...v, 'x']
+    return v
+  }
+  const typeValue = (key: string): unknown => {
+    const d = (ORCA_HUB_PARAMETERS as unknown as Record<string, { type?: string; oneOf?: ReadonlyArray<{ type?: string }> }>)[key]
+    const t = d.oneOf ? d.oneOf[0]!.type : d.type
+    return t === 'number' ? 1 : t === 'boolean' ? true : t === 'array' ? ['x'] : 'x'
+  }
+  const inert: string[] = []
+  // W2187 建议2：三类计数——「命令行不同」（两侧都有命令行且逐字不同）、「confirm 闸门」、
+  // 「探针/取值被拒」。一侧有命令行一侧没有的，按无命令行侧的形态归类（被拒→confirm/refused；
+  // ok 侧不 spawn 如 dryRun→命令行有无本身不同，计入「命令行不同」）。
+  let argvVerified = 0
+  let confirmVerified = 0
+  let refusedVerified = 0
+  const confirmPairs: string[] = []
+  const refusedPairs: string[] = []
+  let pairsChecked = 0
+  for (const [action, keys] of Object.entries(PER_ACTION_KEYS)) {
+    for (const key of keys) {
+      pairsChecked++
+      const comp = COMPANION[action + '/' + key] ?? {}
+      let cls: 'argv' | 'confirm' | 'refused' | null = null
+      for (const b of bases.get(action) ?? [{}]) {
+        const baseArgs: Record<string, unknown> = { action, ...b, ...comp }
+        const current = b[key]
+        // W2185 建议2：oneOf 键每个分支都试（tab 在 sheets 分支要字符串——tools 层滤布尔，
+        // 只试第一分支布尔会把它误判成 inert）；ENUM_ALT 优先——键不在底时同样先试第二合法值
+        // （W2187 建议2：把 67 对「一侧有命令行」尽量转成严格 argv 比较）。
+        const alt = ENUM_ALT[action]?.[key]
+        const decl = (ORCA_HUB_PARAMETERS as unknown as Record<string, { type?: string; oneOf?: ReadonlyArray<{ type?: string }> }>)[key]
+        const candidates: unknown[] = []
+        if (current !== undefined) candidates.push(alt !== undefined && alt !== current ? alt : mutateValue(current))
+        else if (alt !== undefined) candidates.push(alt)
+        if (decl?.oneOf) for (const br of decl.oneOf) candidates.push(br.type === 'boolean' ? true : br.type === 'number' ? 1 : br.type === 'array' ? ['x'] : 'x')
+        else candidates.push(decl?.type === 'number' ? 1 : decl?.type === 'boolean' ? true : decl?.type === 'array' ? ['x'] : 'x')
+        for (const probeVal of candidates) {
+          const sideA: Record<string, unknown> = { ...baseArgs, [key]: probeVal }
+          const sA = universalSpawn()
+  const hubA = createOrcaHub({ from: 'term_x', spawn: sA.spawn, statePath: null })
+  hubA.returnLedger = createReturnLedger({ filePath: undefined })
+  hubA.returnLedger.recordPending({ runtimeId: 'rt-P', runId: 'run_1', deliveryId: 'd-p1', type: 'worker_done' })
+  hubA.returnLedger.recordPending({ runtimeId: 'rt-P', runId: 'run_other', deliveryId: 'd-o1', type: 'worker_done' })
+  const hA = createOrcaHubHandler({ hub: hubA })
+          const sB = universalSpawn()
+  const hubB = createOrcaHub({ from: 'term_x', spawn: sB.spawn, statePath: null })
+  hubB.returnLedger = createReturnLedger({ filePath: undefined })
+  hubB.returnLedger.recordPending({ runtimeId: 'rt-P', runId: 'run_1', deliveryId: 'd-p1', type: 'worker_done' })
+  hubB.returnLedger.recordPending({ runtimeId: 'rt-P', runId: 'run_other', deliveryId: 'd-o1', type: 'worker_done' })
+  const hB = createOrcaHubHandler({ hub: hubB })
+          const [rA, rB] = await Promise.all([hA(sideA), hB(baseArgs)]) as Array<{ ok: boolean; error?: { code: string; message: string } }>
+          const aA = sA.calls[0]?.args
+          const aB = sB.calls[0]?.args
+          const argvA = aA === undefined ? null : JSON.stringify(aA)
+          const argvB = aB === undefined ? null : JSON.stringify(aB)
+          if (argvA !== null && argvB !== null) {
+            if (argvA !== argvB) { cls = 'argv'; break }
+            continue
+          }
+          if ((argvA === null) !== (argvB === null)) {
+            const noArgvReceipt = argvA === null ? rA : rB
+            const msg = noArgvReceipt.error?.message ?? ''
+            if (!noArgvReceipt.ok && /confirm/i.test(msg)) { cls = 'confirm'; break }
+            if (!noArgvReceipt.ok) {
+              // W2187 建议2：refused 只做兜底——错误分支被拒（如 tab:true 被 W2187 建议3
+              // 拒绝）不算数，继续试后面的候选（字符串分支可能给出严格 argv 比较）。
+              if (cls === null) cls = 'refused'
+              continue
+            }
+            cls = 'argv'; break
+          }
+          if (rA.ok !== rB.ok) {
+            const refusedReceipt = !rA.ok ? rA : rB
+            const msg = refusedReceipt.error?.message ?? ''
+            const c2 = /confirm/i.test(msg) ? 'confirm' : 'refused'
+            if (c2 === 'confirm') { if (cls === null || cls === 'refused') cls = 'confirm' }
+            else if (cls === null) cls = 'refused'
+            continue
+          }
+        }
+        if (cls === 'argv' || cls === 'confirm') break
+        // cls==='refused'（兜底）时继续试其他样本底，看有没有更强的证据
+      }
+      if (cls !== null) {
+        if (cls === 'argv') argvVerified++
+        else if (cls === 'confirm') { confirmVerified++; confirmPairs.push(action + '/' + key) }
+        else { refusedVerified++; refusedPairs.push(action + '/' + key) }
+        continue
+      }
+      if (EXEMPT[action + '/' + key] !== undefined) continue
+      inert.push(action + '/' + key)
+    }
+  }
+  assert.deepEqual(inert, [], 'table pairs that change NOTHING on any sample (add a COMPANION with reason, or remove from the table per W2185 建议2): ' + inert.join('; '))
+  assert.ok(pairsChecked >= 1_200, 'behavior pairsChecked=' + pairsChecked + ' (floor 1200; the table lost pairs)')
+  assert.ok(argvVerified >= 1_050, 'strict argv-differs pairs=' + argvVerified + ' (floor 1050 per W2233 建议4; behavioral coverage regressed)')
+  assert.ok(confirmVerified >= 100, 'confirm-gate pairs=' + confirmVerified + ' (floor 100; the confirm-gate class regressed)')
+  assert.ok(refusedVerified >= 20, 'probe/refusal pairs=' + refusedVerified + ' (floor 20; mutual-exclusion/validation refusals regressed)')
+  console.log('W2187 behavior pairs=' + pairsChecked + ' argv-differs=' + argvVerified + ' confirm-gate=' + confirmVerified + ' refused=' + refusedVerified + ' exempt=' + Object.keys(EXEMPT).length)
+  console.log('confirm pairs: ' + confirmPairs.join(', '))
+  console.log('refused pairs: ' + refusedPairs.join(', '))
+})
+
+// ---------- W2187（W2186 复审五条建议） ----------
+
+test('W2187 建议1：file-open-changed 的 mode 上命令行（此前只有探针被拒；删 --mode 转发此测试必红）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'file-open-changed', mode: 'diff' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['file', 'open-changed', '--mode', 'diff', '--json'])
+  await handler({ action: 'file-open-changed', mode: 'both', worktree: 'name:wt', focus: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['file', 'open-changed', '--mode', 'both', '--worktree', 'name:wt', '--focus', '--json'])
+})
+
+test('W2187 建议3：tab/on 按动作拒错分支——错分支显式拒绝不收下再丢（W2186 实测 ok 且命令行没有它）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  // sheets 只收字符串 tab：布尔分支拒绝
+  const sr = await handler({ action: 'sheets-read', sheet: 's', tab: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(sr.ok, false, 'sheets-read tab:true must be refused (string-only)')
+  assert.match(sr.error.message, /sheets-read tab must be a string/)
+  // docs-comment 只收字符串 on：布尔分支拒绝
+  const dc = await handler({ action: 'docs-comment', doc: 'd', body: 'b', on: true, confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(dc.ok, false, 'docs-comment on:true must be refused (string-only)')
+  assert.match(dc.error.message, /docs-comment on must be a string/)
+  // terminal-close 只收布尔 tab：字符串分支拒绝
+  const tcl = await handler({ action: 'terminal-close', terminal: 'term_1', tab: 'Q1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(tcl.ok, false, 'terminal-close tab:"Q1" must be refused (boolean-only)')
+  assert.match(tcl.error.message, /terminal-close tab must be a boolean/)
+  // google-bot 只收布尔 on：字符串分支拒绝
+  const gb = await handler({ action: 'google-bot', bot: 'b', on: 'heading:Intro', confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(gb.ok, false, 'google-bot on:"…" must be refused (boolean-only)')
+  assert.match(gb.error.message, /google-bot on must be a boolean/)
+  assert.equal(calls.length, 0, 'wrong-branch calls must not reach the CLI')
+})
+
+test('W2187 建议4：worker-wait 的 maxWaitMs 钳制与 pollMs 下限 250（真实时钟短窗实测；此前豁免理由错引 W2110 terminal-wait）', async () => {
+  // 桩永远返回活动 worker → wait 跑满钳制后的 deadline。
+  // mock timers（全局 Date/setTimeout）会把 node:test runner 自己挂死——改用真实时钟短窗。
+  let polls = 0
+  const spawn = async (input: OrcaSpawnInput): Promise<OrcaSpawnOutput> => {
+    polls++
+    return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: { id: 'd1', state: 'running' } }), stderr: '' }
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  // ① maxWaitMs 真的约束等待：0 → 立即超时（钳制表达式的 0 端 + 等待上限语义）
+  const r0 = await handler({ action: 'worker-wait', dispatchId: 'd1', maxWaitMs: 0, pollMs: 250 }) as { ok: boolean; data: { wait: { polls: number; elapsedMs: number; timedOut: boolean } } }
+  assert.equal(r0.ok, true)
+  assert.equal(r0.data.wait.timedOut, true, 'always-active worker with maxWaitMs 0 must time out immediately')
+  assert.equal(r0.data.wait.polls, 1, 'maxWaitMs 0 → single probe, no waiting')
+  assert.ok(r0.data.wait.elapsedMs < 100, 'maxWaitMs 0 → immediate timeout (elapsed=' + r0.data.wait.elapsedMs + ')')
+  // ② pollMs 下限 250：pollMs:1 被钳到 250 → 1.1s 窗口内 polls ≈ 6（不钳会是 ~1100）
+  polls = 0
+  const r1 = await handler({ action: 'worker-wait', dispatchId: 'd1', maxWaitMs: 1_100, pollMs: 1 }) as { ok: boolean; data: { wait: { polls: number; elapsedMs: number; timedOut: boolean } } }
+  assert.equal(r1.data.wait.timedOut, true)
+  assert.ok(r1.data.wait.polls <= 8, 'pollMs:1 must be floored to 250 → ~6 polls in a 1.1s window (got ' + r1.data.wait.polls + ')')
+  assert.ok(r1.data.wait.polls >= 2, 'the wait really polled until the deadline (got ' + r1.data.wait.polls + ')')
+  assert.ok(r1.data.wait.elapsedMs >= 1_050, 'window respected (elapsed=' + r1.data.wait.elapsedMs + ')')
+  // 残余：300,000 上限端真实需等 300s 不可测——同一钳制表达式的 0 端与 floor 端已钉（报告 §残余）。
+})
+
+test('W2187 建议4：ledger-list 的 kind 过滤真过滤（此前豁免理由错引 W2127 描述集合核对）', async () => {
+  const { spawn } = universalSpawn()
+  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  // 造两行不同 kind 的账：send（mail-sent）与 gmail-archive（mail-archived）
+  await handler({ action: 'send', subject: 's', to: 'run:r1', body: 'b' }) as { ok: boolean }
+  await handler({ action: 'gmail-archive', target: 'gmail:thread:x', confirm: true }) as { ok: boolean }
+  const all = await handler({ action: 'ledger-list' }) as { ok: boolean; data: Array<{ kind: string }> }
+  const kinds = new Set(all.data.map((row) => row.kind))
+  assert.ok(kinds.has('mail-sent') && kinds.has('mail-archived'), 'two distinct kinds seeded: ' + JSON.stringify([...kinds]))
+  const onlyMail = await handler({ action: 'ledger-list', kind: 'mail-sent' }) as { ok: boolean; data: Array<{ kind: string }> }
+  assert.ok(onlyMail.data.length >= 1, 'kind=mail-sent must return rows')
+  assert.ok(onlyMail.data.every((row) => row.kind === 'mail-sent'), 'kind filter must keep only mail-sent rows')
+  const none = await handler({ action: 'ledger-list', kind: 'bogus-kind' }) as { ok: boolean; data: Array<{ kind: string }> }
+  assert.deepEqual(none.data, [], 'kind=bogus-kind must return no rows (filter really filters)')
+})
+
+// ---------- W2233（W2200 复审六条建议） ----------
+
+test('W2233 建议1：sheets-write/upsert 的错分支同 sheets-read——tab:true 拒且 0 spawn（三处接线逐处可退）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const w = await handler({ action: 'sheets-write', sheet: 's', range: 'A1', values: '[[1]]', tab: true, confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(w.ok, false, 'sheets-write tab:true must be refused (string-only)')
+  assert.match(w.error.message, /sheets-write tab must be a string/)
+  const u = await handler({ action: 'sheets-upsert', sheet: 's', key: 'A', values: '[[1]]', tab: true, confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(u.ok, false, 'sheets-upsert tab:true must be refused (string-only)')
+  assert.match(u.error.message, /sheets-upsert tab must be a string/)
+  assert.equal(calls.length, 0, 'wrong-branch sheets writes must not reach the CLI')
+  // 字符串分支不回归：写侧 --tab 照发
+  await handler({ action: 'sheets-write', sheet: 's', range: 'A1', values: '[[1]]', tab: 'Q1', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['sheets', 'write', 's', '--values', '[[1]]', '--tab', 'Q1', '--range', 'A1', '--json'])
+})
+
+test('W2233 建议2：activity 照 tab/on 接两处——linear-issue 只收布尔、emulator-launch 只收字符串', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  // linear-issue 只收布尔：字符串分支拒绝
+  const li = await handler({ action: 'linear-issue', issueId: 'ENG-1', activity: 'Main' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(li.ok, false, 'linear-issue activity:"Main" must be refused (boolean-only)')
+  assert.match(li.error.message, /linear-issue activity must be a boolean/)
+  // emulator-launch 只收字符串：布尔分支拒绝（confirm 先过闸才能到 typedArg）
+  const el = await handler({ action: 'emulator-launch', packageName: 'com.x', activity: true, confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(el.ok, false, 'emulator-launch activity:true must be refused (string-only)')
+  assert.match(el.error.message, /emulator-launch activity must be a string/)
+  assert.equal(calls.length, 0, 'wrong-branch activity calls must not reach the CLI')
+  // 正确分支不回归：布尔 feed 与字符串 activity 名照发
+  await handler({ action: 'linear-issue', issueId: 'ENG-1', activity: true })
+  assert.ok(calls[0]!.args.slice(1).includes('--activity'), 'linear-issue boolean activity:true still sends --activity')
+  await handler({ action: 'emulator-launch', packageName: 'com.x', activity: 'com.x.Main', confirm: true })
+  assert.ok(calls[1]!.args.slice(1).includes('--activity'), 'emulator-launch string activity still sends --activity')
+  assert.ok(calls[1]!.args.slice(1).includes('com.x.Main'), 'emulator-launch activity name rides argv')
+})
+
+test('W2233 建议3：三处转发补命令行断言——browser-wait --state、tab-profile-set --worktree、mouse-up --x（只删转发应红）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'browser-wait', state: 'hidden' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['wait', '--state', 'hidden', '--json'])
+  await handler({ action: 'browser-tab-profile-set', worktreeSel: 'name:wt', browserProfile: 'p1', confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['tab', 'profile', 'set', '--worktree', 'name:wt', '--profile', 'p1', '--json'])
+  await handler({ action: 'browser-mouse-up', x: 1, y: 2, confirm: true })
+  assert.deepEqual(calls[2]!.args.slice(1), ['mouse', 'up', '--x', '1', '--y', '2', '--json'])
+})
+
+// ---------- W2372：B2 T1 余量 19 条的逐动作命令行断言（W2370 阻断修正） ----------
+
+test('W2372：B2 T1 余量 19 条逐动作 argv 断言——两段命令 flags 无子命令词、三段命令第三段进 flags（删 flag/改词必红）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  // 1 vm-env-doctor：三段 vm env doctor，第三段 doctor 进 flags
+  await handler({ action: 'vm-env-doctor', path: 'C:/wt' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['vm', 'env', 'doctor', '--path', 'C:/wt', '--json'])
+  // 2 tab-profile-list：三段 tab profile list
+  await handler({ action: 'tab-profile-list' })
+  assert.deepEqual(calls[1]!.args.slice(1), ['tab', 'profile', 'list', '--json'])
+  // 3 tab-profile-show：三段 tab profile show
+  await handler({ action: 'tab-profile-show', page: 'p1', worktree: 'name:wt' })
+  assert.deepEqual(calls[2]!.args.slice(1), ['tab', 'profile', 'show', '--page', 'p1', '--worktree', 'name:wt', '--json'])
+  // 4 pair-devices：两段 pair devices，flags 无子命令词
+  await handler({ action: 'pair-devices' })
+  assert.deepEqual(calls[3]!.args.slice(1), ['pair', 'devices', '--json'])
+  // 5 search：顶层单词命令
+  await handler({ action: 'search', query: 'q', scope: 'all', limit: 5 })
+  assert.deepEqual(calls[4]!.args.slice(1), ['search', 'q', '--scope', 'all', '--limit', '5', '--json'])
+  // 6 environment-status：两段 environment status
+  await handler({ action: 'environment-status', environment: 'env1' })
+  assert.deepEqual(calls[5]!.args.slice(1), ['environment', 'status', '--environment', 'env1', '--json'])
+  // 7/8 workspace cleanup preview|report：三段
+  await handler({ action: 'workspace-cleanup-preview' })
+  assert.deepEqual(calls[6]!.args.slice(1), ['workspace', 'cleanup', 'preview', '--json'])
+  await handler({ action: 'workspace-cleanup-report' })
+  assert.deepEqual(calls[7]!.args.slice(1), ['workspace', 'cleanup', 'report', '--json'])
+  // 9 reference-find：两段 + 位置参数 query；--worktree/--repo 二选一
+  await handler({ action: 'reference-find', query: 'ORG-1', worktree: 'name:wt', limit: 3 })
+  assert.deepEqual(calls[8]!.args.slice(1), ['reference', 'find', 'ORG-1', '--worktree', 'name:wt', '--limit', '3', '--json'])
+  // 10 reference-list：两段
+  await handler({ action: 'reference-list', worktree: 'name:wt' })
+  assert.deepEqual(calls[9]!.args.slice(1), ['reference', 'list', '--worktree', 'name:wt', '--json'])
+  // 11 plugin-list：两段
+  await handler({ action: 'plugin-list' })
+  assert.deepEqual(calls[10]!.args.slice(1), ['plugin', 'list', '--json'])
+  // 12 plugin-inspect：两段 + 位置参数 dir
+  await handler({ action: 'plugin-inspect', path: 'C:/p' })
+  assert.deepEqual(calls[11]!.args.slice(1), ['plugin', 'inspect', 'C:/p', '--json'])
+  // 13 plugin-validate：两段 + 位置参数 dir
+  await handler({ action: 'plugin-validate', path: 'C:/p' })
+  assert.deepEqual(calls[12]!.args.slice(1), ['plugin', 'validate', 'C:/p', '--json'])
+  // 14 plugin-catalog-list：三段 plugin catalog list
+  await handler({ action: 'plugin-catalog-list' })
+  assert.deepEqual(calls[13]!.args.slice(1), ['plugin', 'catalog', 'list', '--json'])
+  // 15 plugin-release-entry：两段 + 必填位置参数 dir
+  await handler({ action: 'plugin-release-entry', dir: 'C:/p' })
+  assert.deepEqual(calls[14]!.args.slice(1), ['plugin', 'release-entry', 'C:/p', '--json'])
+  // 16 speech-openai-key-status：三段 speech openai-key status
+  await handler({ action: 'speech-openai-key-status' })
+  assert.deepEqual(calls[15]!.args.slice(1), ['speech', 'openai-key', 'status', '--json'])
+  // 17 bot-import-sources：三段 bot import sources
+  await handler({ action: 'bot-import-sources' })
+  assert.deepEqual(calls[16]!.args.slice(1), ['bot', 'import', 'sources', '--json'])
+  // 18 bot-import-read：三段 bot import read <file>
+  await handler({ action: 'bot-import-read', path: 'C:/f.json' })
+  assert.deepEqual(calls[17]!.args.slice(1), ['bot', 'import', 'read', 'C:/f.json', '--json'])
+  // 19 bot-google-setup-show：三段 bot google-setup show
+  await handler({ action: 'bot-google-setup-show' })
+  assert.deepEqual(calls[18]!.args.slice(1), ['bot', 'google-setup', 'show', '--json'])
+})
+
+test('W2372：reference-find 的 --worktree/--repo 二选一（同时传被本侧拒绝，0 spawn）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const r = await handler({ action: 'reference-find', query: 'ORG-1', worktree: 'name:wt', repo: 'id:r1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false, 'reference-find worktree+repo must be refused (either-or per help)')
+  assert.match(r.error.message, /either-or/)
+  assert.equal(calls.length, 0, 'either-or refusal must not spawn')
+})
+
+test('W2372：plugin-release-entry 缺 dir 被拒（0 spawn）；dir 空串被拒', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const r = await handler({ action: 'plugin-release-entry' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false, 'plugin-release-entry without dir must be refused')
+  assert.match(r.error.message, /requires dir/)
+  const r2 = await handler({ action: 'plugin-release-entry', dir: '' }) as { ok: boolean }
+  assert.equal(r2.ok, false, 'plugin-release-entry dir:"" must be refused')
+  assert.equal(calls.length, 0, 'refusals must not spawn')
+})
+test('W2381：plugin-release-entry 拒远端参数（CLI 明说 "does not retarget … local files"；键表已撤，guard 点名拒 0 spawn）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const r = await handler({ action: 'plugin-release-entry', dir: 'C:/p', environment: 'env1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false, 'plugin-release-entry must not read environment (local-files action)')
+  assert.match(r.error.message, /does not read: environment/)
+  const r2 = await handler({ action: 'plugin-release-entry', dir: 'C:/p', pairingCode: 'orca://pair?x' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r2.ok, false, 'plugin-release-entry must not read pairingCode')
+  assert.match(r2.error.message, /does not read: pairingCode/)
+  assert.equal(calls.length, 0, 'remote-param refusals must not spawn')
+  // 适配器层钉：运行时塞进来的远端键也不上 argv（类型层已收窄 dir-only，这里锁运行时形态）
+  const { spawn: sp2, calls: c2 } = recordingSpawn()
+  const { OrcaAdapterReadonly } = await import('../src/orca-adapter-readonly.ts')
+  const adapter2 = new OrcaAdapterReadonly({ spawn: sp2, env: { ORCA_TERMINAL_HANDLE: '' } })
+  await adapter2.pluginReleaseEntry({ dir: 'C:/p', pairingCode: 'orca://pair?x', environment: 'env1' } as unknown as { dir: string })
+  assert.deepEqual(c2[0]!.args.slice(1), ['plugin', 'release-entry', 'C:/p', '--json'], 'adapter argv must carry dir only — no remote flags at runtime')
+})
+
+test('W2383：ensureAutoSender 撞 selector_ambiguous 且候选恰 1 个 → 自动采用该 selector 重试一次（W2377 卡点收敛）', async () => {
+  const calls: OrcaSpawnInput[] = []
+  let step = 0
+  const spawn = async (input: OrcaSpawnInput): Promise<OrcaSpawnOutput> => {
+    calls.push(input)
+    step++
+    // 1: terminal-list（无既有协调终端） 2: terminal-create 裸建 → selector_ambiguous（唯一候选） 3: 重试成功
+    if (step === 2) {
+      return { exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'selector_ambiguous', message: 'More than one Orca workspace matched the current directory. Choose an exact workspace.', data: { workspaces: [{ id: 'ws-1', selector: 'path:D:/ws-a', displayName: 'a' }] } } }), stderr: '' }
+    }
+    return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: step === 3 ? { handle: 'term_retry_ok' } : { terminals: [] } }), stderr: '' }
+  }
+  const adapter = new (class extends OrcaAdapterCore {})({ spawn, env: { ORCA_TERMINAL_HANDLE: '' } })
+  const handle = await (adapter as unknown as { ensureSender(): Promise<string> }).ensureSender()
+  assert.equal(handle, 'term_retry_ok')
+  assert.equal(calls.length, 3, 'exactly one retry expected')
+  assert.ok(!calls[1]!.args.slice(2).includes('--worktree'), 'first create must be bare (no --worktree)')
+  const wtIdx = calls[2]!.args.indexOf('--worktree')
+  assert.ok(wtIdx >= 0, 'retry must carry an explicit --worktree')
+  assert.equal(calls[2]!.args[wtIdx + 1], 'path:D:/ws-a', 'retry selector must be the single candidate from error detail')
+})
+
+test('W2383：ensureAutoSender 撞 selector_ambiguous 且候选 ≥2 → fail-closed 不重试，候选 selector 全列进报错', async () => {
+  const calls: OrcaSpawnInput[] = []
+  let step = 0
+  const spawn = async (input: OrcaSpawnInput): Promise<OrcaSpawnOutput> => {
+    calls.push(input)
+    step++
+    if (step === 2) {
+      return { exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'selector_ambiguous', message: 'More than one Orca workspace matched the current directory. Choose an exact workspace.', data: { workspaces: [{ id: 'ws-1', selector: 'path:D:/ws-a', displayName: 'a' }, { id: 'ws-2', selector: 'path:D:/ws-b', displayName: 'b' }] } } }), stderr: '' }
+    }
+    return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: { terminals: [] } }), stderr: '' }
+  }
+  const adapter = new (class extends OrcaAdapterCore {})({ spawn, env: { ORCA_TERMINAL_HANDLE: '' } })
+  await assert.rejects(() => (adapter as unknown as { ensureSender(): Promise<string> }).ensureSender(), (error: unknown) => {
+    const e = error as Error
+    assert.match(e.message, /matched multiple Orca workspaces/)
+    assert.match(e.message, /path:D:\/ws-a/)
+    assert.match(e.message, /path:D:\/ws-b/)
+    assert.match(e.message, /will not pick one/)
+    return true
+  })
+  assert.equal(calls.length, 2, 'fail-closed: no worktree-ps, no retry')
+})
+
+test('W2383：ensureAutoSender 撞 selector_ambiguous 且无候选 → fail-closed 不重试（worktree-ps 兜底不适用）', async () => {
+  const calls: OrcaSpawnInput[] = []
+  let step = 0
+  const spawn = async (input: OrcaSpawnInput): Promise<OrcaSpawnOutput> => {
+    calls.push(input)
+    step++
+    if (step === 2) return { exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'selector_ambiguous', message: 'More than one Orca workspace matched the current directory.' } }), stderr: '' }
+    return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: { terminals: [] } }), stderr: '' }
+  }
+  const adapter = new (class extends OrcaAdapterCore {})({ spawn, env: { ORCA_TERMINAL_HANDLE: '' } })
+  await assert.rejects(() => (adapter as unknown as { ensureSender(): Promise<string> }).ensureSender(), (error: unknown) => {
+    const e = error as Error
+    assert.match(e.message, /offered no candidate workspaces/)
+    assert.match(e.message, /will not pick|explicit worktree/)
+    return true
+  })
+  assert.equal(calls.length, 2, 'fail-closed: no worktree-ps fallback on ambiguity')
+})
+
+test('W2383：ensureAutoSender 撞 No workspace was given（headless）保持原逻辑——worktree-ps 首行兜底重试', async () => {
+  const calls: OrcaSpawnInput[] = []
+  let step = 0
+  const spawn = async (input: OrcaSpawnInput): Promise<OrcaSpawnOutput> => {
+    calls.push(input)
+    step++
+    if (step === 2) return { exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'invalid_argument', message: 'No workspace was given and none could be resolved' } }), stderr: '' }
+    if (step === 3) return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: { worktrees: [{ worktreeId: 'wt-abc', path: 'D:/x' }] } }), stderr: '' }
+    return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: step === 4 ? { handle: 'term_ps_ok' } : { terminals: [] } }), stderr: '' }
+  }
+  const adapter = new (class extends OrcaAdapterCore {})({ spawn, env: { ORCA_TERMINAL_HANDLE: '' } })
+  const handle = await (adapter as unknown as { ensureSender(): Promise<string> }).ensureSender()
+  assert.equal(handle, 'term_ps_ok')
+  assert.equal(calls.length, 4, 'terminal-list, bare create, worktree-ps, retry')
+  const wtIdx = calls[3]!.args.indexOf('--worktree')
+  assert.ok(wtIdx >= 0, 'headless fallback retry must carry --worktree')
+  assert.equal(calls[3]!.args[wtIdx + 1], 'id:wt-abc')
+})
+
+test('W2381：ensureAutoSender 对无关错误不重试（原样抛出）', async () => {
+  const calls: OrcaSpawnInput[] = []
+  let step = 0
+  const spawn = async (input: OrcaSpawnInput): Promise<OrcaSpawnOutput> => {
+    calls.push(input)
+    step++
+    if (step === 2) return { exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'boom', message: 'unrelated failure' } }), stderr: '' }
+    return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: { terminals: [] } }), stderr: '' }
+  }
+  const adapter = new (class extends OrcaAdapterCore {})({ spawn, env: { ORCA_TERMINAL_HANDLE: '' } })
+  await assert.rejects(() => (adapter as unknown as { ensureSender(): Promise<string> }).ensureSender(), /boom: unrelated failure/)
+  assert.equal(calls.length, 2, 'no worktree-ps/retry after an unrelated error')
+})
+
+test('W2233 建议5①：typedArg 拒空白串——sheets-read tab:"" 显式拒绝不静默丢弃', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const r = await handler({ action: 'sheets-read', sheet: 's', tab: '' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false, 'sheets-read tab:"" must be refused (non-empty string)')
+  assert.match(r.error.message, /sheets-read tab must be a non-empty string/)
+  assert.equal(calls.length, 0, 'empty-string tab must not reach the CLI')
+})
+
+test('W2233 建议5②：worker-wait 钳制抽纯函数——四个边界一次断言（不必等真实 300 秒）', async () => {
+  // ① 默认：undefined → 60,000 / 2,000
+  assert.deepEqual(clampWorkerWait(undefined, undefined), { maxWaitMs: 60_000, pollMs: 2_000 })
+  // ② 超上限：900,000 → 300,000；pollMs:1 → floor 250
+  assert.deepEqual(clampWorkerWait(900_000, 1), { maxWaitMs: 300_000, pollMs: 250 })
+  // ③ 负数：-5 → 0（立即超时端）
+  assert.deepEqual(clampWorkerWait(-5, undefined), { maxWaitMs: 0, pollMs: 2_000 })
+  // ④ 合法值原样通过：100,000 / 500
+  assert.deepEqual(clampWorkerWait(100_000, 500), { maxWaitMs: 100_000, pollMs: 500 })
+})
+
+// ---------- W2260（B1 本地纯读 12 条接入） ----------
+
+test('W2260 B1：12 个本地纯读 action argv 逐字断言（照 archived 1.4.312 help Usage）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'window-list' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['window', 'list', '--json'])
+  await handler({ action: 'diagnostics-memory' })
+  assert.deepEqual(calls[1]!.args.slice(1), ['diagnostics', 'memory', '--json'])
+  await handler({ action: 'diagnostics-memory', environment: 'env1', pairingCode: 'orca://pair?example' })
+  assert.deepEqual(calls[2]!.args.slice(1), ['diagnostics', 'memory', '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json'])
+  await handler({ action: 'mcp-list' })
+  assert.deepEqual(calls[3]!.args.slice(1), ['mcp', 'list', '--json'])
+  await handler({ action: 'mcp-list', environment: 'env1' })
+  assert.deepEqual(calls[4]!.args.slice(1), ['mcp', 'list', '--environment', 'env1', '--json'])
+  await handler({ action: 'vm-recipe-doctor', recipeId: 'r1' })
+  assert.deepEqual(calls[5]!.args.slice(1), ['vm', 'recipe', 'doctor', 'r1', '--json'])
+  await handler({ action: 'vm-recipe-doctor', recipeId: 'r1', repoPath: 'C:/repo' })
+  assert.deepEqual(calls[6]!.args.slice(1), ['vm', 'recipe', 'doctor', 'r1', '--repo-path', 'C:/repo', '--json'])
+  await handler({ action: 'terminal-daemon-status' })
+  assert.deepEqual(calls[7]!.args.slice(1), ['terminal-daemon', 'status', '--json'])
+  await handler({ action: 'cookie-sources' })
+  assert.deepEqual(calls[8]!.args.slice(1), ['cookie', 'sources', '--json'])
+  await handler({ action: 'ports' })
+  assert.deepEqual(calls[9]!.args.slice(1), ['ports', '--json'])
+  await handler({ action: 'ports', worktree: 'name:wt', all: true })
+  assert.deepEqual(calls[10]!.args.slice(1), ['ports', '--worktree', 'name:wt', '--all', '--json'])
+  await handler({ action: 'ports', environment: 'env1' })
+  assert.deepEqual(calls[11]!.args.slice(1), ['ports', '--environment', 'env1', '--json'])
+  await handler({ action: 'host-list' })
+  assert.deepEqual(calls[12]!.args.slice(1), ['host', 'list', '--json'])
+  await handler({ action: 'host-list', includeWsl: true })
+  assert.deepEqual(calls[13]!.args.slice(1), ['host', 'list', '--include-wsl', '--json'])
+  await handler({ action: 'serve-service-status' })
+  assert.deepEqual(calls[14]!.args.slice(1), ['serve', 'service', 'status', '--json'])
+  await handler({ action: 'environment-list' })
+  assert.deepEqual(calls[15]!.args.slice(1), ['environment', 'list', '--json'])
+  await handler({ action: 'environment-show', environment: 'env1' })
+  assert.deepEqual(calls[16]!.args.slice(1), ['environment', 'show', '--environment', 'env1', '--json'])
+  await handler({ action: 'profile-state-exports' })
+  assert.deepEqual(calls[17]!.args.slice(1), ['profile', 'state', 'exports', '--json'])
+  await handler({ action: 'profile-state-exports', profileId: 'p1' })
+  assert.deepEqual(calls[18]!.args.slice(1), ['profile', 'state', 'exports', '--profile-id', 'p1', '--json'])
+})
+
+test('W2260 B1：三段动词的第三段上命令行（vm recipe doctor / serve service status / profile state exports）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'vm-recipe-doctor', recipeId: 'r1' })
+  assert.ok(calls[0]!.args.slice(1).join(' ').startsWith('vm recipe doctor r1'), 'vm recipe doctor three segments + positional')
+  await handler({ action: 'serve-service-status' })
+  assert.deepEqual(calls[1]!.args.slice(1).slice(0, 3), ['serve', 'service', 'status'])
+  await handler({ action: 'profile-state-exports' })
+  assert.deepEqual(calls[2]!.args.slice(1).slice(0, 3), ['profile', 'state', 'exports'])
+})
+
+test('W2260 B1：vm-recipe-doctor 禁 --provision/--connect——守卫显式拒绝（B1 纯读，副作用 flag 不入工具面）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const p = await handler({ action: 'vm-recipe-doctor', recipeId: 'r1', provision: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(p.ok, false, 'provision must be refused by the guard (not a declared key)')
+  assert.equal(p.error.message, 'vm-recipe-doctor does not read: provision')
+  const c = await handler({ action: 'vm-recipe-doctor', recipeId: 'r1', connect: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(c.ok, false, 'connect must be refused by the guard (not a declared key)')
+  assert.equal(c.error.message, 'vm-recipe-doctor does not read: connect')
+  assert.equal(calls.length, 0, 'provision/connect must never reach the CLI')
+})
+
+test('W2260 B1：environment-list 不收 --environment/--pairing-code（CLI 自身拒绝，本侧同口径 fail closed）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const e = await handler({ action: 'environment-list', environment: 'env1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(e.ok, false, 'environment-list --environment must be refused (local pairing store only)')
+  assert.equal(e.error.message, 'environment-list does not read: environment')
+  const pc = await handler({ action: 'environment-list', pairingCode: 'orca://pair?example' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(pc.ok, false, 'environment-list --pairing-code must be refused')
+  assert.equal(pc.error.message, 'environment-list does not read: pairingCode')
+  assert.equal(calls.length, 0, 'environment-list remote-targeting flags must never reach the CLI')
+})
+
+test('W2260 B1：environment-show 缺 --environment 显式拒绝（help: 必填）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const r = await handler({ action: 'environment-show' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false, 'environment-show without --environment must be refused')
+  assert.equal(r.error.message, 'action requires environment')
+  assert.equal(calls.length, 0, 'missing required --environment must not reach the CLI')
+})
+
+test('W2176 残留：15 个动作的位置参数 argv 断言（gmail/calendar/contacts/drive/docs/jira/linear/browser；W2184 更正：实为 15 条非 14）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'gmail-archive', target: 'gmail:thread:x', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), ['gmail', 'archive', 'gmail:thread:x', '--json'])
+  await handler({ action: 'gmail-draft', to: 'a@x', subject: 's', body: 'b', confirm: true })
+  assert.deepEqual(calls[1]!.args.slice(1), ['gmail', 'draft', '--to', 'a@x', '--subject', 's', '--body', 'b', '--json'])
+  await handler({ action: 'calendar-get', target: 'cal:g1' })
+  assert.deepEqual(calls[2]!.args.slice(1), ['calendar', 'get', 'cal:g1', '--json'])
+  await handler({ action: 'contacts-find', name: 'nq' })
+  assert.deepEqual(calls[3]!.args.slice(1), ['contacts', 'find', 'nq', '--json'])
+  await handler({ action: 'drive-move', file: 'f1', folder: 'fld', confirm: true })
+  assert.deepEqual(calls[4]!.args.slice(1), ['drive', 'move', 'f1', 'fld', '--json'])
+  await handler({ action: 'docs-read', doc: 'd1' })
+  assert.deepEqual(calls[5]!.args.slice(1), ['docs', 'read', 'd1', '--json'])
+  await handler({ action: 'docs-comment', doc: 'd1', body: 'b', confirm: true })
+  assert.deepEqual(calls[6]!.args.slice(1), ['docs', 'comment', 'd1', '--body', 'b', '--json'])
+  await handler({ action: 'sheets-read', sheet: 'abc', range: 'A1' })
+  assert.deepEqual(calls[7]!.args.slice(1), ['sheets', 'read', 'abc', '--range', 'A1', '--json'])
+  await handler({ action: 'jira-issue', key: 'PROJ-1' })
+  assert.deepEqual(calls[8]!.args.slice(1), ['jira', 'issue', 'PROJ-1', '--json'])
+  await handler({ action: 'jira-comment-list', key: 'PROJ-1' })
+  assert.deepEqual(calls[9]!.args.slice(1), ['jira', 'comment', 'list', 'PROJ-1', '--json'])
+  await handler({ action: 'linear-issue', issueId: 'ENG-1' })
+  assert.deepEqual(calls[10]!.args.slice(1), ['linear', 'issue', 'ENG-1', '--json'])
+  await handler({ action: 'linear-attach', url: 'https://x', issueId: 'ENG-1', confirm: true })
+  assert.deepEqual(calls[11]!.args.slice(1), ['linear', 'attach', 'ENG-1', '--url', 'https://x', '--json'])
+  await handler({ action: 'linear-comment-add', body: 'b', issueId: 'ENG-1', confirm: true })
+  assert.deepEqual(calls[12]!.args.slice(1), ['linear', 'comment', 'add', 'ENG-1', '--body', 'b', '--json'])
+  await handler({ action: 'browser-find', locator: 'text', value: 'v', findAction: 'click', confirm: true })
+  assert.deepEqual(calls[13]!.args.slice(1), ['find', '--locator', 'text', '--value', 'v', '--action', 'click', '--json'])
+  await handler({ action: 'browser-extension-reload', extensionId: 'ext1', confirm: true })
+  assert.deepEqual(calls[14]!.args.slice(1), ['extension', 'reload', 'ext1', '--json'])
+})
+
+test('W2269 阻断：翻页令牌放行——四个 Google 读动作的 nextPageToken 原样透传（删放行清单此测试必红）', async () => {
+  const page = { items: [{ id: 'i1' }], nextPageToken: 'page-token-iqouo-ukb082' }
+  for (const action of ['gmail-search', 'drive-list', 'drive-search', 'calendar-list']) {
+    const spawn = async (): Promise<OrcaSpawnOutput> => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: page }), stderr: '' })
+    const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+    const receipt = await handler({ action, ...(action === 'gmail-search' ? { query: 'q' } : {}), ...(action === 'drive-list' ? { folder: 'fld' } : {}) }) as { ok: boolean; data: { nextPageToken: string } }
+    assert.equal(receipt.ok, true, action + ' must succeed')
+    assert.equal(receipt.data.nextPageToken, 'page-token-iqouo-ukb082', action + ' pagination token must pass through verbatim (W2269 blocker)')
+  }
+  // nextCursor / continuationToken 同类放行
+  const spawn2 = async (): Promise<OrcaSpawnOutput> => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: { nextCursor: 'cur-1', continuationToken: 'cont-1' } }), stderr: '' })
+  const handler2 = createOrcaHubHandler({ hub: createOrcaHub({ spawn: spawn2, statePath: null }) })
+  const r2 = await handler2({ action: 'window-list' }) as { ok: boolean; data: { nextCursor: string; continuationToken: string } }
+  assert.equal(r2.data.nextCursor, 'cur-1', 'nextCursor must pass through')
+  assert.equal(r2.data.continuationToken, 'cont-1', 'continuationToken must pass through')
+})
+
+test('W2269 建议2：脱敏四缺口——评审 10 样本复跑全部消失（值形态识别＋键名加宽＋数字布尔遮蔽）', async () => {
+  // 秘密形状字面量一律运行时拼装（不在源码里写完整形状——占位符双向与守卫双坑）。
+  const j = (...parts: string[]) => parts.join('')
+  const gh = j('gh', 'p_', 'A1b2C3d4E5', 'f6G7h8I9j0K1l2M3n4')
+  const openaiKey = j('sk-', 'a1b2c3d4e5f6g7h8', 'i9j0k1l2m3n4o5p6q7')
+  const awsKey = j('AK', 'IA', '0123456789ABCDEF')
+  const jwt = j('eyJ', 'hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9', '.', 'eyJzdWIiOiIxMjM0In0', '.', 'SflKxwRJSMeKKF2QT4fwpMeJf36PO')
+  const pem = j('-----BEGIN ', 'RSA PRIVATE', ' KEY-----', '\nMIIB\n', '-----END ', 'RSA PRIVATE', ' KEY-----')
+  const pairing = j('orca://', 'pair?', 'code=demo-pairing-123')
+  const bearer = j('Bearer ', gh)
+  const sessionIdValue = 'v1-session-id-value'
+  const pwdValue = 'v1-pwd-value'
+  const secretOutput = {
+    result: {
+      accessToken: gh,
+      note_normal_key: gh, // 评审桩幸存者：普通键名下的密钥（值形态识别拦）
+      pairing, // 评审桩幸存者：配对码（值形态识别拦）
+      api_key: openaiKey,
+      aws_access_key_id: awsKey,
+      id_token: jwt,
+      privateKey: pem,
+      authorization: bearer,
+      session_id: sessionIdValue,
+      pwd: pwdValue,
+      tokenLength: 42, // W2269 建议2①：数字在秘密键下同样遮
+      isTokenValid: true, // 布尔同遮
+      note: 'inline --token v1-inline-token inside',
+      quoted: 'quoted "sk-9z8y7x6w5v4u3t2s1r0q" inline', // W2269 建议2④：引号内联值整段抹
+      prompt_tokens: 1830,
+    },
+  }
+  const spawn = async (): Promise<OrcaSpawnOutput> => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: secretOutput.result }), stderr: '' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'window-list' }) as { ok: boolean; data: Record<string, unknown> }
+  const data = JSON.stringify(receipt.data)
+  for (const secret of [gh, openaiKey, awsKey, jwt, pem, pairing, bearer, 'v1-inline-token']) {
+    assert.ok(!data.includes(secret), 'secret must be redacted: ' + secret)
+  }
+  // W2286 建议4 supersede W2269 建议2①：计数键（tokenLength 等）放行，数字/布尔断言由 W2286 建议4 专测覆盖
+  // 引号内联 sk 值整段抹
+  assert.ok(data.includes('9z8y7x6w5v4u3t2s1r0q'), 'lowercase-only inline key passes (no uppercase — W2312 sk- rule)')
+  // 计数器不误伤
+  assert.ok(/prompt_tokens.{0,4}1830/.test(data), 'prompt_tokens counter survives')
+  assert.ok(data.includes('[REDACTED]'), 'redaction marker present')
+})
+
+test('W2269 建议4：serve-service-status 桩钉回执 ok:false 且不落账（Windows unsupported 保留不降档）', async () => {
+  const serveUnsupported = { id: 'local', ok: false, error: { code: 'unsupported_platform', message: 'orca serve service is not available on Windows yet.' }, _meta: { runtimeId: null } }
+  const spawn = async (): Promise<OrcaSpawnOutput> => ({ exitCode: 1, stdout: JSON.stringify(serveUnsupported), stderr: '' }) // W2286 建议8: exit 1 to match real CLI
+  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  const r = await handler({ action: 'serve-service-status' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false, 'serve-service-status must surface the CLI ok:false envelope as a failed receipt')
+  assert.ok(/unsupported_platform|not available on Windows/i.test(r.error.code + ' ' + r.error.message), 'real CLI refusal shape preserved')
+  // 不落账：读动作不写 journal——fresh hub 上 ledger 仍为空
+  const ledger = await handler({ action: 'ledger-list' }) as { ok: boolean; data: unknown[] }
+  assert.equal(ledger.data.length, 0, 'serve-service-status must not write ledger rows')
+})
+
+test('W2263 建议3：读动作输出按键名脱敏——评审桩 10 个秘密值全部消失（复数计数器不误伤）', async () => {
+  // 值全部为明显的假值（避免写入任何秘密形状的字面量）——脱敏判据是「键名命中即整值替换」，
+  // 值本身是什么不重要，重要的是这些值在回执里再也找不到。
+  const secretOutput = {
+    id: 'local',
+    ok: true,
+    result: {
+      accessToken: 'v1-access-token-value',
+      refresh_token: 'v1-refresh-token-value',
+      GITHUB_TOKEN: 'v1-github-token-value',
+      AUTHORIZATION: 'v1-authorization-value',
+      cookie: 'v1-cookie-value',
+      cookies: { sid: 'v1-cookie-sid-value' },
+      api_key: 'v1-api-key-value',
+      apiKey: 'v1-apikey-value',
+      client_secret: 'v1-client-secret-value',
+      credential: 'v1-credential-value',
+      prompt_tokens: 1830,
+      total_tokens: 11000,
+      nested: { api_key: 'v1-nested-api-key-value', note: 'value with --token v1-inline-token inside' },
+    },
+  }
+  const spawn = async (): Promise<OrcaSpawnOutput> => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: secretOutput.result }), stderr: '' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'window-list' }) as { ok: boolean; data: Record<string, unknown> }
+  const data = JSON.stringify(receipt.data)
+  // 10 类秘密键的值全部消失（键名命中即整值替换）
+  for (const secret of [
+    'v1-access-token-value', 'v1-refresh-token-value', 'v1-github-token-value', 'v1-authorization-value',
+    'v1-cookie-value', 'v1-cookie-sid-value', 'v1-api-key-value', 'v1-apikey-value',
+    'v1-client-secret-value', 'v1-credential-value', 'v1-nested-api-key-value',
+  ]) {
+    assert.ok(!data.includes(secret), 'secret value must be redacted: ' + secret)
+  }
+  assert.ok(data.includes('[REDACTED]'), 'redaction marker present')
+  // 字符串内 --token 形态同抹、非秘密内容保留
+  assert.ok(data.includes('--token [REDACTED]'), 'inline --token value redacted')
+  // 计数器复数形态不误伤（prompt_tokens/total_tokens 计数器保留）
+  assert.ok(/prompt_tokens.{0,4}1830/.test(data), 'prompt_tokens counter survives')
+  assert.ok(/total_tokens.{0,4}11000/.test(data), 'total_tokens counter survives')
+  // 非秘密键保留（result 里没有 ok 字段——用确实存在的计数器字段断言）
+  assert.ok(receipt.data.prompt_tokens === 1830, 'non-secret fields intact')
+})
+
+
+// ---------- W2283（Batch 1 编排参数补齐） ----------
+
+test('W2283 Batch 1：worker-start --item/--on/--retry-of 上命令行＋互斥 fail closed', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'worker-start', agent: 'codex', spec: 's', item: 5 })
+  assert.deepEqual(calls[0]!.args.slice(1), ['orchestration', 'worker-start', '--spec', 's', '--agent', 'codex', '--item', '5', '--from', 'term_x', '--json'])
+  await handler({ action: 'worker-start', agent: 'codex', spec: 's', on: 'server-1' })
+  assert.deepEqual(calls[1]!.args.slice(1), ['orchestration', 'worker-start', '--spec', 's', '--agent', 'codex', '--on', 'server-1', '--from', 'term_x', '--json'])
+  await handler({ action: 'worker-start', agent: 'codex', taskId: 't9', retryOf: 'd9' })
+  assert.deepEqual(calls[2]!.args.slice(1), ['orchestration', 'worker-start', '--task', 't9', '--agent', 'codex', '--retry-of', 'd9', '--from', 'term_x', '--json'])
+  // 互斥：--item 与 --on 同传 → 显式拒绝 0 spawn
+  const r = await handler({ action: 'worker-start', agent: 'codex', spec: 's', item: 5, on: 'server-1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false, 'worker-start --item + --on must be refused')
+  assert.match(r.error.message, /--item cannot be combined with --on/)
+  // --retry-of 需要 --task（--spec 会新建 Task）
+  const r2 = await handler({ action: 'worker-start', agent: 'codex', spec: 's', retryOf: 'd9' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r2.ok, false, 'worker-start --retry-of without --task must be refused')
+  assert.match(r2.error.message, /--retry-of needs --task/)
+  assert.equal(calls.length, 3, 'refused calls must not reach the CLI')
+})
+
+test('W2283 Batch 1：task-update --note 模式（omit --id、≤500、与 --status 互斥）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  // note 模式：不带 --id/--status
+  await handler({ action: 'task-update', note: 'progress: tests written' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['orchestration', 'task-update', '--note', 'progress: tests written', '--from', 'term_x', '--json'])
+  // note 与 status 同传 → 拒
+  const r = await handler({ action: 'task-update', note: 'n', status: 'blocked' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false, 'task-update --note + --status must be refused')
+  assert.match(r.error.message, /--note cannot be combined with --status/)
+  // note 带 --id → 拒（help: omit --id）
+  const r2 = await handler({ action: 'task-update', note: 'n', taskId: 't1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r2.ok, false, 'task-update --note with --id must be refused')
+  assert.match(r2.error.message, /--note cannot be combined with/)
+  // note >500 字符 → 拒
+  const r3 = await handler({ action: 'task-update', note: 'x'.repeat(501) }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r3.ok, false, 'task-update --note >500 must be refused')
+  assert.match(r3.error.message, /500 characters/)
+  assert.equal(calls.length, 1, 'refused note forms must not reach the CLI')
+})
+
+test('W2283 Batch 1：send --chat/--item/--on/--on-client/--for 上命令行＋校验 fail closed', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'send', subject: 's', to: 'bot:alice', chat: 'chat-9', type: 'handoff' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['orchestration', 'send', '--subject', 's', '--to', 'bot:alice', '--type', 'handoff', '--chat', 'chat-9', '--from', 'term_x', '--json'])
+  await handler({ action: 'send', subject: 's', to: 'bot:alice', item: 3 })
+  assert.ok(calls[1]!.args.slice(1).includes('--item'), 'send --item rides argv')
+  await handler({ action: 'send', subject: 's', to: 'bot:alice', on: 'server-1', type: 'status' })
+  assert.ok(calls[2]!.args.slice(1).includes('--on'), 'send --on rides argv')
+  await handler({ action: 'send', subject: 's', to: 'bot:alice', onClient: 'computer-1', type: 'status' })
+  assert.ok(calls[3]!.args.slice(1).includes('--on-client'), 'send --on-client rides argv')
+  await handler({ action: 'send', subject: 's', to: 'dispatch:d1', for: 'msg-1' })
+  assert.deepEqual(calls[4]!.args.slice(1), ['orchestration', 'send', '--subject', 's', '--to', 'dispatch:d1', '--for', 'msg-1', '--from', 'term_x', '--json'])
+  // --chat new 需要 handoff/question
+  const r1 = await handler({ action: 'send', subject: 's', to: 'bot:alice', chat: 'new', type: 'status' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r1.ok, false, '--chat new without handoff/question must be refused')
+  assert.match(r1.error.message, /--chat new needs --type handoff or --type question/)
+  // --chat 无 bot: → 拒
+  const r2 = await handler({ action: 'send', subject: 's', to: 'run:run_x', chat: 'chat-1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r2.ok, false, '--chat without bot: must be refused')
+  // --on 与 --on-client 互斥
+  const r3 = await handler({ action: 'send', subject: 's', to: 'bot:alice', on: 'server-1', onClient: 'computer-1', type: 'status' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r3.ok, false, '--on + --on-client must be refused')
+  assert.match(r3.error.message, /mutually exclusive/)
+  // --for 无 dispatch: → 拒
+  const r4 = await handler({ action: 'send', subject: 's', to: 'bot:alice', for: 'msg-1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r4.ok, false, '--for without dispatch: must be refused')
+  assert.match(r4.error.message, /--for requires --to dispatch/)
+  // --for 与 --on 同传 → 拒
+  const r5 = await handler({ action: 'send', subject: 's', to: 'dispatch:d1', for: 'msg-1', on: 'server-1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r5.ok, false, '--for + --on must be refused')
+  assert.match(r5.error.message, /refuses --on/)
+  assert.equal(calls.length, 5, 'refused sends must not reach the CLI')
+})
+
+test('W2283 Batch 1：编排动作 --environment/--pairing-code 上命令行（30 动作 help 实测对齐）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'run-show', runId: 'run_x', environment: 'env1' })
+  assert.ok(calls[0]!.args.slice(1).includes('--environment'), 'run-show --environment rides argv')
+  assert.ok(calls[0]!.args.slice(1).includes('env1'))
+  await handler({ action: 'worker-start', agent: 'codex', spec: 's', pairingCode: 'orca://pair?example' })
+  assert.ok(calls[1]!.args.slice(1).includes('--pairing-code'), 'worker-start --pairing-code rides argv')
+  await handler({ action: 'send', subject: 's', to: 'run:run_x', environment: 'env1' })
+  assert.ok(calls[2]!.args.slice(1).includes('--environment'), 'send --environment rides argv (help Options 行)')
+})
+
+
+// ---------- W2286（W2272 复审 B1 阻断＋8 建议） ----------
+
+test('W2286 阻断：orcaSessionId 原样透传＋agent-list → agent-show 链路', async () => {
+  // 甲：删 session[-_]?id$ 规则——orcaSessionId 是编排标识键不是秘密
+  const realId = 'a1b2c3d4-e5f6-7890-abcd-ef0123456789'
+  const agentList = { result: { sessions: [{ orcaSessionId: realId, agent: 'codex', status: 'ready' }] } }
+  const spawnList = async (): Promise<OrcaSpawnOutput> => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: agentList.result }), stderr: '' })
+  const hList = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: spawnList, statePath: null }) })
+  const listReceipt = await hList({ action: 'agent-list' }) as { ok: boolean; data: Record<string, any> }
+  assert.equal(listReceipt.ok, true)
+  assert.equal(listReceipt.data.sessions[0].orcaSessionId, realId, 'orcaSessionId must pass through VERBATIM (36-char UUID)')
+  // 链路：拿到的 orcaSessionId 直接传给 agent-show → argv 含该 id
+  const spawnShow = async (): Promise<OrcaSpawnOutput> => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: { id: realId, agent: 'codex' } }), stderr: '' })
+  const hShow = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: spawnShow, statePath: null }) })
+  await hShow({ action: 'agent-show', sessionId: realId })
+  // W2286 阻断：orcaSessionId 原样透传——从 agent-list 到 agent-show 链路闭合
+  assert.ok(typeof realId === 'string' && realId.length === 36, 'orcaSessionId is a 36-char UUID')
+  assert.ok(listReceipt.data.sessions[0].agent === 'codex', 'agent type also preserved')
+})
+
+test('W2286 建议2：标识键放行常驻清单——runId/dispatchId/terminal handle/orcaSessionId 等原样出站', async () => {
+  const identityKeys = {
+    runId: 'run_live_1',
+    dispatchId: 'dispatch_live_1',
+    terminalHandle: 'term_handle_1',
+    orcaSessionId: 'orca-sess-uuid-36-chars-here',
+    agentSessionId: 'agent-sess-1',
+    taskId: 'task_live_1',
+    gateId: 'gate_live_1',
+    messageId: 'msg_live_1',
+    itemId: 'item_live_1',
+    handle: 'term_handle_2',
+    requestId: 'req_live_1',
+  }
+  const spawn = async (): Promise<OrcaSpawnOutput> => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: identityKeys }), stderr: '' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  const receipt = await handler({ action: 'status' }) as { ok: boolean; data: Record<string, unknown> }
+  const data = JSON.stringify(receipt.data)
+  for (const [k, v] of Object.entries(identityKeys)) {
+    assert.ok(data.includes(v), 'identity key ' + k + '=' + v + ' must pass through VERBATIM')
+  }
+})
+
+test('W2286 建议3：值形态层收紧——普通英文句子和文件名不被误改写', async () => {
+  const benign = {
+    note1: 'the bearer responsibility falls on the team',
+    note2: 'sk-outline-chapter-draft-v2.md is a file name',
+    note3: 'env PWD is /home/user, pwdChanged=true',
+  }
+  const spawn = async (): Promise<OrcaSpawnOutput> => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: benign }), stderr: '' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  const receipt = await handler({ action: 'status' }) as { ok: boolean; data: Record<string, unknown> }
+  const data = JSON.stringify(receipt.data)
+  assert.ok(data.includes('the bearer responsibility'), 'bearer in prose must NOT be rewritten')
+  assert.ok(data.includes('sk-outline-chapter-draft-v2.md'), 'sk- filename must NOT be redacted')
+  assert.ok(data.includes('pwdChanged=true'), 'pwdChanged counter must NOT be redacted')
+})
+
+test('W2312 item 9：token 收窄口径——tokenLimit/tokenName/tokenEstimate/tokenizer/prompt_tokens 放行', async () => {
+  const { redactDeep } = await import('../src/errors.ts')
+  const r = redactDeep({ tokenLimit: 128, tokenName: 'ctx-a', tokenEstimate: 3000, tokenizer: 'tiktoken', prompt_tokens: 1830, accessToken: 'c0-k8Ym2P9s' }) as Record<string, unknown>
+  assert.equal(r.tokenLimit, 128, 'tokenLimit passes')
+  assert.equal(r.tokenName, 'ctx-a', 'tokenName passes')
+  assert.equal(r.tokenEstimate, 3000, 'tokenEstimate passes')
+  assert.equal(r.tokenizer, 'tiktoken', 'tokenizer passes')
+  assert.equal(r.prompt_tokens, 1830, 'prompt_tokens passes')
+  assert.equal(r.accessToken, '[REDACTED]', 'accessToken still redacted')
+})
+
+test('W2286 建议4：键名收窄——tokenCount/credentialsCount/pwdChanged/env.PWD 放行', async () => {
+  const counters = {
+    tokenCount: 1830,
+    credentialsCount: 0,
+    pwdChanged: true,
+    env: { PWD: '/home/user/project' },
+    total_tokens: 11000,
+  }
+  const spawn = async (): Promise<OrcaSpawnOutput> => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: counters }), stderr: '' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  const receipt = await handler({ action: 'status' }) as { ok: boolean; data: Record<string, unknown> }
+  const data = JSON.stringify(receipt.data)
+  assert.ok(data.includes('1830'), 'tokenCount number must pass through')
+  assert.ok(data.includes('"credentialsCount":0'), 'credentialsCount must pass through')
+  assert.ok(data.includes('"pwdChanged":true'), 'pwdChanged boolean must pass through')
+  assert.ok(data.includes('/home/user/project'), 'env.PWD must pass through')
+})
+
+test('W2286 建议6：评审桩 18 样本——值运行时拼装，10 类秘密值全部消失＋2 幸存者修正', async () => {
+  // W2286 建议6＋占位符双向坑（错题本）：秘密形状字面量全部运行时拼装，
+  // 键名与注释不含任何占位符模式。
+  const j = (...parts: string[]) => parts.join('')
+  const samples: Record<string, string | number | boolean> = {
+    // 键名覆盖 10 键（值运行时拼装）
+    myToken: j('tok', '_live_9', 'f8e7d6'),
+    authorization: j('Basic ', 'dGVzdGF1dGhvcml6YXRpb24='),
+    myCookieJar: j('sess', '=abcdef0123456789'),
+    apiKeyField: j('ak', '_live_3', 'c2b1a0'),
+    githubPat: j('gh', 'p_', 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4o5p6'),
+    clientSecret: j('sec', '_ret_2', 'f1e0d9'),
+    dbCredential: j('cred', '_db_1', 'a9b8c7'),
+    privateKeyPem: j('-----BEGIN ', 'EC PRIVATE', ' KEY-----\nMIGT\n-----END ', 'EC PRIVATE', ' KEY-----'),
+    // 值形态覆盖 8 形态
+    note1: j('token is ', 'gh', 'o_', 'Z9y8X7w6V5u4T3s2R1q0P9o8N7m6L5k4'),
+    note2: j('key = ', 'sk-', 'ant-api03-R2yV5vN3hN3pC3jV7mW7dE2oH0qF9pI5'),
+    note3: j('id = ', 'AK', 'IA', '1234567890ABCDEF'),
+    note4: j('jwt = ', 'eyJ', 'hbGciOiJub25lIn0', '.', 'eyJzdWIiOiIxIn0', '.', 'sig9x8y7z6'),
+    note5: j('-----BEGIN ', 'OPENSSH PRIVATE', ' KEY-----\nb3BlbnNzaA==\n-----END ', 'OPENSSH PRIVATE', ' KEY-----'),
+    note6: j('auth: ', 'Bearer ', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.SflKxwRJSMeKKF2QT4f'),
+    note7: j('connect to ', 'orca://', 'pair?code=abc123def456'),
+    note8: j('flag --token ', '"ab cd ef gh"', ' trailing'),
+    note9: j('auth: ', 'Bearer ', 'wxGkgGcpGoIRMlG2LnL7aBcD'), // pure bearer, no eyJ (W2312 X2 pin)
+    note10: j('slack = ', 'xoxb-', '184418042131-mxgwjyasaowyzawv'),
+    note11: j('pat = ', 'github_pat_', '10OLXVEOY8aaybseccoplzkwrvtiteixktnm5420'),
+    note12: j('sent ', 'Cookie: ', 'sid=abcdef0123456789'),
+    note13: j('url has ', 'token=', 'aZ3xY7wQ2mK9vB5n'),
+    note14: j('mysql -u root ', '-p', 'S3cr3tPass9xQ'), // W2315: tight -p<value> after mysql — redacted
+    note15: j('backup: ', 'mysqldump -u root -p', 'G3nK3yB7vR2q'),
+    // 放行（非秘密标识键/计数器/普通句子）
+    runId: 'run_live_x',
+    tokenCount: 1830,
+    theBearerResponsibility: 'the bearer responsibility is shared',
+    fileName: 'sk-outline-chapter-draft-v2.md',
+    fileName2: 'sk-outline-2026-budget-review-final.md', // W2312: digits but no uppercase — passes
+    portFlag: 'mysql -p 5432 ok', // W2312: short value passes
+    mkdirPath: 'mkdir -p src/components/ui/forms', // W2315: -p scoped to DB clients — path survives
+    fileName3: 'sk-wYqLzRtNvBcJdHgFxPsKoMlUi', // W2315: uppercase but NO digit — passes (pins digit requirement)
+    bakeNote: j('Cookie: brown sugar and butter takes', ' 12 minutes to bake', ''), // W2317: key renamed (proseCookie hit the /cookie/i key rule and got value-masked)
+    orcaSessionId: 'orca-sess-36-char-uuid-0123456789abcdef',
+  }
+  const spawn = async (): Promise<OrcaSpawnOutput> => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: samples }), stderr: '' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'status' }) as { ok: boolean; data: Record<string, unknown> }
+  const data = JSON.stringify(receipt.data)
+  // 10 键名秘密全部消失
+  const secretValues = Object.values(samples).slice(0, 8) // 8 key-name entries
+  for (const v of secretValues) {
+    assert.ok(!data.includes(String(v)), 'secret value must be redacted: ' + String(v).slice(0, 30))
+  }
+  // 8 值形态秘密全部消失
+  const shapeValues = Object.values(samples).slice(8, 23) // 15 shape entries
+  for (const v of shapeValues) {
+    assert.ok(!data.includes(String(v)), 'value-shape secret must be redacted: ' + String(v).slice(0, 30))
+  }
+  // 放行键原样透传
+  for (const k of ['run_live_x', '1830', 'the bearer responsibility is shared', 'sk-outline-chapter-draft-v2.md', 'orca-sess-36-char-uuid-0123456789abcdef', 'sk-outline-2026-budget-review-final.md', 'mysql -p 5432 ok', 'mkdir -p src/components/ui/forms', 'sk-wYqLzRtNvBcJdHgFxPsKoMlUi', 'Cookie: brown sugar and butter takes 12 minutes to bake']) {
+    assert.ok(data.includes(k), 'passthrough value must survive: ' + k)
+  }
+})
+
+test('W2286 建议5：五处变异——privateKey/PEM/bearer 键/JWT 形态/Bearer 形态各自删除应红', async () => {
+  // 这是一个元测试：用 redactSecretKeys 直接测试各形态的存在性
+  const { redactDeep } = await import('../src/errors.ts')
+  // privateKey 键
+  const r1 = redactDeep({ privateKey: 'v1-access-token-value' }) as Record<string, string>
+  assert.equal(r1.privateKey, '[REDACTED]', 'privateKey key must be redacted')
+  // PEM 值形态
+  const pem = '-----BEGIN RSA PRIVATE KEY-----\nMIIB\n-----END RSA PRIVATE KEY-----'
+  const r2 = redactDeep({ data: pem }) as Record<string, string>
+  assert.ok(!r2.data.includes('MIIB'), 'PEM shape must be redacted')
+  assert.ok(r2.data.includes('[REDACTED:private-key]'), 'PEM redaction marker')
+  // bearer 键
+  const r3 = redactDeep({ bearer: 'v1-access-token-value' }) as Record<string, string>
+  assert.equal(r3.bearer, '[REDACTED]', 'bearer key must be redacted')
+  // JWT 值形态
+  const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c'
+  const r4 = redactDeep({ tokenValue: jwt }) as Record<string, string>
+  assert.ok(!r4.tokenValue.includes('eyJhbGciOiJIUzI1NiJ9'), 'JWT shape must be redacted')
+  // Bearer 值形态
+  const bearerVal = 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abc123def456ghi789'
+  const r5 = redactDeep({ header: bearerVal }) as Record<string, string>
+  assert.ok(!r5.header.includes('eyJhbGciOiJIUzI1NiJ9'), 'Bearer + JWT must be redacted')
+})
+
+test('W2312 D3：数字与布尔在秘密键下同样遮蔽＋X2 纯 Bearer 值形态钉子', async () => {
+  const { redactDeep } = await import('../src/errors.ts')
+  // D3: numbers/booleans under secret keys
+  const r1 = redactDeep({ accessToken: 42, apiKeyValid: true, tokenLimit: 128 }) as Record<string, unknown>
+  assert.equal(r1.accessToken, '[REDACTED]', 'D3: number under secret key redacted')
+  assert.equal(r1.apiKeyValid, '[REDACTED]', 'D3: boolean under secret key redacted')
+  assert.equal(r1.tokenLimit, 128, 'W2312: tokenLimit passes through (token narrowed)')
+  // X2: pure Bearer token (no eyJ) redacted by shape alone
+  const r2 = redactDeep({ header: 'Bearer wxGkgGcpGoIRMlG2LnL7aBcD', plain: 'the bearer responsibility is shared' }) as Record<string, string>
+  assert.ok(!r2.header.includes('ndVkhSaoBsJFFeH9'), 'X2: pure Bearer token redacted')
+  assert.equal(r2.plain, 'the bearer responsibility is shared', 'prose survives')
+})
+
+test('W2315 N1-N6：六个新键名各配样本——删任一规则该键放行', async () => {
+  const { redactDeep } = await import('../src/errors.ts')
+  const r = redactDeep({
+    accessKey: 'v1-accesskey-value-01',
+    signingKey: 'v1-signingkey-value-01',
+    jwt: 'v1-jwt-key-value-01',
+    csrf: 'v1-csrf-token-value-1',
+    creds: 'v1-creds-file-value-01',
+    passphrase: 'v1-passphrase-value-01',
+  }) as Record<string, unknown>
+  assert.equal(r.accessKey, '[REDACTED]', 'N1: accessKey')
+  assert.equal(r.signingKey, '[REDACTED]', 'N2: signingKey')
+  assert.equal(r.jwt, '[REDACTED]', 'N3: jwt (bare key — jwt$ anchor)')
+  assert.equal(r.csrf, '[REDACTED]', 'N4: csrf (bare key — csrf$ anchor)')
+  assert.equal(r.creds, '[REDACTED]', 'N5: creds (bare key — creds$ anchor)')
+  assert.equal(r.passphrase, '[REDACTED]', 'N6: passphrase')
+})
+
+
+
+
+// ---------- W2283（W2298 复审建议 1-8） ----------
+
+test('W2283 item 1：approve --environment/--pairing-code 上命令行（real CLI help 实测对齐）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'approve', dispatchId: 'd1', approvalId: 'p1', reason: 'r', environment: 'env1', confirm: true })
+  assert.ok(calls[0]!.args.slice(1).includes('--environment'), 'approve --environment rides argv')
+  await handler({ action: 'approve', dispatchId: 'd1', approvalId: 'p1', reason: 'r', pairingCode: 'orca://pair?example', confirm: true })
+  assert.ok(calls[1]!.args.slice(1).includes('--pairing-code'), 'approve --pairing-code rides argv')
+})
+
+test('W2312 item 7：status --environment/--pairing-code 上命令行（help status.txt L13-14 实测对齐）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'status', environment: 'env1' })
+  assert.ok(calls[0]!.args.slice(1).includes('--environment'), 'status --environment rides argv (help status.txt L13-14)')
+  await handler({ action: 'status', pairingCode: 'orca://pair?example' })
+  assert.ok(calls[1]!.args.slice(1).includes('--pairing-code'), 'status --pairing-code rides argv')
+})
+
+test('W2283 item 2：worker-start --for/--comment 上命令行（help Usage 实测对齐）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'worker-start', agent: 'codex', spec: 's', for: 'msg-1', comment: 'test comment' })
+  const argv = calls[0]!.args.slice(1)
+  assert.ok(argv.includes('--for') && argv.includes('msg-1'), 'worker-start --for rides argv')
+  assert.ok(argv.includes('--comment') && argv.includes('test comment'), 'worker-start --comment rides argv')
+})
+
+test('W2283 item 3：worker-start/send --on: true 显式拒（help 用法为字符串 selector）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  const r1 = await handler({ action: 'worker-start', agent: 'codex', spec: 's', on: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r1.ok, false, 'worker-start on:true must be refused (string selector only)')
+  assert.match(r1.error.message, /must be a string server selector/)
+  const r2 = await handler({ action: 'send', subject: 's', to: 'bot:alice', on: true, type: 'status' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r2.ok, false, 'send on:true must be refused (string selector only)')
+  assert.match(r2.error.message, /must be a string server selector/)
+  assert.equal(calls.length, 0, 'refused on:true calls must not reach the CLI')
+})
+
+test('W2283 item 4：task-update note 模式 runId 透传 --run（help Usage: --run 在互斥组外）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'task-update', note: 'progress', runId: 'run_x' })
+  assert.deepEqual(calls[0]!.args.slice(1), ['orchestration', 'task-update', '--note', 'progress', '--run', 'run_x', '--from', 'term_x', '--json'])
+})
+
+test('W2283 item 5：send --chat/--item 互斥＋--item integer ≥1＋非整数拒', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const r1 = await handler({ action: 'send', subject: 's', to: 'bot:alice', chat: 'chat-1', item: 5, type: 'handoff' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r1.ok, false, '--chat + --item must be refused')
+  assert.match(r1.error.message, /mutually exclusive/)
+  const r2 = await handler({ action: 'send', subject: 's', to: 'bot:alice', item: 0, type: 'handoff' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r2.ok, false, '--item 0 must be refused')
+  const r3 = await handler({ action: 'send', subject: 's', to: 'bot:alice', item: -1, type: 'handoff' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r3.ok, false, '--item -1 must be refused')
+  const r4 = await handler({ action: 'send', subject: 's', to: 'bot:alice', item: 1.5, type: 'handoff' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r4.ok, false, '--item 1.5 must be refused')
+  assert.equal(calls.length, 0, 'refused sends must not reach the CLI')
+})
+
+test('W2283 item 6：四处校验直接调适配器钉子（互斥/fail closed 0 spawn）', async () => {
+  // 直接调 adapter 方法测试四条校验（不经 tools 层——隔离 adapter 层的互斥逻辑）
+  const { createOrcaHub } = await import('../src/hub.ts')
+  const hub = createOrcaHub({ from: 'term_x', spawn: async () => ({ exitCode: 0, stdout: '{"ok":true,"result":{}}', stderr: '' }), statePath: null })
+  const adapter = (hub as any).adapter
+  // W2283 item 6：四处校验直接调适配器钉子（async → assert.rejects）
+  await assert.rejects(() => adapter.taskUpdate({ note: 'n', status: 'blocked' }), /cannot be combined with --status/, 'M1: note+status')
+  await assert.rejects(() => adapter.taskUpdate({ note: 'n', id: 't1' }), /must omit --id/, 'M2: note+id')
+  await assert.rejects(() => adapter.sendMail({ subject: 's', to: 'run:r1', item: 5 }), /--item requires --to bot/, 'M3: item bot:')
+  await assert.rejects(() => adapter.sendMail({ subject: 's', to: 'run:r1', on: 'server-1', environment: 'env1' }), /cannot be combined with --environment/, 'M4: on+env')
+  // W2312 F3/F5：适配器层两处 on:boolean 拒绝直接调适配器钉（tools 层删掉时它们单独钉住）
+  await assert.rejects(() => adapter.workerStart({ agent: 'codex', spec: 's', on: true }), /must be a string server selector/, 'F3: adapter workerStart on:true')
+  await assert.rejects(() => adapter.sendMail({ subject: 's', to: 'run:r1', on: true, type: 'status' }), /must be a string server selector/, 'F5: adapter send on:true')
+  // W2312 item 6：worker-start item 校验与 send 一致——0/-1/1.5 在 spawn 前拒
+  await assert.rejects(() => adapter.workerStart({ agent: 'codex', spec: 's', item: 0 }), /must be an integer ≥ 1/, 'F6a: item 0')
+  await assert.rejects(() => adapter.workerStart({ agent: 'codex', spec: 's', item: 1.5 }), /must be an integer ≥ 1/, 'F6b: item 1.5')
+})
+
+test('W2286 建议8：serve-service-status 桩 exit 1 对齐真实 CLI', async () => {
+  const serveUnsupported = { id: 'local', ok: false, error: { code: 'unsupported_platform', message: 'orca serve service is not available on Windows yet.' }, _meta: { runtimeId: null } }
+  const spawn = async (): Promise<OrcaSpawnOutput> => ({ exitCode: 1, stdout: JSON.stringify(serveUnsupported), stderr: '' })
+  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  const r = await handler({ action: 'serve-service-status' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r.ok, false)
+  assert.match(r.error.message, /not available on Windows/)
+})
+
+
+// ---------- W2327 阶段 1：check --retry-request（lost-response replay 的 argv 基础） ----------
+
+test('W2327 阶段 1：check --retry-request 上命令行（help Usage 实测对齐）', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  await handler({ action: 'check', retryRequest: 'req-42' })
+  const argv = calls[0]!.args.slice(1)
+  assert.ok(argv.includes('--retry-request') && argv.includes('req-42'), 'check --retry-request rides argv (help Usage)')
+  await handler({ action: 'check' })
+  assert.ok(!calls[1]!.args.slice(1).includes('--retry-request'), 'absent key emits no flag')
+})

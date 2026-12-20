@@ -1,0 +1,588 @@
+import { OrcaAdapterCore, type OrcaRemoteTarget, defaultSpawn, orcaFailure, resolveOrcaBinary } from './orca-adapter-core.ts'
+import { OrcaHubError } from './errors.ts'
+import { parseOrcaJson } from './parse.ts'
+import type { OrcaAdapterOptions, OrcaCall, OrcaSpawnInput, OrcaSpawnOutput } from './orca-adapter-core.ts'
+
+/**
+ * W2105 P1 typed surface (each flag verified against 1.4.312 --help).
+ * Split from the core adapter in W2108 to keep both files inside the
+ * 800-line simplicity budget; the class chain keeps every method on 'this'.
+ */
+export class OrcaAdapter extends OrcaAdapterCore {
+  // ---- W2105 P1 typed surface (each flag verified against 1.4.312 --help) ----
+
+  async runCurrent(full?: boolean, remote?: OrcaRemoteTarget): Promise<OrcaCall> {
+    return this.call('run-current', [...(full === true ? ['--full'] : []), ...this.remoteTargetFlags(remote)])
+  }
+
+  async sendMail(input: { subject: string; to?: string; body?: string; run?: string; type?: string; priority?: string; threadId?: string; payload?: string; taskId?: string; dispatchId?: string; outcome?: string; filesModified?: string; reportPath?: string; chat?: string; item?: number; on?: string; onClient?: string; for?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (!input.subject || input.subject.trim() === '') throw new OrcaHubError('invalid-argument', 'send requires --subject')
+    // W2283 Batch 1（help send）：--chat <id|new> 与 --item 绑 --to bot:<name>（--item 也吃
+    // --to dispatch:<id> 的 follow-up 形态）；--chat new 需要 --type handoff|question；
+    // --on 与 --on-client 按 Usage 行互斥；--for 只配 --to dispatch:<id> 且拒 --on/--on-client。
+    if (input.chat !== undefined && !input.to?.startsWith('bot:')) throw new OrcaHubError('invalid-argument', 'send --chat requires --to bot:<name> (help: With --to bot:<name>)')
+    if (input.chat === 'new' && input.type !== 'handoff' && input.type !== 'question') throw new OrcaHubError('invalid-argument', 'send --chat new needs --type handoff or --type question (help)')
+    if (input.item !== undefined && input.chat !== undefined) throw new OrcaHubError('invalid-argument', 'send --chat and --item are mutually exclusive (help Usage: [--chat <id|new> | --item <n>])')
+    if (input.item !== undefined && (!Number.isInteger(input.item) || input.item < 1)) throw new OrcaHubError('invalid-argument', 'send --item must be an integer ≥ 1 (got ' + input.item + ')')
+    if (input.item !== undefined && !input.to?.startsWith('bot:') && !input.to?.startsWith('dispatch:')) throw new OrcaHubError('invalid-argument', 'send --item requires --to bot:<name> or dispatch:<id> (help)')
+    if (typeof input.on === 'boolean') throw new OrcaHubError('invalid-argument', 'send --on must be a string server selector, not a boolean (help: --on <server>)')
+    if (input.on !== undefined && input.onClient !== undefined) throw new OrcaHubError('invalid-argument', 'send --on and --on-client are mutually exclusive (Usage: [--on <server> | --on-client <computer>])')
+    if (input.for !== undefined && !input.to?.startsWith('dispatch:')) throw new OrcaHubError('invalid-argument', 'send --for requires --to dispatch:<id> (help)')
+    if (input.for !== undefined && (input.on !== undefined || input.onClient !== undefined)) throw new OrcaHubError('invalid-argument', 'send --for refuses --on/--on-client (help)')
+    const flags: string[] = ['--subject', input.subject]
+    if (input.to) flags.push('--to', input.to)
+    // W2108: long bodies go over stdin (--body-file -) to stay off the argv limit.
+    const stdin = input.body !== undefined && input.body.length > 8_000 ? input.body : undefined
+    if (input.body !== undefined) flags.push(...(stdin !== undefined ? ['--body-file', '-'] : ['--body', input.body]))
+    if (input.run) flags.push('--run', input.run)
+    if (input.type) flags.push('--type', input.type)
+    if (input.priority) flags.push('--priority', input.priority)
+    if (input.threadId) flags.push('--thread-id', input.threadId)
+    if (input.payload) flags.push('--payload', input.payload)
+    if (input.taskId) flags.push('--task-id', input.taskId)
+    if (input.dispatchId) flags.push('--dispatch-id', input.dispatchId)
+    if (input.outcome) flags.push('--outcome', input.outcome)
+    if (input.filesModified) flags.push('--files-modified', input.filesModified)
+    if (input.reportPath) flags.push('--report-path', input.reportPath)
+    if (input.chat) flags.push('--chat', input.chat)
+    if (input.item !== undefined) flags.push('--item', String(input.item))
+    if (input.on) flags.push('--on', input.on)
+    if (input.onClient) flags.push('--on-client', input.onClient)
+    if (input.for) flags.push('--for', input.for)
+    // W2283（help Notes）：--on <server> 邮件路径勿用 --environment——两者同传显式拒绝。
+    if (input.on !== undefined && (input.environment !== undefined || input.pairingCode !== undefined)) throw new OrcaHubError('invalid-argument', 'send --on cannot be combined with --environment/--pairing-code (help Notes: do not use --environment)')
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('send', flags, stdin !== undefined ? { stdin } : {})
+  }
+
+  async checkMail(input: { terminal?: string; run?: string; ack?: string; unread?: boolean; peek?: boolean; all?: boolean; types?: string; wait?: boolean; timeoutMs?: number; retryRequest?: string; pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    // W2108 B5: check consumes mail by caller identity — the chief must pass its
+    // coordinator handle (--terminal); without it the mailbox is whoever the CLI resolves.
+    if (!input.terminal || input.terminal.trim() === '') throw new OrcaHubError('invalid-argument', "check requires --terminal (the coordinator handle whose mailbox is being consumed; the CLI would otherwise use the caller's own identity)")
+    const flags: string[] = ['--terminal', input.terminal]
+    if (input.run) flags.push('--run', input.run)
+    if (input.ack) flags.push('--ack', input.ack)
+    if (input.unread === true) flags.push('--unread')
+    if (input.peek === true) flags.push('--peek')
+    if (input.all === true) flags.push('--all')
+    if (input.types) flags.push('--types', input.types)
+    if (input.wait === true) flags.push('--wait')
+    if (input.timeoutMs !== undefined) flags.push('--timeout-ms', String(input.timeoutMs))
+    // W2327: lost-response replay — help orchestration_check.txt Usage lists --retry-request <id>.
+    if (input.retryRequest) flags.push('--retry-request', input.retryRequest)
+    flags.push(...this.remoteTargetFlags(input))
+    // W2108 B4: check --wait is also a blocking wait — cap follows the window.
+    const spawnTimeoutMs = input.wait === true ? (input.timeoutMs ?? 300_000) + 30_000 : undefined
+    return this.call('check', flags, spawnTimeoutMs === undefined ? {} : { timeoutMs: spawnTimeoutMs })
+  }
+
+  async askCoordinator(input: { question?: string; resume?: string; to?: string; run?: string; options?: string; wait?: boolean; timeoutMs?: number; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (!input.question && !input.resume) throw new OrcaHubError('invalid-argument', 'ask requires question or resume')
+    const flags: string[] = []
+    if (input.question) flags.push('--question', input.question)
+    if (input.resume) flags.push('--resume', input.resume)
+    if (input.to) flags.push('--to', input.to)
+    if (input.run) flags.push('--run', input.run)
+    if (input.options) flags.push('--options', input.options)
+    if (input.wait === true) flags.push('--wait')
+    if (input.timeoutMs !== undefined) flags.push('--timeout-ms', String(input.timeoutMs))
+    flags.push(...this.remoteTargetFlags(input))
+    // W2108 B4: a waiting ask must outlive the CLI wait (default 600s) — the spawn
+    // cap follows the wait window (+30s grace) instead of the global 120s kill.
+    const spawnTimeoutMs = input.wait === true ? (input.timeoutMs ?? 600_000) + 30_000 : undefined
+    return this.call('ask', flags, spawnTimeoutMs === undefined ? {} : { timeoutMs: spawnTimeoutMs })
+  }
+
+  async replyMail(input: { id: string; body: string; run?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (!input.id) throw new OrcaHubError('invalid-argument', 'reply requires --id')
+    if (input.body === undefined || input.body === '') throw new OrcaHubError('invalid-argument', 'reply requires --body')
+    // W2108: long bodies go over stdin (--body-file -) to stay off the argv limit.
+    const stdin = input.body.length > 8_000 ? input.body : undefined
+    const flags: string[] = ['--id', input.id, ...(stdin !== undefined ? ['--body-file', '-'] : ['--body', input.body])]
+    if (input.run) flags.push('--run', input.run)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('reply', flags, stdin !== undefined ? { stdin } : {})
+  }
+
+  async dispatchTask(input: { taskId: string; to: string; run?: string; inject?: boolean; dryRun?: boolean; returnPreamble?: boolean; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (!input.taskId) throw new OrcaHubError('invalid-argument', 'dispatch requires --task')
+    if (!input.to) throw new OrcaHubError('invalid-argument', 'dispatch requires --to')
+    const flags: string[] = ['--task', input.taskId, '--to', input.to]
+    if (input.run) flags.push('--run', input.run)
+    if (input.inject === true) flags.push('--inject')
+    if (input.dryRun === true) flags.push('--dry-run')
+    if (input.returnPreamble === true) flags.push('--return-preamble')
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('dispatch', flags)
+  }
+
+  async dispatchShow(input: { taskId: string; preamble?: boolean; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (!input.taskId) throw new OrcaHubError('invalid-argument', 'dispatch-show requires --task')
+    const flags: string[] = ['--task', input.taskId]
+    if (input.preamble === true) flags.push('--preamble')
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('dispatch-show', flags)
+  }
+
+  async brief(dispatchId: string, remote?: OrcaRemoteTarget): Promise<OrcaCall> {
+    if (!dispatchId) throw new OrcaHubError('invalid-argument', 'brief requires --dispatch')
+    return this.call('brief', ['--dispatch', dispatchId, ...this.remoteTargetFlags(remote)])
+  }
+
+  async workerList(input: { run?: string; terminalState?: string; includeRemote?: boolean; cursor?: string; limit?: number; pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.run) flags.push('--run', input.run)
+    if (input.terminalState) flags.push('--terminal-state', input.terminalState)
+    if (input.includeRemote === true) flags.push('--include-remote')
+    if (input.cursor) flags.push('--cursor', input.cursor)
+    if (input.limit !== undefined) flags.push('--limit', String(input.limit))
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('worker-list', flags)
+  }
+
+  async workerKeepOpen(dispatchId: string, remote?: OrcaRemoteTarget): Promise<OrcaCall> {
+    if (!dispatchId) throw new OrcaHubError('invalid-argument', 'worker-keep-open requires --dispatch')
+    return this.call('worker-keep-open', ['--dispatch', dispatchId, ...this.remoteTargetFlags(remote)])
+  }
+
+  async workerAbandon(dispatchId: string, remote?: OrcaRemoteTarget): Promise<OrcaCall> {
+    if (!dispatchId) throw new OrcaHubError('invalid-argument', 'worker-abandon requires --dispatch')
+    return this.call('worker-abandon', ['--dispatch', dispatchId, ...this.remoteTargetFlags(remote)])
+  }
+
+  async requestShow(requestId: string, remote?: OrcaRemoteTarget): Promise<OrcaCall> {
+    if (!requestId) throw new OrcaHubError('invalid-argument', 'request-show requires --request')
+    return this.call('request-show', ['--request', requestId, ...this.remoteTargetFlags(remote)])
+  }
+
+  async denyPrompt(input: { dispatchId: string; approvalId: string; reason: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (!input.dispatchId) throw new OrcaHubError('invalid-argument', 'deny requires --dispatch')
+    if (!input.approvalId) throw new OrcaHubError('invalid-argument', 'deny requires --prompt (the approval id from the escalation)')
+    if (!input.reason) throw new OrcaHubError('invalid-argument', 'deny requires --reason')
+    return this.call('deny', ['--dispatch', input.dispatchId, '--prompt', input.approvalId, '--reason', input.reason, ...this.remoteTargetFlags(input)])
+  }
+
+  async resetScope(scope: 'all' | 'tasks' | 'messages', remote?: OrcaRemoteTarget): Promise<OrcaCall> {
+    const flags = scope === 'all' ? ['--all'] : scope === 'tasks' ? ['--tasks'] : scope === 'messages' ? ['--messages'] : []
+    if (flags.length === 0) throw new OrcaHubError('invalid-argument', 'reset scope must be one of: all | tasks | messages')
+    flags.push(...this.remoteTargetFlags(remote))
+    return this.call('reset', flags)
+  }
+
+  async worktreeList(input: { repo?: string; limit?: number } = {}): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.repo) flags.push('--repo', input.repo)
+    if (input.limit !== undefined) flags.push('--limit', String(input.limit))
+    return this.call('worktree-list', flags)
+  }
+
+  async worktreeCreate(input: { name: string; repo?: string; project?: string; agent?: string; prompt?: string; model?: string; effort?: string; surface?: string; setup?: string; baseBranch?: string; activate?: boolean }): Promise<OrcaCall> {
+    if (!input.name || input.name.trim() === '') throw new OrcaHubError('invalid-argument', 'worktree-create requires --name')
+    if (!input.repo && !input.project) throw new OrcaHubError('invalid-argument', 'worktree-create requires --repo or --project')
+    const flags: string[] = ['--name', input.name]
+    if (input.repo) flags.push('--repo', input.repo)
+    if (input.project) flags.push('--project', input.project)
+    if (input.agent) flags.push('--agent', input.agent)
+    if (input.prompt) flags.push('--prompt', input.prompt)
+    if (input.model) flags.push('--model', input.model)
+    if (input.effort) flags.push('--effort', input.effort)
+    if (input.surface) flags.push('--surface', input.surface)
+    if (input.setup) flags.push('--setup', input.setup)
+    if (input.baseBranch) flags.push('--base-branch', input.baseBranch)
+    if (input.activate === true) flags.push('--activate')
+    return this.call('worktree-create', flags)
+  }
+
+  async worktreeShow(worktree: string): Promise<OrcaCall> {
+    if (!worktree) throw new OrcaHubError('invalid-argument', 'worktree-show requires --worktree')
+    return this.call('worktree-show', ['--worktree', worktree])
+  }
+
+  async worktreeRm(input: { worktree: string; force?: boolean; deleteBranch?: boolean; runHooks?: boolean }): Promise<OrcaCall> {
+    if (!input.worktree) throw new OrcaHubError('invalid-argument', 'worktree-rm requires --worktree')
+    const flags: string[] = ['--worktree', input.worktree]
+    if (input.force === true) flags.push('--force')
+    if (input.deleteBranch === true) flags.push('--delete-branch')
+    if (input.runHooks === true) flags.push('--run-hooks')
+    return this.call('worktree-rm', flags)
+  }
+
+  async worktreePs(input: { since?: string; limit?: number; agentWait?: boolean } = {}): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.since) flags.push('--since', input.since)
+    if (input.limit !== undefined) flags.push('--limit', String(input.limit))
+    if (input.agentWait === true) flags.push('--agent-wait')
+    return this.call('worktree-ps', flags)
+  }
+
+  async terminalRead(input: { terminal?: string; cursor?: number; limit?: number; screen?: boolean } = {}): Promise<OrcaCall> {
+    // W2108 B5: without --terminal the CLI reads "the active terminal in the current
+    // worktree" — the chief must name its target.
+    if (!input.terminal || input.terminal.trim() === '') throw new OrcaHubError('invalid-argument', "terminal-read requires --terminal (the CLI would otherwise read the current worktree's active terminal)")
+    const flags: string[] = ['--terminal', input.terminal]
+    if (input.cursor !== undefined) flags.push('--cursor', String(input.cursor))
+    if (input.limit !== undefined) flags.push('--limit', String(input.limit))
+    if (input.screen === true) flags.push('--screen')
+    return this.call('terminal-read', flags)
+  }
+
+  async terminalSendText(input: { terminal?: string; text?: string; enter?: boolean; interrupt?: boolean; waitSubmit?: number }): Promise<OrcaCall> {
+    // W2107: without --terminal the CLI targets "the active terminal in the current
+    // worktree" — an implicit default we refuse (a headless chief must name its target).
+    if (!input.terminal || input.terminal.trim() === '') throw new OrcaHubError('invalid-argument', "terminal-send requires --terminal (the CLI would otherwise type into the current worktree's active terminal)")
+    const flags: string[] = ['--terminal', input.terminal]
+    if (input.text !== undefined) flags.push('--text', input.text)
+    if (input.enter === true) flags.push('--enter')
+    if (input.interrupt === true) flags.push('--interrupt')
+    if (input.waitSubmit !== undefined) flags.push('--wait-submit', String(input.waitSubmit))
+    return this.call('terminal-send', flags)
+  }
+
+  async terminalWaitFor(input: { terminal?: string; waitFor: 'exit' | 'tui-idle'; timeoutMs?: number }): Promise<OrcaCall> {
+    if (input.waitFor !== 'exit' && input.waitFor !== 'tui-idle') throw new OrcaHubError('invalid-argument', 'terminal-wait --for must be exit or tui-idle')
+    // W2108 B5: explicit target required (CLI default is the active terminal).
+    if (!input.terminal || input.terminal.trim() === '') throw new OrcaHubError('invalid-argument', "terminal-wait requires --terminal (the CLI would otherwise watch the current worktree's active terminal)")
+    // W2110: the clamp applies to BOTH the CLI flag and the spawn cap — passing the
+    // raw value to the CLI left the CLI waiting 900s while the spawn died at 630s.
+    const cliTimeoutMs = Math.min(input.timeoutMs ?? 60_000, 600_000)
+    const flags: string[] = ['--for', input.waitFor]
+    if (input.terminal) flags.push('--terminal', input.terminal)
+    if (input.timeoutMs !== undefined) flags.push('--timeout-ms', String(cliTimeoutMs))
+    const spawnTimeoutMs = cliTimeoutMs + 30_000
+    return this.call('terminal-wait', flags, { timeoutMs: spawnTimeoutMs })
+  }
+
+  async terminalCloseTarget(input: { terminal?: string; tab?: boolean; worktree?: string; all?: boolean }): Promise<OrcaCall> {
+    if (!input.terminal && !input.worktree) throw new OrcaHubError('invalid-argument', 'terminal-close requires --terminal or --worktree (with --all)')
+    if (input.worktree && input.all !== true) throw new OrcaHubError('invalid-argument', 'terminal-close with --worktree requires --all')
+    const flags: string[] = []
+    if (input.terminal) flags.push('--terminal', input.terminal)
+    if (input.tab === true) flags.push('--tab')
+    if (input.worktree) flags.push('--worktree', input.worktree)
+    if (input.all === true) flags.push('--all')
+    return this.call('terminal-close', flags)
+  }
+
+  async agentInstalled(input: { worktree?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.worktree) flags.push('--worktree', input.worktree)
+    return this.call('agent-installed', flags)
+  }
+
+  async agentModels(input: { agent: string; worktree?: string }): Promise<OrcaCall> {
+    if (!input.agent) throw new OrcaHubError('invalid-argument', 'agent-models requires --agent')
+    const flags: string[] = ['--agent', input.agent]
+    if (input.worktree) flags.push('--worktree', input.worktree)
+    return this.call('agent-models', flags)
+  }
+
+  async agentLaunch(input: { agent: string; worktree?: string; prompt?: string; model?: string; effort?: string; surface?: string }): Promise<OrcaCall> {
+    if (!input.agent) throw new OrcaHubError('invalid-argument', 'agent-launch requires --agent')
+    // W2108 B5: red-team ruling — the CLI default ("workspace containing the current
+    // directory") lands somewhere the chief did not choose; require an explicit worktree.
+    if (!input.worktree || input.worktree.trim() === '') throw new OrcaHubError('invalid-argument', 'agent-launch requires --worktree (the CLI default lands in the workspace containing the current directory, which is not a choice the chief made)')
+    const flags: string[] = ['--agent', input.agent]
+    if (input.worktree) flags.push('--worktree', input.worktree)
+    if (input.prompt) flags.push('--prompt', input.prompt)
+    if (input.model) flags.push('--model', input.model)
+    if (input.effort) flags.push('--effort', input.effort)
+    if (input.surface) flags.push('--surface', input.surface)
+    return this.call('agent-launch', flags)
+  }
+
+  async agentList(input: { worktree?: string; state?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.worktree) flags.push('--worktree', input.worktree)
+    if (input.state) flags.push('--state', input.state)
+    return this.call('agent-list', flags)
+  }
+
+  async agentShow(sessionId: string): Promise<OrcaCall> {
+    if (!sessionId) throw new OrcaHubError('invalid-argument', 'agent-show requires the orca_session_id')
+    return this.call('agent-show', ['--id', sessionId])
+  }
+
+  async agentRead(sessionId: string, limit?: number): Promise<OrcaCall> {
+    if (!sessionId) throw new OrcaHubError('invalid-argument', 'agent-read requires the orca_session_id')
+    const flags: string[] = ['--id', sessionId]
+    if (limit !== undefined) flags.push('--limit', String(limit))
+    return this.call('agent-read', flags)
+  }
+
+  async agentSendText(input: { sessionId: string; text: string; now?: boolean }): Promise<OrcaCall> {
+    if (!input.sessionId) throw new OrcaHubError('invalid-argument', 'agent-send requires the orca_session_id')
+    if (input.text === undefined || input.text === '') throw new OrcaHubError('invalid-argument', 'agent-send requires --text')
+    const flags: string[] = ['--id', input.sessionId, '--text', input.text]
+    if (input.now === true) flags.push('--now')
+    return this.call('agent-send', flags)
+  }
+
+  async agentWaitTurn(input: { requestId: string; timeoutSeconds?: number }): Promise<OrcaCall> {
+    if (!input.requestId) throw new OrcaHubError('invalid-argument', 'agent-wait requires --request-id (from agent-send)')
+    const flags: string[] = ['--request-id', input.requestId]
+    if (input.timeoutSeconds !== undefined) flags.push('--timeout', String(input.timeoutSeconds))
+    // W2108 B4: same rule as ask --wait — the spawn cap follows the wait window.
+    const spawnTimeoutMs = (input.timeoutSeconds ?? 60) * 1000 + 30_000
+    return this.call('agent-wait', flags, { timeoutMs: spawnTimeoutMs })
+  }
+
+  async fileDiff(input: { path: string; staged?: boolean; worktree?: string }): Promise<OrcaCall> {
+    if (!input.path) throw new OrcaHubError('invalid-argument', 'file-diff requires --path')
+    const flags: string[] = ['--path', input.path]
+    if (input.staged === true) flags.push('--staged')
+    if (input.worktree) flags.push('--worktree', input.worktree)
+    return this.call('file-diff', flags)
+  }
+
+  async approvePrompt(input: { dispatchId: string; approvalId: string; reason: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (!input.dispatchId) throw new OrcaHubError('invalid-argument', 'approve requires --dispatch')
+    if (!input.approvalId) throw new OrcaHubError('invalid-argument', 'approve requires --prompt (the approval id from the escalation)')
+    if (!input.reason) throw new OrcaHubError('invalid-argument', 'approve requires --reason')
+    return this.call('approve', ['--dispatch', input.dispatchId, '--prompt', input.approvalId, '--reason', input.reason, ...this.remoteTargetFlags(input)])
+  }
+
+  async projectList(): Promise<OrcaCall> {
+    return this.call('project-list')
+  }
+
+  async projectSetups(input: { project?: string; host?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.project) flags.push('--project', input.project)
+    if (input.host) flags.push('--host', input.host)
+    return this.call('project-setups', flags)
+  }
+
+  async projectSetupExistingFolder(input: { project: string; host: string; path: string; kind?: string; displayName?: string }): Promise<OrcaCall> {
+    if (!input.project) throw new OrcaHubError('invalid-argument', 'project-setup-existing-folder requires --project')
+    if (!input.host) throw new OrcaHubError('invalid-argument', 'project-setup-existing-folder requires --host')
+    if (!input.path) throw new OrcaHubError('invalid-argument', 'project-setup-existing-folder requires --path')
+    const flags: string[] = ['--project', input.project, '--host', input.host, '--path', input.path]
+    if (input.kind) flags.push('--kind', input.kind)
+    if (input.displayName) flags.push('--display-name', input.displayName)
+    return this.call('project-setup-existing-folder', flags)
+  }
+
+  async repoAdd(input: { path: string; kind?: string }): Promise<OrcaCall> {
+    if (!input.path) throw new OrcaHubError('invalid-argument', 'repo-add requires --path')
+    const flags: string[] = ['--path', input.path]
+    if (input.kind) flags.push('--kind', input.kind)
+    return this.call('repo-add', flags)
+  }
+
+  async repoList(): Promise<OrcaCall> {
+    return this.call('repo-list')
+  }
+
+  async repoShow(repoSelector: string): Promise<OrcaCall> {
+    if (!repoSelector) throw new OrcaHubError('invalid-argument', 'repo-show requires --repo')
+    return this.call('repo-show', ['--repo', repoSelector])
+  }
+
+  // ---- W2127 B2 typed surface (flags verified against the archived 1.4.312 help) ----
+
+  async terminalShow(input: { terminal?: string } = {}): Promise<OrcaCall> {
+    // W2108 B5 口径：不带 --terminal 时 CLI 指向「当前 worktree 活动终端」——必填。
+    if (!input.terminal || input.terminal.trim() === '') throw new OrcaHubError('invalid-argument', "terminal-show requires --terminal (the CLI would otherwise show the current worktree's active terminal)")
+    return this.call('terminal-show', ['--terminal', input.terminal])
+  }
+
+  async terminalRename(input: { terminal?: string; title?: string }): Promise<OrcaCall> {
+    if (!input.terminal || input.terminal.trim() === '') throw new OrcaHubError('invalid-argument', "terminal-rename requires --terminal")
+    const flags: string[] = ['--terminal', input.terminal]
+    if (input.title !== undefined) flags.push('--title', input.title)
+    return this.call('terminal-rename', flags)
+  }
+
+  async terminalSetPaneTitle(input: { terminal?: string; title?: string }): Promise<OrcaCall> {
+    if (!input.terminal || input.terminal.trim() === '') throw new OrcaHubError('invalid-argument', "terminal-set-pane-title requires --terminal")
+    if (input.title === undefined || input.title === '') throw new OrcaHubError('invalid-argument', 'terminal-set-pane-title requires --title')
+    return this.call('terminal-set-pane-title', ['--terminal', input.terminal, '--title', input.title])
+  }
+
+  async terminalSplit(input: { terminal?: string; direction?: string; command?: string; keepOpen?: boolean } = {}): Promise<OrcaCall> {
+    if (!input.terminal || input.terminal.trim() === '') throw new OrcaHubError('invalid-argument', "terminal-split requires --terminal")
+    if (input.direction !== undefined && input.direction !== 'horizontal' && input.direction !== 'vertical') throw new OrcaHubError('invalid-argument', 'terminal-split --direction must be horizontal or vertical')
+    const flags: string[] = ['--terminal', input.terminal]
+    if (input.direction) flags.push('--direction', input.direction)
+    if (input.command) flags.push('--command', input.command)
+    if (input.keepOpen === true) flags.push('--keep-open')
+    return this.call('terminal-split', flags)
+  }
+
+  async terminalSwitch(input: { terminal?: string } = {}): Promise<OrcaCall> {
+    if (!input.terminal || input.terminal.trim() === '') throw new OrcaHubError('invalid-argument', "terminal-switch requires --terminal")
+    return this.call('terminal-switch', ['--terminal', input.terminal])
+  }
+
+  async worktreeActivate(worktree: string): Promise<OrcaCall> {
+    if (!worktree) throw new OrcaHubError('invalid-argument', 'worktree-activate requires --worktree')
+    return this.call('worktree-activate', ['--worktree', worktree])
+  }
+
+  async worktreeCurrent(): Promise<OrcaCall> {
+    return this.call('worktree-current')
+  }
+
+  async worktreeSet(input: { worktree?: string; displayName?: string; issue?: string; pr?: string; linearIssue?: string; comment?: string; workspaceStatus?: string; unread?: boolean; read?: boolean }): Promise<OrcaCall> {
+    if (!input.worktree) throw new OrcaHubError('invalid-argument', 'worktree-set requires --worktree')
+    const flags: string[] = ['--worktree', input.worktree]
+    if (input.displayName) flags.push('--display-name', input.displayName)
+    if (input.issue) flags.push('--issue', input.issue)
+    if (input.pr) flags.push('--pr', input.pr)
+    if (input.linearIssue) flags.push('--linear-issue', input.linearIssue)
+    if (input.comment) flags.push('--comment', input.comment)
+    if (input.workspaceStatus) flags.push('--workspace-status', input.workspaceStatus)
+    if (input.unread === true) flags.push('--unread')
+    if (input.read === true) flags.push('--read')
+    return this.call('worktree-set', flags)
+  }
+
+  async agentHooksOn(): Promise<OrcaCall> {
+    return this.call('agent-hooks-on', ['on'])
+  }
+
+  async agentHooksOff(): Promise<OrcaCall> {
+    return this.call('agent-hooks-off', ['off'])
+  }
+
+  async agentHooksPrepareCodex(): Promise<OrcaCall> {
+    return this.call('agent-hooks-prepare-codex', ['prepare-codex'])
+  }
+
+  async agentHooksStatus(): Promise<OrcaCall> {
+    return this.call('agent-hooks-status', ['status'])
+  }
+
+  async fileOpen(input: { path?: string; line?: number; column?: number; worktree?: string; focus?: boolean }): Promise<OrcaCall> {
+    if (!input.path) throw new OrcaHubError('invalid-argument', 'file-open requires a path')
+    // W2129: --column requires --line (CLI 1-based; column alone would be silently dropped).
+    if (input.column !== undefined && input.line === undefined) throw new OrcaHubError('invalid-argument', 'file-open --column requires --line (pass line together with column, or omit column)')
+    const flags: string[] = [input.path]
+    if (input.line !== undefined) {
+      flags.push('--line', String(input.line))
+      if (input.column !== undefined) flags.push('--column', String(input.column))
+    }
+    if (input.worktree) flags.push('--worktree', input.worktree)
+    if (input.focus === true) flags.push('--focus')
+    return this.call('file-open', flags)
+  }
+
+  async fileOpenChanged(input: { mode?: string; worktree?: string; focus?: boolean } = {}): Promise<OrcaCall> {
+    if (input.mode !== undefined && input.mode !== 'edit' && input.mode !== 'diff' && input.mode !== 'both') throw new OrcaHubError('invalid-argument', 'file-open-changed --mode must be edit, diff or both')
+    const flags: string[] = []
+    if (input.mode) flags.push('--mode', input.mode)
+    if (input.worktree) flags.push('--worktree', input.worktree)
+    if (input.focus === true) flags.push('--focus')
+    return this.call('file-open-changed', flags)
+  }
+
+  async projectSetupClone(input: { project?: string; host?: string; url?: string; destination?: string; folderName?: string; displayName?: string }): Promise<OrcaCall> {
+    if (!input.project) throw new OrcaHubError('invalid-argument', 'project-setup-clone requires --project')
+    if (!input.host) throw new OrcaHubError('invalid-argument', 'project-setup-clone requires --host')
+    if (!input.url) throw new OrcaHubError('invalid-argument', 'project-setup-clone requires --url')
+    if (!input.destination) throw new OrcaHubError('invalid-argument', 'project-setup-clone requires --destination')
+    const flags: string[] = ['--project', input.project, '--host', input.host, '--url', input.url, '--destination', input.destination]
+    if (input.folderName) flags.push('--folder-name', input.folderName)
+    if (input.displayName) flags.push('--display-name', input.displayName)
+    return this.call('project-setup-clone', flags)
+  }
+
+  async projectSetupCreate(input: { project?: string; host?: string; setupId?: string; path?: string; kind?: string; displayName?: string; worktreeBasePath?: string; gitUsername?: string; state?: string; method?: string }): Promise<OrcaCall> {
+    if (!input.project) throw new OrcaHubError('invalid-argument', 'project-setup-create requires --project')
+    if (!input.host) throw new OrcaHubError('invalid-argument', 'project-setup-create requires --host')
+    const flags: string[] = ['--project', input.project, '--host', input.host]
+    if (input.setupId) flags.push('--setup-id', input.setupId)
+    if (input.path) flags.push('--path', input.path)
+    if (input.kind) flags.push('--kind', input.kind)
+    if (input.displayName) flags.push('--display-name', input.displayName)
+    if (input.worktreeBasePath) flags.push('--worktree-base-path', input.worktreeBasePath)
+    if (input.gitUsername) flags.push('--git-username', input.gitUsername)
+    if (input.state) flags.push('--state', input.state)
+    if (input.method) flags.push('--method', input.method)
+    return this.call('project-setup-create', flags)
+  }
+
+  async projectSetupDelete(input: { setupId?: string; host?: string; force?: boolean }): Promise<OrcaCall> {
+    if (!input.setupId) throw new OrcaHubError('invalid-argument', 'project-setup-delete requires --setup')
+    const flags: string[] = ['--setup', input.setupId]
+    if (input.host) flags.push('--host', input.host)
+    if (input.force === true) flags.push('--force')
+    return this.call('project-setup-delete', flags)
+  }
+
+  async projectSetupUpdate(input: { setupId?: string; host?: string; displayName?: string; path?: string; worktreeBasePath?: string; gitUsername?: string; kind?: string; state?: string; method?: string }): Promise<OrcaCall> {
+    if (!input.setupId) throw new OrcaHubError('invalid-argument', 'project-setup-update requires --setup')
+    const flags: string[] = ['--setup', input.setupId]
+    if (input.host) flags.push('--host', input.host)
+    if (input.displayName) flags.push('--display-name', input.displayName)
+    if (input.path) flags.push('--path', input.path)
+    if (input.worktreeBasePath) flags.push('--worktree-base-path', input.worktreeBasePath)
+    if (input.gitUsername) flags.push('--git-username', input.gitUsername)
+    if (input.kind) flags.push('--kind', input.kind)
+    if (input.state) flags.push('--state', input.state)
+    if (input.method) flags.push('--method', input.method)
+    return this.call('project-setup-update', flags)
+  }
+
+  async repoHide(input: { repo?: string; host?: string }): Promise<OrcaCall> {
+    if (!input.repo) throw new OrcaHubError('invalid-argument', 'repo-hide requires --repo')
+    const flags: string[] = ['--repo', input.repo]
+    if (input.host) flags.push('--host', input.host)
+    return this.call('repo-hide', flags)
+  }
+
+  async repoUnhide(input: { repo?: string; host?: string }): Promise<OrcaCall> {
+    if (!input.repo) throw new OrcaHubError('invalid-argument', 'repo-unhide requires --repo')
+    const flags: string[] = ['--repo', input.repo]
+    if (input.host) flags.push('--host', input.host)
+    return this.call('repo-unhide', flags)
+  }
+
+  async repoSearchRefs(input: { repo?: string; query?: string; limit?: number }): Promise<OrcaCall> {
+    if (!input.repo) throw new OrcaHubError('invalid-argument', 'repo-search-refs requires --repo')
+    if (!input.query) throw new OrcaHubError('invalid-argument', 'repo-search-refs requires --query')
+    const flags: string[] = ['--repo', input.repo, '--query', input.query]
+    if (input.limit !== undefined) flags.push('--limit', String(input.limit))
+    return this.call('repo-search-refs', flags)
+  }
+
+  async repoSetBaseRef(input: { repo?: string; ref?: string }): Promise<OrcaCall> {
+    if (!input.repo) throw new OrcaHubError('invalid-argument', 'repo-set-base-ref requires --repo')
+    if (!input.ref) throw new OrcaHubError('invalid-argument', 'repo-set-base-ref requires --ref')
+    return this.call('repo-set-base-ref', ['--repo', input.repo, '--ref', input.ref])
+  }
+
+  async repoSet(input: { repo?: string; externalWorktreeVisibility?: string; browserProfile?: string }): Promise<OrcaCall> {
+    if (!input.repo) throw new OrcaHubError('invalid-argument', 'repo-set requires --repo')
+    if (input.externalWorktreeVisibility !== undefined && input.externalWorktreeVisibility !== 'show' && input.externalWorktreeVisibility !== 'hide' && input.externalWorktreeVisibility !== 'inherit') throw new OrcaHubError('invalid-argument', 'repo-set --external-worktree-visibility must be show, hide or inherit')
+    const flags: string[] = ['--repo', input.repo]
+    if (input.externalWorktreeVisibility) flags.push('--external-worktree-visibility', input.externalWorktreeVisibility)
+    if (input.browserProfile) flags.push('--browser-profile', input.browserProfile)
+    return this.call('repo-set', flags)
+  }
+
+  /**
+   * W2107: agent-context output is NOT the ok/result envelope — it is a bare
+   * { schemaVersion, commandCount, commands[] } JSON document (~462KB, 440 commands
+   * in 1.4.312). Parsing it through the envelope gate would always fail with
+   * "unparseable", so this verb uses a dedicated no-envelope path.
+   */
+  async agentContext(): Promise<OrcaCall> {
+    const args = this.buildArgs('agent-context', [])
+    if (this.options.dryRun === true) return { verb: 'agent-context', args, result: { dryRun: true } }
+    const binary = resolveOrcaBinary(this.options)
+    const env = { ...process.env, ...this.options.env }
+    const runner = this.options.spawn ?? defaultSpawn
+    const cwd = this.options.cwd ?? (this.options.env?.ORCA_CWD?.trim() || process.cwd())
+    const output = await runner({ args: [binary, ...args], cwd, env, timeoutMs: this.timeoutMs() })
+    if (output.exitCode !== 0) throw orcaFailure('agent-context', undefined, { exitCode: output.exitCode, stderr: output.stderr })
+    let parsed: unknown
+    try { parsed = JSON.parse(output.stdout) } catch (error) {
+      throw new OrcaHubError('unparseable', `agent-context did not return JSON: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw new OrcaHubError('unparseable', 'agent-context JSON must be an object with schemaVersion/commandCount/commands')
+    }
+    return { verb: 'agent-context', args, result: parsed as Record<string, unknown> }
+  }
+}

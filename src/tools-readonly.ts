@@ -1,0 +1,181 @@
+import { type HubToolDeps, requiredString } from './tools-shared.ts'
+import { remoteOf } from './tools-shared.ts'
+
+/**
+ * W2145 B3: read-only branch table (15 actions). Pure reads — no confirm, no ledger.
+ */
+export async function readonlySwitch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
+  switch (action) {
+    case 'account-list':
+      return { ok: true, action, data: await deps.hub.accountList({ agent: typeof args.agent === 'string' ? args.agent : undefined }) }
+    case 'auth-status':
+      return { ok: true, action, data: await deps.hub.authStatus() }
+    case 'artifacts-list':
+      return { ok: true, action, data: await deps.hub.artifactsList({ cursor: typeof args.cursor === 'string' ? args.cursor : undefined }) }
+    case 'automations-list':
+      return { ok: true, action, data: await deps.hub.automationsList() }
+    case 'automations-runs':
+      return { ok: true, action, data: await deps.hub.automationsRuns({
+        automationId: typeof args.automationId === 'string' ? args.automationId : undefined,
+        limit: typeof args.limit === 'number' ? args.limit : undefined,
+        cursor: typeof args.cursor === 'string' ? args.cursor : undefined,
+      }) }
+    case 'automations-show':
+      return { ok: true, action, data: await deps.hub.automationsShow({
+        automationId: typeof args.automationId === 'string' ? args.automationId : '',
+      }) }
+    case 'automations-trigger-options':
+      return { ok: true, action, data: await deps.hub.automationsTriggerOptions({
+        bot: typeof args.bot === 'string' ? args.bot : undefined,
+        source: typeof args.source === 'string' ? args.source : undefined,
+      }) }
+    case 'bot-asks':
+      return { ok: true, action, data: await deps.hub.botAsks() }
+    case 'bot-chats':
+      return { ok: true, action, data: await deps.hub.botChats({
+        bot: typeof args.bot === 'string' ? args.bot : undefined,
+        all: args.all === true,
+      }) }
+    case 'bot-connectors':
+      return { ok: true, action, data: await deps.hub.botConnectors() }
+    case 'bot-list':
+      return { ok: true, action, data: await deps.hub.botList() }
+    case 'bot-tools':
+      return { ok: true, action, data: await deps.hub.botTools({ bot: typeof args.bot === 'string' ? args.bot : undefined }) }
+    case 'skills-get':
+      return { ok: true, action, data: await deps.hub.skillsGet({
+        topic: typeof args.topic === 'string' ? args.topic : '',
+        full: args.full === true,
+        reference: typeof args.reference === 'string' ? args.reference : undefined,
+        references: args.references === true,
+      }) }
+    case 'skills-installed':
+      return { ok: true, action, data: await deps.hub.skillsInstalled() }
+    case 'skills-list':
+      return { ok: true, action, data: await deps.hub.skillsList() }
+    // ---- W2260 B1: local pure reads (12) — plain reads, no confirm, no ledger.
+    case 'window-list':
+      return { ok: true, action, data: await deps.hub.windowList() }
+    case 'diagnostics-memory':
+      return { ok: true, action, data: await deps.hub.diagnosticsMemory({
+        pairingCode: typeof args.pairingCode === 'string' ? args.pairingCode : undefined,
+        environment: typeof args.environment === 'string' ? args.environment : undefined,
+      }) }
+    case 'mcp-list':
+      return { ok: true, action, data: await deps.hub.mcpList({
+        pairingCode: typeof args.pairingCode === 'string' ? args.pairingCode : undefined,
+        environment: typeof args.environment === 'string' ? args.environment : undefined,
+      }) }
+    case 'vm-recipe-doctor':
+      return { ok: true, action, data: await deps.hub.vmRecipeDoctor({
+        recipeId: requiredString(args, 'recipeId'),
+        repoPath: typeof args.repoPath === 'string' ? args.repoPath : undefined,
+      }) }
+    case 'terminal-daemon-status':
+      return { ok: true, action, data: await deps.hub.terminalDaemonStatus({
+        pairingCode: typeof args.pairingCode === 'string' ? args.pairingCode : undefined,
+        environment: typeof args.environment === 'string' ? args.environment : undefined,
+      }) }
+    case 'cookie-sources':
+      return { ok: true, action, data: await deps.hub.cookieSources({
+        pairingCode: typeof args.pairingCode === 'string' ? args.pairingCode : undefined,
+        environment: typeof args.environment === 'string' ? args.environment : undefined,
+      }) }
+    case 'ports':
+      return { ok: true, action, data: await deps.hub.ports({
+        worktree: typeof args.worktree === 'string' ? args.worktree : undefined,
+        all: args.all === true,
+        pairingCode: typeof args.pairingCode === 'string' ? args.pairingCode : undefined,
+        environment: typeof args.environment === 'string' ? args.environment : undefined,
+      }) }
+    case 'host-list':
+      return { ok: true, action, data: await deps.hub.hostList({
+        includeWsl: args.includeWsl === true,
+      }) }
+    case 'serve-service-status':
+      return { ok: true, action, data: await deps.hub.serveServiceStatus() }
+    case 'environment-list':
+      return { ok: true, action, data: await deps.hub.environmentList() }
+    case 'environment-show':
+      return { ok: true, action, data: await deps.hub.environmentShow({
+        environment: requiredString(args, 'environment'),
+      }) }
+    case 'profile-state-exports':
+      return { ok: true, action, data: await deps.hub.profileStateExports({
+        profileId: typeof args.profileId === 'string' ? args.profileId : undefined,
+      }) }
+  // W2335 B2 T1 余量（19 条外部/GUI 只读）
+  case 'vm-env-doctor':
+    return { ok: true, action, data: await deps.hub.vmEnvDoctor({ path: typeof args.path === 'string' ? args.path : undefined }) }
+  case 'tab-profile-list':
+    return { ok: true, action, data: await deps.hub.tabProfileList(remoteOf(args)) }
+  case 'tab-profile-show':
+    return { ok: true, action, data: await deps.hub.tabProfileShow({
+      page: requiredString(args, 'page'),
+      worktree: typeof args.worktree === 'string' ? args.worktree : undefined,
+      ...remoteOf(args),
+    }) }
+  case 'pair-devices':
+    return { ok: true, action, data: await deps.hub.pairDevices(remoteOf(args)) }
+  case 'search':
+    return { ok: true, action, data: await deps.hub.search({
+      query: requiredString(args, 'query'),
+      scope: typeof args.scope === 'string' ? args.scope : undefined,
+      fresh: args.fresh === true,
+      limit: typeof args.limit === 'number' ? args.limit : undefined,
+      cursor: typeof args.cursor === 'string' ? args.cursor : undefined,
+      agent: typeof args.agent === 'string' ? args.agent : undefined,
+      path: typeof args.path === 'string' ? args.path : undefined,
+      since: typeof args.since === 'string' ? args.since : undefined,
+      sort: typeof args.sort === 'string' ? args.sort : undefined,
+      debug: args.debug === true,
+      ...remoteOf(args),
+    }) }
+  case 'environment-status':
+    return { ok: true, action, data: await deps.hub.environmentStatus({ environment: requiredString(args, 'environment') }) }
+  case 'workspace-cleanup-preview':
+    return { ok: true, action, data: await deps.hub.workspaceCleanupPreview(remoteOf(args)) }
+  case 'workspace-cleanup-report':
+    return { ok: true, action, data: await deps.hub.workspaceCleanupReport(remoteOf(args)) }
+  case 'reference-find':
+    return { ok: true, action, data: await deps.hub.referenceFind({
+      query: requiredString(args, 'query'),
+      worktree: typeof args.worktree === 'string' ? args.worktree : undefined,
+      repo: typeof args.repo === 'string' ? args.repo : undefined,
+      includeArchived: args.includeArchived === true,
+      limit: typeof args.limit === 'number' ? args.limit : undefined,
+      ...remoteOf(args),
+    }) }
+  case 'reference-list':
+    return { ok: true, action, data: await deps.hub.referenceList({
+      worktree: requiredString(args, 'worktree'),
+      ...remoteOf(args),
+    }) }
+  case 'plugin-list':
+    return { ok: true, action, data: await deps.hub.pluginList(remoteOf(args)) }
+  case 'plugin-inspect':
+    return { ok: true, action, data: await deps.hub.pluginInspect({ path: requiredString(args, 'path') }) }
+  case 'plugin-validate':
+    return { ok: true, action, data: await deps.hub.pluginValidate({ path: requiredString(args, 'path') }) }
+  case 'plugin-catalog-list':
+    return { ok: true, action, data: await deps.hub.pluginCatalogList(remoteOf(args)) }
+  case 'plugin-release-entry':
+    // W2381: no remoteOf here — the CLI refuses --environment/--pairing-code on
+    // plugin release-entry (local-files action), so the key table drops them and
+    // the guard rejects these keys for this action outright.
+    return { ok: true, action, data: await deps.hub.pluginReleaseEntry({ dir: requiredString(args, 'dir') }) }
+  case 'speech-openai-key-status':
+    return { ok: true, action, data: await deps.hub.speechOpenaiKeyStatus(remoteOf(args)) }
+  case 'bot-import-sources':
+    return { ok: true, action, data: await deps.hub.botImportSources(remoteOf(args)) }
+  case 'bot-import-read':
+    return { ok: true, action, data: await deps.hub.botImportRead({
+      path: requiredString(args, 'path'),
+      ...remoteOf(args),
+    }) }
+  case 'bot-google-setup-show':
+    return { ok: true, action, data: await deps.hub.botGoogleSetupShow(remoteOf(args)) }
+    default:
+      return undefined
+  }
+}

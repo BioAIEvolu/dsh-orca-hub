@@ -1,0 +1,174 @@
+import { OrcaHubEmulator } from './hub-emulator.ts'
+
+/** W2145 B3: read-only surface (15 actions) — plain reads, no ledger entries. */
+export class OrcaHubReadonly extends OrcaHubEmulator {
+  async accountList(input: { agent?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.accountList(input)).result
+  }
+
+  async authStatus(): Promise<Record<string, unknown>> {
+    return (await this.adapter.authStatus()).result
+  }
+
+  async artifactsList(input: { cursor?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.artifactsList(input)).result
+  }
+
+  async automationsList(): Promise<Record<string, unknown>> {
+    return (await this.adapter.automationsList()).result
+  }
+
+  async automationsRuns(input: { automationId?: string; limit?: number; cursor?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.automationsRuns(input)).result
+  }
+
+  async automationsShow(input: { automationId: string }): Promise<Record<string, unknown>> {
+    return (await this.adapter.automationsShow(input)).result
+  }
+
+  async automationsTriggerOptions(input: { bot?: string; source?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.automationsTriggerOptions(input)).result
+  }
+
+  async botAsks(): Promise<Record<string, unknown>> {
+    return (await this.adapter.botAsks()).result
+  }
+
+  async botChats(input: { bot?: string; all?: boolean } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.botChats(input)).result
+  }
+
+  async botConnectors(): Promise<Record<string, unknown>> {
+    return (await this.adapter.botConnectors()).result
+  }
+
+  async botList(): Promise<Record<string, unknown>> {
+    return (await this.adapter.botList()).result
+  }
+
+  async botTools(input: { bot?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.botTools(input)).result
+  }
+
+  async skillsGet(input: { topic: string; full?: boolean; reference?: string; references?: boolean }): Promise<Record<string, unknown>> {
+    return (await this.adapter.skillsGet(input)).result
+  }
+
+  async skillsInstalled(): Promise<Record<string, unknown>> {
+    return (await this.adapter.skillsInstalled()).result
+  }
+
+  async skillsList(): Promise<Record<string, unknown>> {
+    return (await this.adapter.skillsList()).result
+  }
+
+  // ---- W2260 B1: local pure reads (12) — plain reads, no ledger entries.
+
+  async windowList(): Promise<Record<string, unknown>> {
+    return (await this.adapter.windowList()).result
+  }
+
+  async diagnosticsMemory(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.diagnosticsMemory(input)).result
+  }
+
+  async mcpList(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.mcpList(input)).result
+  }
+
+  async vmRecipeDoctor(input: { recipeId: string; repoPath?: string }): Promise<Record<string, unknown>> {
+    return (await this.adapter.vmRecipeDoctor(input)).result
+  }
+
+  async terminalDaemonStatus(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.terminalDaemonStatus(input)).result
+  }
+
+  async cookieSources(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.cookieSources(input)).result
+  }
+
+  async ports(input: { worktree?: string; all?: boolean; pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.ports(input)).result
+  }
+
+  async hostList(input: { includeWsl?: boolean } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.hostList(input)).result
+  }
+
+  async serveServiceStatus(): Promise<Record<string, unknown>> {
+    return (await this.adapter.serveServiceStatus()).result
+  }
+
+  async environmentList(): Promise<Record<string, unknown>> {
+    return (await this.adapter.environmentList()).result
+  }
+
+  async environmentShow(input: { environment: string }): Promise<Record<string, unknown>> {
+    return (await this.adapter.environmentShow(input)).result
+  }
+
+  async profileStateExports(input: { profileId?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.profileStateExports(input)).result
+  }
+  // W2335 B2 T1 余量（19 条外部/GUI 只读）
+
+  async vmEnvDoctor(input: { path?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.vmEnvDoctor(input)).result
+  }
+  async tabProfileList(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.tabProfileList(input)).result
+  }
+  async tabProfileShow(input: { page: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    return (await this.adapter.tabProfileShow(input)).result
+  }
+  async pairDevices(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.pairDevices(input)).result
+  }
+  async search(input: { query: string; scope?: string; fresh?: boolean; limit?: number; cursor?: string; agent?: string; path?: string; since?: string; sort?: string; debug?: boolean; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    return (await this.adapter.search(input)).result
+  }
+  async environmentStatus(input: { environment: string }): Promise<Record<string, unknown>> {
+    return (await this.adapter.environmentStatus(input)).result
+  }
+  async workspaceCleanupPreview(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.workspaceCleanupPreview(input)).result
+  }
+  async workspaceCleanupReport(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.workspaceCleanupReport(input)).result
+  }
+  async referenceFind(input: { query: string; worktree?: string; repo?: string; includeArchived?: boolean; limit?: number; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    return (await this.adapter.referenceFind(input)).result
+  }
+  async referenceList(input: { worktree: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    return (await this.adapter.referenceList(input)).result
+  }
+  async pluginList(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.pluginList(input)).result
+  }
+  async pluginInspect(input: { path: string }): Promise<Record<string, unknown>> {
+    return (await this.adapter.pluginInspect(input)).result
+  }
+  async pluginValidate(input: { path: string }): Promise<Record<string, unknown>> {
+    return (await this.adapter.pluginValidate(input)).result
+  }
+  async pluginCatalogList(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.pluginCatalogList(input)).result
+  }
+  async pluginReleaseEntry(input: { dir: string }): Promise<Record<string, unknown>> {
+    return (await this.adapter.pluginReleaseEntry(input)).result
+  }
+  async speechOpenaiKeyStatus(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.speechOpenaiKeyStatus(input)).result
+  }
+  async botImportSources(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.botImportSources(input)).result
+  }
+  async botImportRead(input: { path: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    return (await this.adapter.botImportRead(input)).result
+  }
+  async botGoogleSetupShow(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.botGoogleSetupShow(input)).result
+  }
+
+}

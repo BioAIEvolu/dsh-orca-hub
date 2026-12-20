@@ -1,0 +1,14 @@
+﻿node_modules/
+*.log
+
+
+# W2329 test residue guard: ledger files never belong in the repo
+return-pending.jsonl
+
+# W2414: release hygiene — never commit local secrets or editor residue
+.env
+.env.*
+*.pem
+*.key
+.npmrc
+.DS_Store

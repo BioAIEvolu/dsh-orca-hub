@@ -1,0 +1,112 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createOrcaHub, type HubExternalEvent } from '../src/hub.ts'
+import type { OrcaSpawnInput, OrcaSpawnOutput } from '../src/orca-adapter.ts'
+import { createOrcaHubHandler, createDsBotPluginSpec } from '../src/index.ts'
+
+function scriptSpawn(script: Record<string, Partial<OrcaSpawnOutput>>) {
+  const calls: OrcaSpawnInput[] = []
+  const spawn = async (input: OrcaSpawnInput): Promise<OrcaSpawnOutput> => {
+    calls.push(input)
+    const argv = input.args.join(' ')
+    const hit = Object.entries(script).find(([key]) => argv.includes(key))
+    const out = hit?.[1] ?? { exitCode: 0, stdout: '{"ok":true,"result":{}}' }
+    return { exitCode: 0, stdout: '', stderr: '', ...out }
+  }
+  return { spawn, calls }
+}
+
+const baseEnv: NodeJS.ProcessEnv = { PATH: '', ORCA_CLI_PATH: 'D:/fake/orca.exe' }
+
+test('hub actions map to Orca and emit events only after success', async () => {
+  const events: HubExternalEvent[] = []
+  const { spawn, calls } = scriptSpawn({
+    'run-create': { stdout: '{"ok":true,"result":{"runId":"run_abc","objective":"goal"}}' },
+    'task-create': { stdout: '{"ok":true,"result":{"taskId":"task_1","status":"ready"}}' },
+    'worker-start': { stdout: '{"ok":true,"result":{"dispatchId":"ctx_1","taskId":"task_1","runId":"run_abc","state":"ready","agent":"codex","workspace":"wt1"}}' },
+  })
+  const hub = createOrcaHub({ env: baseEnv, from: 'term_x', spawn, onEvent: (e) => events.push(e) })
+  const handler = createOrcaHubHandler({ hub })
+  let res = await handler({ action: 'run-create', objective: 'goal' })
+  assert.equal(res.ok, true)
+  assert.equal((res.data as Record<string, unknown>).runId, 'run_abc')
+  res = await handler({ action: 'task-create', runId: 'run_abc', spec: 'do it', title: 'Do' })
+  assert.equal((res.data as Record<string, unknown>).taskId, 'task_1')
+  res = await handler({ action: 'worker-start', runId: 'run_abc', taskId: 'task_1', agent: 'codex', worktree: 'new-top-level', name: 'w1' })
+  assert.equal((res.data as Record<string, unknown>).dispatchId, 'ctx_1')
+  assert.deepEqual(events.map(e => e.kind), ['run-created', 'task-created', 'worker-started'])
+  assert.equal(calls.length, 3)
+})
+
+test('handler fails closed and returns structured errors', async () => {
+  const { spawn } = scriptSpawn({
+    'worker-start': { exitCode: 0, stdout: '{"ok":false,"error":{"code":"runtime_error","message":"agent not installed"}}' },
+  })
+  const hub = createOrcaHub({ env: baseEnv, from: 'term_x', spawn })
+  const handler = createOrcaHubHandler({ hub })
+  const res = await handler({ action: 'worker-start', taskId: 't1', agent: 'dsh' })
+  assert.equal(res.ok, false)
+  assert.equal((res.error as Record<string, unknown>).code, 'runtime-error')
+  const missing = await handler({ action: 'run-create' })
+  assert.equal(missing.ok, false)
+  assert.equal((missing.error as Record<string, unknown>).code, 'invalid-argument')
+})
+
+test('DS Bot plugin spec carries single-hub prompt and dsh_orca_hub tool prefix', () => {
+  const spec = createDsBotPluginSpec({})
+  assert.equal(spec.id, 'dsh-orca-hub')
+  assert.deepEqual(spec.toolPrefixes, ['dsh_orca_hub'])
+  assert.equal(spec.supportsPerBot, true)
+  assert.ok(spec.description.includes('Orca'))
+})
+test('hub fails closed when Orca omits the id', async () => {
+  const spawn = async () => ({ exitCode: 0, stdout: '{"ok":true,"result":{}}', stderr: '' })
+  const hub = createOrcaHub({ env: baseEnv, from: 'term_x', spawn })
+  await assert.rejects(() => hub.createRun('goal'), (e: unknown) => (e as { code?: string }).code === 'unparseable')
+  await assert.rejects(() => hub.createTask({ spec: 's' }), (e: unknown) => (e as { code?: string }).code === 'unparseable')
+  await assert.rejects(() => hub.startWorker({ taskId: 't', agent: 'codex' }), (e: unknown) => (e as { code?: string }).code === 'unparseable')
+})
+
+test('hub normalizes nested Orca envelopes for task and worker', async () => {
+  const { spawn } = scriptSpawn({
+    'task-create': { stdout: '{"ok":true,"result":{"task":{"id":"task_n","status":"ready","title":"N"}}}' },
+    'worker-start': { stdout: '{"ok":true,"result":{"dispatchId":"ctx_n","taskId":"task_n","runId":"run_n","state":"ready","agent":"kimi"}}' },
+  })
+  const hub = createOrcaHub({ env: baseEnv, from: 'term_x', spawn })
+  const task = await hub.createTask({ spec: 's', runId: 'run_n' })
+  assert.equal(task.taskId, 'task_n')
+  const worker = await hub.startWorker({ taskId: 'task_n', agent: 'kimi', runId: 'run_n' })
+  assert.equal(worker.dispatchId, 'ctx_n')
+  assert.equal(worker.agent, 'kimi')
+})
+test('gate-create fails closed when Orca omits the gate id', async () => {
+  const spawn = async () => ({ exitCode: 0, stdout: '{"ok":true,"result":{}}', stderr: '' })
+  const hub = createOrcaHub({ env: baseEnv, from: 'term_x', spawn })
+  await assert.rejects(() => hub.createGate({ taskId: 't', question: 'q' }), (e: unknown) => (e as { code?: string }).code === 'unparseable')
+})
+test('resolveSenderHandle reads the first Orca terminal handle; createSenderTerminal needs one', async () => {
+  const { spawn } = scriptSpawn({
+    'terminal list': { stdout: '{"ok":true,"result":{"terminals":[{"handle":"term_first"},{"handle":"term_second"}]}}' },
+    'terminal create': { stdout: '{"ok":true,"result":{"handle":"term_new"}}' },
+  })
+  const hub = createOrcaHub({ env: baseEnv, from: 'term_x', spawn })
+  assert.equal(await hub.resolveSenderHandle(), 'term_first')
+  assert.equal(await hub.createSenderTerminal({ title: 'chief' }), 'term_new')
+
+  const missing = createOrcaHub({ env: baseEnv, from: 'term_x', spawn: async () => ({ exitCode: 0, stdout: '{"ok":true,"result":{}}', stderr: '' }) })
+  await assert.rejects(() => missing.createSenderTerminal({}), (e: unknown) => (e as { code?: string }).code === 'unparseable')
+})
+
+test('terminal-list/terminal-create tool actions are wired', async () => {
+  const { spawn } = scriptSpawn({
+    'terminal list': { stdout: '{"ok":true,"result":{"terminals":[{"handle":"term_first"}]}}' },
+    'terminal create': { stdout: '{"ok":true,"result":{"handle":"term_new"}}' },
+  })
+  const hub = createOrcaHub({ env: baseEnv, from: 'term_x', spawn })
+  const handler = createOrcaHubHandler({ hub })
+  const listed = await handler({ action: 'terminal-list' })
+  assert.equal(listed.ok, true)
+  const created = await handler({ action: 'terminal-create', title: 'chief' })
+  assert.equal(created.ok, true)
+  assert.equal((created.data as Record<string, unknown>).handle ?? created.data, 'term_new')
+})

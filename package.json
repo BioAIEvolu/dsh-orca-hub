@@ -1,0 +1,42 @@
+{
+  "name": "dsh-orca-hub",
+  "version": "0.1.2",
+  "description": "DS Bot hub plugin for Orca: expose Orca runs, tasks, workers and multi-agent work via DS Bot tools and a DSH dsh_orca tool.",
+  "type": "module",
+  "license": "MIT",
+  "main": "lib/index.mjs",
+  "exports": {
+    ".": "./lib/index.mjs",
+    "./adapter": "./src/orca-adapter.ts",
+    "./client": "./src/hub.ts",
+    "./plugin-sdk": "./src/dsbot-plugin.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "src",
+    "cordis.patch.yml",
+    "README.md",
+    "docs"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --experimental-strip-types --test \"test/*.test.ts\"",
+    "lint": "node scripts/lint.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "esbuild": "^0.25.12",
+    "typescript": "^5.9.0"
+  }
+}

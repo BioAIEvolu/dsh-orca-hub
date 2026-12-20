@@ -1,0 +1,310 @@
+import type { OrcaRemoteTarget } from './orca-adapter-core.ts'
+import { OrcaHubCore } from './hub-core.ts'
+import { OrcaHubError } from './errors.ts'
+import type { OrcaAdapter } from './orca-adapter.ts'
+
+/**
+ * W2105/W2125/W2127 P1 surface methods (collaboration ledgered, reads plain).
+ * Split from hub.ts in W2129 to keep every file inside the 800-line budget.
+ */
+export class OrcaHubP1 extends OrcaHubCore {
+  async runCurrent(full?: boolean, remote?: OrcaRemoteTarget): Promise<Record<string, unknown>> {
+    return (await this.adapter.runCurrent(full, remote)).result
+  }
+
+  async sendMail(input: Parameters<OrcaAdapter['sendMail']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('mail-sent', { ...input }, () => this.adapter.sendMail(input))
+  }
+
+  async checkMail(input: Parameters<OrcaAdapter['checkMail']>[0]): Promise<Record<string, unknown>> {
+    // W2108: check consumes mail — ledger it.
+    const call = await this.adapter.checkMail(input)
+    // W2333: messages the Bot consumed here never re-deliver from the ledger
+    // (W2331 residue fix). Ledger absent → no-op.
+    // (W2331 residue fix). Ledger absent → no-op. W2337: keyed with the run id
+    // (the consume fence is per run) so watcher and Bot reads de-duplicate.
+    try { this.recordConsumedMessages?.(call.result, typeof input?.run === 'string' ? input.run : undefined) } catch { /* best-effort */ }
+    return await this.mutating('mail-checked', { ...input }, async () => call)
+  }
+
+
+  /**
+   * W2339 (W2338 blocker): the message-return watcher's own consume step.
+   * A default-mode check CONSUMES the batch in Orca (marks it read) — but it
+   * must NOT go through checkMail's "the Bot consumed it" ledger path: that
+   * flipped the pending records the watcher had just written into delivered
+   * (same dedup key after W2337), and return-pending came back empty. No
+   * ledger recording, no journal row — this is an internal mechanism, not an
+   * external effect of a Bot turn.
+   */
+  async consumeMailForReturn(input: Parameters<OrcaAdapter['checkMail']>[0]): Promise<Record<string, unknown>> {
+    const call = await this.adapter.checkMail(input)
+    return call.result
+  }
+
+  async askCoordinator(input: Parameters<OrcaAdapter['askCoordinator']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('asked', { ...input }, () => this.adapter.askCoordinator(input))
+  }
+
+  async replyMail(input: Parameters<OrcaAdapter['replyMail']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('mail-replied', { ...input }, () => this.adapter.replyMail(input))
+  }
+
+  async dispatchTask(input: Parameters<OrcaAdapter['dispatchTask']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('dispatched', { ...input }, () => this.adapter.dispatchTask(input))
+  }
+
+  async dispatchShow(input: Parameters<OrcaAdapter['dispatchShow']>[0]): Promise<Record<string, unknown>> {
+    return (await this.adapter.dispatchShow(input)).result
+  }
+
+  async brief(dispatchId: string, remote?: OrcaRemoteTarget): Promise<Record<string, unknown>> {
+    return (await this.adapter.brief(dispatchId, remote)).result
+  }
+
+  async workerList(input: Parameters<OrcaAdapter['workerList']>[0] = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.workerList(input)).result
+  }
+
+  async workerKeepOpen(dispatchId: string, remote?: OrcaRemoteTarget): Promise<Record<string, unknown>> {
+    return this.mutating('worker-kept-open', { dispatchId }, () => this.adapter.workerKeepOpen(dispatchId, remote))
+  }
+
+  async workerAbandon(dispatchId: string, remote?: OrcaRemoteTarget): Promise<Record<string, unknown>> {
+    return this.mutating('worker-abandoned', { dispatchId }, () => this.adapter.workerAbandon(dispatchId, remote))
+  }
+
+  async requestShow(requestId: string, remote?: OrcaRemoteTarget): Promise<Record<string, unknown>> {
+    return (await this.adapter.requestShow(requestId, remote)).result
+  }
+
+  async denyPrompt(input: Parameters<OrcaAdapter['denyPrompt']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('prompt-denied', { ...input }, () => this.adapter.denyPrompt(input))
+  }
+
+  async resetScope(scope: 'all' | 'tasks' | 'messages', remote?: OrcaRemoteTarget): Promise<Record<string, unknown>> {
+    return this.mutating('orchestration-reset', { scope }, () => this.adapter.resetScope(scope, remote))
+  }
+
+  async worktreeList(input: Parameters<OrcaAdapter['worktreeList']>[0] = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.worktreeList(input)).result
+  }
+
+  async worktreeCreate(input: Parameters<OrcaAdapter['worktreeCreate']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('worktree-created', { ...input }, () => this.adapter.worktreeCreate(input))
+  }
+
+  async worktreeShow(worktree: string): Promise<Record<string, unknown>> {
+    return (await this.adapter.worktreeShow(worktree)).result
+  }
+
+  async worktreeRm(input: Parameters<OrcaAdapter['worktreeRm']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('worktree-removed', { ...input }, () => this.adapter.worktreeRm(input))
+  }
+
+  async worktreePs(input: Parameters<OrcaAdapter['worktreePs']>[0] = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.worktreePs(input)).result
+  }
+
+  async terminalRead(input: Parameters<OrcaAdapter['terminalRead']>[0] = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.terminalRead(input)).result
+  }
+
+  async terminalSendText(input: Parameters<OrcaAdapter['terminalSendText']>[0]): Promise<Record<string, unknown>> {
+    // W2107: typing into a terminal is an external effect — ledger it.
+    return this.mutating('terminal-input', { ...input }, () => this.adapter.terminalSendText(input))
+  }
+
+  async terminalWaitFor(input: Parameters<OrcaAdapter['terminalWaitFor']>[0]): Promise<Record<string, unknown>> {
+    return (await this.adapter.terminalWaitFor(input)).result
+  }
+
+  async terminalCloseTarget(input: Parameters<OrcaAdapter['terminalCloseTarget']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('terminal-closed', { ...input }, () => this.adapter.terminalCloseTarget(input))
+  }
+
+  async agentInstalled(input: Parameters<OrcaAdapter['agentInstalled']>[0] = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.agentInstalled(input)).result
+  }
+
+  async agentModels(input: Parameters<OrcaAdapter['agentModels']>[0]): Promise<Record<string, unknown>> {
+    return (await this.adapter.agentModels(input)).result
+  }
+
+  async agentLaunch(input: Parameters<OrcaAdapter['agentLaunch']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('agent-launched', { ...input }, () => this.adapter.agentLaunch(input))
+  }
+
+  async agentList(input: Parameters<OrcaAdapter['agentList']>[0] = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.agentList(input)).result
+  }
+
+  async agentShow(sessionId: string): Promise<Record<string, unknown>> {
+    return (await this.adapter.agentShow(sessionId)).result
+  }
+
+  async agentRead(sessionId: string, limit?: number): Promise<Record<string, unknown>> {
+    return (await this.adapter.agentRead(sessionId, limit)).result
+  }
+
+  async agentSendText(input: Parameters<OrcaAdapter['agentSendText']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('agent-messaged', { ...input }, () => this.adapter.agentSendText(input))
+  }
+
+  async agentWaitTurn(input: Parameters<OrcaAdapter['agentWaitTurn']>[0]): Promise<Record<string, unknown>> {
+    return (await this.adapter.agentWaitTurn(input)).result
+  }
+
+  async fileDiff(input: Parameters<OrcaAdapter['fileDiff']>[0]): Promise<Record<string, unknown>> {
+    // W2108: file-diff opens a tab in Orca's UI — an external effect, ledger it.
+    return this.mutating('file-diff-opened', { ...input }, () => this.adapter.fileDiff(input))
+  }
+
+  /**
+   * W2107: shape the 462KB agent-context document into caller-sized views.
+   * Default: command names only. query: matching entries with full fields.
+   * detail: the whole document (large receipt — description warns).
+   */
+  /** W2125: allow a worker's prompt — Orca's own gate refusal surfaces fail-closed. */
+  async approvePrompt(input: Parameters<OrcaAdapter['approvePrompt']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('prompt-approved', { ...input }, () => this.adapter.approvePrompt(input))
+  }
+
+  async projectList(): Promise<Record<string, unknown>> {
+    return (await this.adapter.projectList()).result
+  }
+
+  async projectSetups(input: Parameters<OrcaAdapter['projectSetups']>[0] = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.projectSetups(input)).result
+  }
+
+  async projectSetupExistingFolder(input: Parameters<OrcaAdapter['projectSetupExistingFolder']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('project-imported', { ...input }, () => this.adapter.projectSetupExistingFolder(input))
+  }
+
+  async repoAdd(input: Parameters<OrcaAdapter['repoAdd']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('repo-added', { ...input }, () => this.adapter.repoAdd(input))
+  }
+
+  async repoList(): Promise<Record<string, unknown>> {
+    return (await this.adapter.repoList()).result
+  }
+
+  async repoShow(repoSelector: string): Promise<Record<string, unknown>> {
+    return (await this.adapter.repoShow(repoSelector)).result
+  }
+
+  async terminalShow(input: { terminal?: string } = {}): Promise<Record<string, unknown>> {
+    return (await this.adapter.terminalShow(input)).result
+  }
+
+  async terminalRename(input: { terminal: string; title?: string }): Promise<Record<string, unknown>> {
+    return this.mutating('terminal-renamed', { ...input }, () => this.adapter.terminalRename(input))
+  }
+
+  async terminalSetPaneTitle(input: { terminal: string; title: string }): Promise<Record<string, unknown>> {
+    return this.mutating('pane-renamed', { ...input }, () => this.adapter.terminalSetPaneTitle(input))
+  }
+
+  async terminalSplit(input: { terminal: string; direction?: string; command?: string; keepOpen?: boolean }): Promise<Record<string, unknown>> {
+    return this.mutating('terminal-split', { ...input }, () => this.adapter.terminalSplit(input))
+  }
+
+  async terminalSwitch(input: { terminal: string }): Promise<Record<string, unknown>> {
+    return this.mutating('terminal-switched', { ...input }, () => this.adapter.terminalSwitch(input))
+  }
+
+  async worktreeActivate(worktree: string): Promise<Record<string, unknown>> {
+    return this.mutating('worktree-activated', { worktree }, () => this.adapter.worktreeActivate(worktree))
+  }
+
+  async worktreeCurrent(): Promise<Record<string, unknown>> {
+    return (await this.adapter.worktreeCurrent()).result
+  }
+
+  async worktreeSet(input: { worktree: string; displayName?: string; issue?: string; pr?: string; linearIssue?: string; comment?: string; workspaceStatus?: string; unread?: boolean; read?: boolean }): Promise<Record<string, unknown>> {
+    return this.mutating('worktree-metadata-set', { ...input }, () => this.adapter.worktreeSet(input))
+  }
+
+  async agentHooksOn(): Promise<Record<string, unknown>> {
+    return this.mutating('agent-hooks-enabled', {}, () => this.adapter.agentHooksOn())
+  }
+
+  async agentHooksOff(): Promise<Record<string, unknown>> {
+    return this.mutating('agent-hooks-disabled', {}, () => this.adapter.agentHooksOff())
+  }
+
+  async agentHooksPrepareCodex(): Promise<Record<string, unknown>> {
+    return (await this.adapter.agentHooksPrepareCodex()).result
+  }
+
+  async agentHooksStatus(): Promise<Record<string, unknown>> {
+    return (await this.adapter.agentHooksStatus()).result
+  }
+
+  async fileOpen(input: { path: string; line?: number; column?: number; worktree?: string; focus?: boolean }): Promise<Record<string, unknown>> {
+    return this.mutating('file-opened', { ...input }, () => this.adapter.fileOpen(input))
+  }
+
+  async fileOpenChanged(input: { mode?: string; worktree?: string; focus?: boolean } = {}): Promise<Record<string, unknown>> {
+    return this.mutating('file-changed-opened', { ...input }, () => this.adapter.fileOpenChanged(input))
+  }
+
+  async projectSetupClone(input: { project: string; host: string; url: string; destination: string; folderName?: string; displayName?: string }): Promise<Record<string, unknown>> {
+    return this.mutating('project-setup-cloned', { ...input }, () => this.adapter.projectSetupClone(input))
+  }
+
+  async projectSetupCreate(input: { project: string; host: string; setupId?: string; path?: string; kind?: string; displayName?: string; worktreeBasePath?: string; gitUsername?: string; state?: string; method?: string }): Promise<Record<string, unknown>> {
+    return this.mutating('project-setup-created', { ...input }, () => this.adapter.projectSetupCreate(input))
+  }
+
+  async projectSetupDelete(input: { setupId: string; host?: string; force?: boolean }): Promise<Record<string, unknown>> {
+    return this.mutating('project-setup-deleted', { ...input }, () => this.adapter.projectSetupDelete(input))
+  }
+
+  async projectSetupUpdate(input: { setupId: string; host?: string; displayName?: string; path?: string; worktreeBasePath?: string; gitUsername?: string; kind?: string; state?: string; method?: string }): Promise<Record<string, unknown>> {
+    return this.mutating('project-setup-updated', { ...input }, () => this.adapter.projectSetupUpdate(input))
+  }
+
+  async repoHide(input: { repo: string; host?: string }): Promise<Record<string, unknown>> {
+    return this.mutating('repo-hidden', { ...input }, () => this.adapter.repoHide(input))
+  }
+
+  async repoUnhide(input: { repo: string; host?: string }): Promise<Record<string, unknown>> {
+    return this.mutating('repo-unhidden', { ...input }, () => this.adapter.repoUnhide(input))
+  }
+
+  async repoSearchRefs(input: { repo: string; query: string; limit?: number }): Promise<Record<string, unknown>> {
+    return (await this.adapter.repoSearchRefs(input)).result
+  }
+
+  async repoSetBaseRef(input: { repo: string; ref: string }): Promise<Record<string, unknown>> {
+    return this.mutating('repo-base-ref-set', { ...input }, () => this.adapter.repoSetBaseRef(input))
+  }
+
+  async repoSet(input: { repo: string; externalWorktreeVisibility?: string; browserProfile?: string }): Promise<Record<string, unknown>> {
+    return this.mutating('repo-visibility-set', { ...input }, () => this.adapter.repoSet(input))
+  }
+
+  async agentContext(input: { query?: string; detail?: boolean } = {}): Promise<Record<string, unknown>> {
+    // W2110: the full schema document is ~357K chars — detail without a query would
+    // dump it into the model context. Red-team ruling: detail requires query.
+    if (input.detail === true && (input.query === undefined || input.query.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'agent-context detail requires query — the full schema document is ~357K chars; use query to select entries, or omit detail for the command-name list')
+    }
+    const doc = (await this.adapter.agentContext()).result
+    const schemaVersion = typeof doc.schemaVersion === 'number' ? doc.schemaVersion : undefined
+    const commandCount = typeof doc.commandCount === 'number' ? doc.commandCount : undefined
+    const all = Array.isArray(doc.commands) ? (doc.commands as Array<Record<string, unknown>>) : []
+    if (input.query !== undefined && input.query.trim() !== '') {
+      const q = input.query.trim().toLowerCase()
+      const hits = all.filter((entry) => {
+        const hay = [entry.command, entry.summary, entry.usage].filter((v) => typeof v === 'string').join(' ').toLowerCase()
+        return hay.includes(q)
+      })
+      return { schemaVersion, commandCount, matchedCount: hits.length, query: input.query, commands: hits }
+    }
+    if (input.detail === true) return { schemaVersion, commandCount, commands: all }
+    return { schemaVersion, commandCount, commands: all.map((entry) => entry.command).filter((v): v is string => typeof v === 'string') }
+  }
+}

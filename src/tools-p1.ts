@@ -1,0 +1,438 @@
+import { type HubToolDeps, fail, requiredString, typedArg, remoteOf } from './tools-shared.ts'
+
+/**
+ * W2105/W2125/W2127 P1 branch table (verbs verified against Orca 1.4.312 help).
+ * Split from tools.ts in W2127 to respect the 800-line budget; the tools.ts
+ * switch falls through to this one when the action is a P1 action.
+ */
+export async function p1Switch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
+  switch (action) {
+        // ---- W2105 P1 branches (verbs verified against Orca 1.4.312 --help) ----
+        case 'run-current':
+          return { ok: true, action, data: await deps.hub.runCurrent(args.full === true, remoteOf(args)) }
+        case 'send':
+          if (args.on !== undefined && typeof args.on !== 'string') return fail('invalid-argument', 'send --on must be a string server selector (help: --on <server>), not a boolean')
+          return { ok: true, action, data: await deps.hub.sendMail({
+            subject: requiredString(args, 'subject'),
+            // W2107: recipient is mandatory — the CLI default for an omitted --to
+            // (worker→coordinator) is meaningless or self-directed for the chief.
+            to: requiredString(args, 'to'),
+            body: typeof args.body === 'string' ? args.body : undefined,
+            run: typeof args.runId === 'string' ? args.runId : undefined,
+            type: typeof args.type === 'string' ? args.type : undefined,
+            priority: typeof args.priority === 'string' ? args.priority : undefined,
+            threadId: typeof args.threadId === 'string' ? args.threadId : undefined,
+            payload: typeof args.payload === 'string' ? args.payload : undefined,
+            taskId: typeof args.taskId === 'string' ? args.taskId : undefined,
+            dispatchId: typeof args.dispatchId === 'string' ? args.dispatchId : undefined,
+            outcome: typeof args.outcome === 'string' ? args.outcome : undefined,
+            filesModified: typeof args.filesModified === 'string' ? args.filesModified : undefined,
+            reportPath: typeof args.reportPath === 'string' ? args.reportPath : undefined,
+            chat: typeof args.chat === 'string' ? args.chat : undefined,
+            item: typeof args.item === 'number' ? args.item : undefined,
+            on: typeof args.on === 'string' ? args.on : undefined,
+            onClient: typeof args.onClient === 'string' ? args.onClient : undefined,
+            for: typeof args.for === 'string' ? args.for : undefined,
+            ...remoteOf(args),
+          }) }
+        case 'check':
+          return { ok: true, action, data: await deps.hub.checkMail({
+            // W2110: default to the hub's own coordinator handle; explicit
+            // terminal still wins. Refuses only when neither exists.
+            terminal: typeof args.terminal === 'string' && args.terminal.trim() !== '' ? args.terminal : deps.hub.senderHandle,
+            run: typeof args.runId === 'string' ? args.runId : undefined,
+            ack: typeof args.ack === 'string' ? args.ack : undefined,
+            unread: args.unread === true,
+            peek: args.peek === true,
+            all: args.all === true,
+            types: typeof args.types === 'string' ? args.types : undefined,
+            wait: args.wait === true,
+            timeoutMs: typeof args.timeoutMs === 'number' ? args.timeoutMs : undefined,
+            retryRequest: typeof args.retryRequest === 'string' ? args.retryRequest : undefined,
+            ...remoteOf(args),
+          }) }
+        case 'ask':
+          return { ok: true, action, data: await deps.hub.askCoordinator({
+            question: typeof args.question === 'string' ? args.question : undefined,
+            resume: typeof args.resume === 'string' ? args.resume : undefined,
+            // W2107: mandatory target — omitting it would ask our own coordinator (ourselves).
+            to: requiredString(args, 'to'),
+            run: typeof args.runId === 'string' ? args.runId : undefined,
+            options: typeof args.options === 'string' ? args.options : (Array.isArray(args.options) ? args.options.map(String).join(',') : undefined),
+            wait: args.wait === true,
+            timeoutMs: typeof args.timeoutMs === 'number' ? args.timeoutMs : undefined,
+            ...remoteOf(args),
+          }) }
+        case 'reply':
+          return { ok: true, action, data: await deps.hub.replyMail({
+            id: requiredString(args, 'messageId'),
+            body: requiredString(args, 'body'),
+            run: typeof args.runId === 'string' ? args.runId : undefined,
+            ...remoteOf(args),
+          }) }
+        case 'deny':
+          return { ok: true, action, data: await deps.hub.denyPrompt({
+            dispatchId: requiredString(args, 'dispatchId'),
+            approvalId: requiredString(args, 'approvalId'),
+            reason: requiredString(args, 'reason'),
+            ...remoteOf(args),
+          }) }
+        case 'dispatch':
+          return { ok: true, action, data: await deps.hub.dispatchTask({
+            taskId: requiredString(args, 'taskId'),
+            to: requiredString(args, 'to'),
+            run: typeof args.runId === 'string' ? args.runId : undefined,
+            inject: args.inject === true,
+            dryRun: args.dryRun === true,
+            returnPreamble: args.returnPreamble === true,
+            ...remoteOf(args),
+          }) }
+        case 'dispatch-show':
+          return { ok: true, action, data: await deps.hub.dispatchShow({
+            taskId: requiredString(args, 'taskId'),
+            preamble: args.preamble === true,
+            ...remoteOf(args),
+          }) }
+        case 'brief':
+          return { ok: true, action, data: await deps.hub.brief(requiredString(args, 'dispatchId'), remoteOf(args)) }
+        case 'worker-list':
+          return { ok: true, action, data: await deps.hub.workerList({
+            run: typeof args.runId === 'string' ? args.runId : undefined,
+            terminalState: typeof args.terminalState === 'string' ? args.terminalState : undefined,
+            includeRemote: args.includeRemote === true,
+            cursor: typeof args.cursor === 'string' ? args.cursor : undefined,
+            limit: typeof args.limit === 'number' ? args.limit : undefined,
+            ...remoteOf(args),
+          }) }
+        case 'worker-keep-open':
+          return { ok: true, action, data: await deps.hub.workerKeepOpen(requiredString(args, 'dispatchId'), remoteOf(args)) }
+        case 'worker-abandon':
+          return { ok: true, action, data: await deps.hub.workerAbandon(requiredString(args, 'dispatchId'), remoteOf(args)) }
+        case 'request-show':
+          return { ok: true, action, data: await deps.hub.requestShow(requiredString(args, 'requestId'), remoteOf(args)) }
+        case 'reset': {
+          const scope = requiredString(args, 'scope') as 'all' | 'tasks' | 'messages'
+          // W2110: every reset scope is a global wipe in the CLI (no --run scoping
+          // exists) — require an explicit second confirmation for all of them.
+          if (args.confirm !== true) {
+            return fail('invalid-argument', `reset scope=${scope} wipes Orca orchestration state for that scope globally (the CLI has no run-level scoping) — pass confirm:true to proceed`)
+          }
+          return { ok: true, action, data: await deps.hub.resetScope(scope, remoteOf(args)) }
+        }
+        case 'worktree-list':
+          return { ok: true, action, data: await deps.hub.worktreeList({
+            repo: typeof args.repo === 'string' ? args.repo : undefined,
+            limit: typeof args.limit === 'number' ? args.limit : undefined,
+          }) }
+        case 'worktree-create':
+          return { ok: true, action, data: await deps.hub.worktreeCreate({
+            name: requiredString(args, 'name'),
+            repo: typeof args.repo === 'string' ? args.repo : undefined,
+            project: typeof args.project === 'string' ? args.project : undefined,
+            agent: typeof args.agent === 'string' ? args.agent : undefined,
+            prompt: typeof args.prompt === 'string' ? args.prompt : undefined,
+            model: typeof args.model === 'string' ? args.model : undefined,
+            effort: typeof args.effort === 'string' ? args.effort : undefined,
+            surface: typeof args.surface === 'string' ? args.surface : undefined,
+            setup: typeof args.setup === 'string' ? args.setup : undefined,
+            baseBranch: typeof args.baseBranch === 'string' ? args.baseBranch : undefined,
+            activate: args.activate === true,
+          }) }
+        case 'worktree-show':
+          return { ok: true, action, data: await deps.hub.worktreeShow(requiredString(args, 'worktree')) }
+        case 'worktree-rm':
+          if (args.force === true && args.confirm !== true) {
+            return fail('invalid-argument', 'worktree-rm --force discards uncommitted and untracked work (DESTRUCTIVE) — pass confirm:true to proceed, or commit/stash first')
+          }
+          return { ok: true, action, data: await deps.hub.worktreeRm({
+            worktree: requiredString(args, 'worktree'),
+            force: args.force === true,
+            deleteBranch: args.deleteBranch === true,
+            runHooks: args.runHooks === true,
+          }) }
+        case 'worktree-ps':
+          return { ok: true, action, data: await deps.hub.worktreePs({
+            since: typeof args.since === 'string' ? args.since : undefined,
+            limit: typeof args.limit === 'number' ? args.limit : undefined,
+            agentWait: args.agentWait === true,
+          }) }
+        case 'terminal-read':
+          return { ok: true, action, data: await deps.hub.terminalRead({
+            // W2108 B5: explicit target required (CLI default reads the active terminal).
+            terminal: requiredString(args, 'terminal'),
+            // W2107: the CLI --cursor here is a line number — a dedicated number-typed
+            // parameter (lineCursor) replaces the silently-dropped string cursor.
+            cursor: typeof args.lineCursor === 'number' ? args.lineCursor : undefined,
+            limit: typeof args.limit === 'number' ? args.limit : undefined,
+            screen: args.screen === true,
+          }) }
+        case 'terminal-send':
+          return { ok: true, action, data: await deps.hub.terminalSendText({
+            // W2107: mandatory handle — the CLI default (active terminal in the current
+            // worktree) is an unsafe implicit target for a headless chief.
+            terminal: requiredString(args, 'terminal'),
+            text: typeof args.text === 'string' ? args.text : undefined,
+            enter: args.enter === true,
+            interrupt: args.interrupt === true,
+            waitSubmit: typeof args.waitSubmit === 'number' ? args.waitSubmit : undefined,
+          }) }
+        case 'terminal-wait':
+          return { ok: true, action, data: await deps.hub.terminalWaitFor({
+            // W2108 B5: explicit target required.
+            terminal: requiredString(args, 'terminal'),
+            waitFor: requiredString(args, 'waitFor') as 'exit' | 'tui-idle',
+            timeoutMs: typeof args.timeoutMs === 'number' ? args.timeoutMs : undefined,
+          }) }
+        case 'terminal-close':
+          if (typeof args.worktree === 'string' && args.all === true && args.confirm !== true) {
+            return fail('invalid-argument', 'terminal-close with --worktree + --all closes EVERY terminal in that worktree (DESTRUCTIVE) — pass confirm:true to proceed, or close terminals one by one')
+          }
+          return { ok: true, action, data: await deps.hub.terminalCloseTarget({
+            terminal: typeof args.terminal === 'string' ? args.terminal : undefined,
+            // W2187 建议3：tab 在本动作只收布尔——字符串分支（sheets 的标签名）显式拒绝
+            tab: typedArg<boolean>(args, 'tab', 'boolean', action) === true,
+            worktree: typeof args.worktree === 'string' ? args.worktree : undefined,
+            all: args.all === true,
+          }) }
+        case 'agent-installed':
+          return { ok: true, action, data: await deps.hub.agentInstalled({
+            worktree: typeof args.worktree === 'string' ? args.worktree : undefined,
+          }) }
+        case 'agent-models':
+          return { ok: true, action, data: await deps.hub.agentModels({
+            agent: requiredString(args, 'agent'),
+            worktree: typeof args.worktree === 'string' ? args.worktree : undefined,
+          }) }
+        case 'agent-launch':
+          return { ok: true, action, data: await deps.hub.agentLaunch({
+            agent: requiredString(args, 'agent'),
+            // W2108 B5: red-team ruling — the CLI default lands where the chief did not choose.
+            worktree: requiredString(args, 'worktree'),
+            prompt: typeof args.prompt === 'string' ? args.prompt : undefined,
+            model: typeof args.model === 'string' ? args.model : undefined,
+            effort: typeof args.effort === 'string' ? args.effort : undefined,
+            surface: typeof args.surface === 'string' ? args.surface : undefined,
+          }) }
+        case 'agent-list':
+          return { ok: true, action, data: await deps.hub.agentList({
+            worktree: typeof args.worktree === 'string' ? args.worktree : undefined,
+            state: typeof args.state === 'string' ? args.state : undefined,
+          }) }
+        case 'agent-show':
+          return { ok: true, action, data: await deps.hub.agentShow(requiredString(args, 'sessionId')) }
+        case 'agent-read':
+          return { ok: true, action, data: await deps.hub.agentRead(requiredString(args, 'sessionId'), typeof args.limit === 'number' ? args.limit : undefined) }
+        case 'agent-send':
+          return { ok: true, action, data: await deps.hub.agentSendText({
+            sessionId: requiredString(args, 'sessionId'),
+            text: requiredString(args, 'text'),
+            now: args.now === true,
+          }) }
+        case 'agent-wait':
+          return { ok: true, action, data: await deps.hub.agentWaitTurn({
+            requestId: requiredString(args, 'requestId'),
+            timeoutSeconds: typeof args.timeoutSeconds === 'number' ? args.timeoutSeconds : undefined,
+          }) }
+        case 'file-diff':
+          return { ok: true, action, data: await deps.hub.fileDiff({
+            path: requiredString(args, 'path'),
+            staged: args.staged === true,
+            worktree: typeof args.worktree === 'string' ? args.worktree : undefined,
+          }) }
+        case 'agent-context':
+          return { ok: true, action, data: await deps.hub.agentContext({
+            query: typeof args.query === 'string' ? args.query : undefined,
+            detail: args.detail === true,
+          }) }
+        // ---- W2125 P1 branches ----
+        case 'approve':
+          // W2125: allowing a permission prompt is a write — needs the user's
+          // explicit confirmation AND the hub handle; Orca's own gate (Let
+          // coordinators approve) refuses fail-closed when it is off, and the
+          // user's Allow/Deny answer at the Orca side always wins.
+          if (args.confirm !== true) {
+            return fail('invalid-argument', 'approve allows a worker permission prompt (write) — pass confirm:true to proceed; note Orca refuses unless "Let coordinators approve worker permission prompts" is enabled, and the user still sees Allow/Deny (first answer wins)')
+          }
+          return { ok: true, action, data: await deps.hub.approvePrompt({
+            dispatchId: requiredString(args, 'dispatchId'),
+            approvalId: requiredString(args, 'approvalId'),
+            reason: requiredString(args, 'reason'),
+            ...remoteOf(args),
+          }) }
+        case 'project-list':
+          return { ok: true, action, data: await deps.hub.projectList() }
+        case 'project-setups':
+          return { ok: true, action, data: await deps.hub.projectSetups({
+            project: typeof args.project === 'string' ? args.project : undefined,
+            host: typeof args.host === 'string' ? args.host : undefined,
+          }) }
+        case 'project-setup-existing-folder':
+          return { ok: true, action, data: await deps.hub.projectSetupExistingFolder({
+            project: requiredString(args, 'project'),
+            host: requiredString(args, 'host'),
+            path: requiredString(args, 'path'),
+            kind: typeof args.kind === 'string' ? args.kind : undefined,
+            displayName: typeof args.displayName === 'string' ? args.displayName : undefined,
+          }) }
+        case 'repo-add':
+          return { ok: true, action, data: await deps.hub.repoAdd({
+            path: requiredString(args, 'path'),
+            kind: typeof args.kind === 'string' ? args.kind : undefined,
+          }) }
+        case 'repo-list':
+          return { ok: true, action, data: await deps.hub.repoList() }
+        case 'repo-show':
+          return { ok: true, action, data: await deps.hub.repoShow(requiredString(args, 'repo')) }
+        // ---- W2127 B2 branches ----
+        case 'terminal-show':
+          return { ok: true, action, data: await deps.hub.terminalShow({ terminal: requiredString(args, 'terminal') }) }
+        case 'terminal-rename':
+          return { ok: true, action, data: await deps.hub.terminalRename({
+            terminal: requiredString(args, 'terminal'),
+            title: typeof args.title === 'string' ? args.title : undefined,
+          }) }
+        case 'terminal-set-pane-title':
+          return { ok: true, action, data: await deps.hub.terminalSetPaneTitle({
+            terminal: requiredString(args, 'terminal'),
+            title: requiredString(args, 'title'),
+          }) }
+        case 'terminal-split':
+          // W2129: splitting with a command RUNS that command in a new pane —
+          // an execution effect, same class as terminal-send. Strict === true:
+          // "true"/1/"1"/objects must all be refused.
+          if (typeof args.command === 'string' && args.command.trim() !== '' && args.confirm !== true) {
+            return fail('invalid-argument', 'terminal-split --command executes the command in a new pane (execution effect) — pass confirm:true (boolean) to proceed, or split without --command')
+          }
+          return { ok: true, action, data: await deps.hub.terminalSplit({
+            terminal: requiredString(args, 'terminal'),
+            direction: typeof args.direction === 'string' ? args.direction : undefined,
+            command: typeof args.command === 'string' ? args.command : undefined,
+            keepOpen: args.keepOpen === true,
+          }) }
+        case 'terminal-switch':
+          // Orca's own note: agents should run this only when the user asked to switch.
+          return { ok: true, action, data: await deps.hub.terminalSwitch({ terminal: requiredString(args, 'terminal') }) }
+        case 'worktree-activate':
+          return { ok: true, action, data: await deps.hub.worktreeActivate(requiredString(args, 'worktree')) }
+        case 'worktree-current':
+          return { ok: true, action, data: await deps.hub.worktreeCurrent() }
+        case 'worktree-set':
+          return { ok: true, action, data: await deps.hub.worktreeSet({
+            worktree: requiredString(args, 'worktree'),
+            displayName: typeof args.displayName === 'string' ? args.displayName : undefined,
+            issue: typeof args.issue === 'string' ? args.issue : undefined,
+            pr: typeof args.pr === 'string' ? args.pr : undefined,
+            linearIssue: typeof args.linearIssue === 'string' ? args.linearIssue : undefined,
+            comment: typeof args.comment === 'string' ? args.comment : undefined,
+            workspaceStatus: typeof args.workspaceStatus === 'string' ? args.workspaceStatus : undefined,
+            unread: args.unread === true,
+            read: args.read === true,
+          }) }
+        case 'agent-hooks-on':
+          // W2129: turns agent hooks on for the whole Orca host — confirm required.
+          if (args.confirm !== true) {
+            return fail('invalid-argument', 'agent-hooks-on changes global agent hooks state (write) — pass confirm:true to proceed')
+          }
+          return { ok: true, action, data: await deps.hub.agentHooksOn() }
+        case 'agent-hooks-off':
+          // W2129: turns agent hooks off for the whole Orca host — confirm required.
+          if (args.confirm !== true) {
+            return fail('invalid-argument', 'agent-hooks-off changes global agent hooks state (write) — pass confirm:true to proceed')
+          }
+          return { ok: true, action, data: await deps.hub.agentHooksOff() }
+        case 'agent-hooks-prepare-codex':
+          return { ok: true, action, data: await deps.hub.agentHooksPrepareCodex() }
+        case 'agent-hooks-status':
+          return { ok: true, action, data: await deps.hub.agentHooksStatus() }
+        case 'file-open':
+          return { ok: true, action, data: await deps.hub.fileOpen({
+            path: requiredString(args, 'path'),
+            line: typeof args.line === 'number' ? args.line : undefined,
+            column: typeof args.column === 'number' ? args.column : undefined,
+            worktree: typeof args.worktree === 'string' ? args.worktree : undefined,
+            focus: args.focus === true,
+          }) }
+        case 'file-open-changed':
+          return { ok: true, action, data: await deps.hub.fileOpenChanged({
+            mode: typeof args.mode === 'string' ? args.mode : undefined,
+            worktree: typeof args.worktree === 'string' ? args.worktree : undefined,
+            focus: args.focus === true,
+          }) }
+        case 'project-setup-clone':
+          // W2129: cloning writes a repository to the host filesystem — confirm required.
+          if (args.confirm !== true) {
+            return fail('invalid-argument', 'project-setup-clone clones a repository to the host path (write) — pass confirm:true to proceed')
+          }
+          return { ok: true, action, data: await deps.hub.projectSetupClone({
+            project: requiredString(args, 'project'),
+            host: requiredString(args, 'host'),
+            url: requiredString(args, 'url'),
+            destination: requiredString(args, 'destination'),
+            folderName: typeof args.folderName === 'string' ? args.folderName : undefined,
+            displayName: typeof args.displayName === 'string' ? args.displayName : undefined,
+          }) }
+        case 'project-setup-create':
+          return { ok: true, action, data: await deps.hub.projectSetupCreate({
+            project: requiredString(args, 'project'),
+            host: requiredString(args, 'host'),
+            setupId: typeof args.setupId === 'string' ? args.setupId : undefined,
+            path: typeof args.path === 'string' ? args.path : undefined,
+            kind: typeof args.kind === 'string' ? args.kind : undefined,
+            displayName: typeof args.displayName === 'string' ? args.displayName : undefined,
+            worktreeBasePath: typeof args.worktreeBasePath === 'string' ? args.worktreeBasePath : undefined,
+            gitUsername: typeof args.gitUsername === 'string' ? args.gitUsername : undefined,
+            state: typeof args.state === 'string' ? args.state : undefined,
+            method: typeof args.method === 'string' ? args.method : undefined,
+          }) }
+        case 'project-setup-delete':
+          if (args.force === true && args.confirm !== true) {
+            return fail('invalid-argument', 'project-setup-delete --force discards the setup record (DESTRUCTIVE) — pass confirm:true to proceed')
+          }
+          return { ok: true, action, data: await deps.hub.projectSetupDelete({
+            setupId: requiredString(args, 'setupId'),
+            host: typeof args.host === 'string' ? args.host : undefined,
+            force: args.force === true,
+          }) }
+        case 'project-setup-update':
+          return { ok: true, action, data: await deps.hub.projectSetupUpdate({
+            setupId: requiredString(args, 'setupId'),
+            host: typeof args.host === 'string' ? args.host : undefined,
+            displayName: typeof args.displayName === 'string' ? args.displayName : undefined,
+            path: typeof args.path === 'string' ? args.path : undefined,
+            worktreeBasePath: typeof args.worktreeBasePath === 'string' ? args.worktreeBasePath : undefined,
+            gitUsername: typeof args.gitUsername === 'string' ? args.gitUsername : undefined,
+            kind: typeof args.kind === 'string' ? args.kind : undefined,
+            state: typeof args.state === 'string' ? args.state : undefined,
+            method: typeof args.method === 'string' ? args.method : undefined,
+          }) }
+        case 'repo-hide':
+          return { ok: true, action, data: await deps.hub.repoHide({
+            repo: requiredString(args, 'repo'),
+            host: typeof args.host === 'string' ? args.host : undefined,
+          }) }
+        case 'repo-unhide':
+          return { ok: true, action, data: await deps.hub.repoUnhide({
+            repo: requiredString(args, 'repo'),
+            host: typeof args.host === 'string' ? args.host : undefined,
+          }) }
+        case 'repo-search-refs':
+          return { ok: true, action, data: await deps.hub.repoSearchRefs({
+            repo: requiredString(args, 'repo'),
+            query: requiredString(args, 'query'),
+            limit: typeof args.limit === 'number' ? args.limit : undefined,
+          }) }
+        case 'repo-set-base-ref':
+          return { ok: true, action, data: await deps.hub.repoSetBaseRef({
+            repo: requiredString(args, 'repo'),
+            ref: requiredString(args, 'ref'),
+          }) }
+        case 'repo-set':
+          return { ok: true, action, data: await deps.hub.repoSet({
+            repo: requiredString(args, 'repo'),
+            externalWorktreeVisibility: typeof args.externalWorktreeVisibility === 'string' ? args.externalWorktreeVisibility : undefined,
+            browserProfile: typeof args.browserProfile === 'string' ? args.browserProfile : undefined,
+          }) }
+    default:
+      return undefined
+  }
+}
