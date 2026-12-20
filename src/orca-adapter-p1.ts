@@ -574,6 +574,18 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('host-name', flags)
   }
 
+  async tabProfileCreate(input: { label: string; scope?: 'isolated' | 'imported' }): Promise<OrcaCall> {
+    if (typeof input.label !== 'string' || input.label.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'tab-profile-create requires a non-empty label string')
+    }
+    if (input.scope !== undefined && input.scope !== 'isolated' && input.scope !== 'imported') {
+      throw new OrcaHubError('invalid-argument', 'tab-profile-create scope must be isolated or imported')
+    }
+    const flags: string[] = ['create', '--label', input.label]
+    if (input.scope !== undefined) flags.push('--scope', input.scope)
+    return this.call('tab-profile-create', flags)
+  }
+
   async terminalSetPaneTitle(input: { terminal?: string; title?: string }): Promise<OrcaCall> {
     if (!input.terminal || input.terminal.trim() === '') throw new OrcaHubError('invalid-argument', "terminal-set-pane-title requires --terminal")
     if (input.title === undefined || input.title === '') throw new OrcaHubError('invalid-argument', 'terminal-set-pane-title requires --title')

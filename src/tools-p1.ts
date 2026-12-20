@@ -433,6 +433,12 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           if (!isAllowedWriteRoot(args.dir)) return fail('policy-denied', 'plugin-types dir must be inside an authorized workspace root (Orca workspaces, the current workspace, the temp dir, or ORCA_ALLOWED_OUTPUT_ROOTS); got ' + args.dir)
           return { ok: true, action, data: await deps.hub.pluginTypes({ dir: args.dir }) }
         }
+        case 'tab-profile-create': {
+          if (args.confirm !== true) return fail('invalid-argument', 'tab-profile-create creates a browser session profile (write) — pass confirm:true to proceed')
+          if (typeof args.label !== 'string' || args.label.trim() === '') return fail('invalid-argument', 'tab-profile-create requires a non-empty label string')
+          if (args.scope !== undefined && args.scope !== 'isolated' && args.scope !== 'imported') return fail('invalid-argument', 'tab-profile-create scope must be isolated or imported')
+          return { ok: true, action, data: await deps.hub.tabProfileCreate({ label: args.label, scope: args.scope as 'isolated' | 'imported' | undefined }) }
+        }
         case 'reload': {
           if (args.confirm !== true) return fail('invalid-argument', 'reload refreshes the active browser tab (may replay page scripts/requests) — pass confirm:true to proceed')
           const worktree = args.worktree

@@ -355,6 +355,7 @@ export const ORCA_VERBS = {
   'vm-env-doctor': { group: 'vm', verb: 'env' },
   'tab-profile-list': { group: 'tab', verb: 'profile' },
   'tab-profile-show': { group: 'tab', verb: 'profile' },
+  'tab-profile-create': { group: 'tab', verb: 'profile' },
   'pair-devices': { group: 'pair', verb: 'devices' },
   'search': { group: null, direct: true },
   'environment-status': { group: 'environment', verb: 'status' },

@@ -333,6 +333,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'vm-env-doctor': ['path'],
   'tab-profile-list': ['environment', 'pairingCode'],
   'tab-profile-show': ['environment', 'page', 'pairingCode', 'worktree'],
+  'tab-profile-create': ['confirm', 'label', 'scope'],
   'pair-devices': ['environment', 'pairingCode'],
   'search': ['agent', 'cursor', 'debug', 'environment', 'fresh', 'limit', 'pairingCode', 'path', 'query', 'scope', 'since', 'sort'],
   'environment-status': ['environment'],
