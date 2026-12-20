@@ -110,3 +110,21 @@ test('terminal-list/terminal-create tool actions are wired', async () => {
   assert.equal(created.ok, true)
   assert.equal((created.data as Record<string, unknown>).handle ?? created.data, 'term_new')
 })
+
+test('W2420 defect 3: worker spec carries the ORCA_TERMINAL_HANDLE hygiene line (idempotent)', async () => {
+  const { spawn, calls } = scriptSpawn({
+    'worker-start': { stdout: '{"ok":true,"result":{"dispatchId":"ctx_h","taskId":"task_h","state":"ready","agent":"codex"}}' },
+  })
+  const hub = createOrcaHub({ env: baseEnv, from: 'term_x', spawn })
+  await hub.startWorker({ taskId: 'task_h', agent: 'codex', spec: '实现某功能并跑测试' })
+  const specCall = calls.find((c) => c.args.join(' ').includes('worker-start'))!
+  const specIdx = specCall.args.indexOf('--spec')
+  const spec = specCall.args[specIdx + 1]
+  assert.ok(spec.includes('unset ORCA_TERMINAL_HANDLE'), 'W2420: the hygiene line tells the worker to clear the inherited variable')
+  assert.ok(spec.includes('Remove-Item Env:ORCA_TERMINAL_HANDLE'), 'PowerShell variant included')
+  // idempotent: a spec that already mentions the variable is passed through untouched
+  await hub.startWorker({ taskId: 'task_h2', agent: 'codex', spec: '自定义说明（已含 ORCA_TERMINAL_HANDLE 处理）' })
+  const spec2Idx = calls.find((c) => c.args.join(' ').includes('task_h2'))!.args.indexOf('--spec')
+  const spec2 = calls.find((c) => c.args.join(' ').includes('task_h2'))!.args[spec2Idx + 1]
+  assert.equal(spec2.includes('环境卫生（固定追加）'), false, 'no duplicate hygiene line when the caller already handles it')
+})

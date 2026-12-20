@@ -26,6 +26,10 @@ export interface OrcaAdapterOptions {
    * async ensure path (ensureSender/ensureSenderHandle). Sender verbs themselves validate
    * ON FAILURE (stable_pane_required → invalidate + retry once) — zero happy-path cost. */
   senderVerifyThrottleMs?: number
+  /** W2420: default worker-start --base-branch to the cwd's CURRENT git branch for
+   * new-child/new-top-level worktrees (W2402: new worktrees defaulted to the repo's
+   * default branch). Default true; set false to keep the CLI default. */
+  workerBaseBranchAuto?: boolean
   /** Explicit Orca CLI path. Resolution falls back to source/orca, PATH and the Windows default install. */
   binary?: string
   /** Test injection; production uses node:child_process.spawn with shell:false. */
@@ -331,6 +335,28 @@ export class OrcaAdapterCore {
     this.autoFromCheckedAt = 0
   }
 
+  /** W2420 (W2402 finding 1): the CURRENT branch of the git checkout at the cwd —
+   * used to default worker-start --base-branch for new worktrees. Best-effort:
+   * any failure (no git, not a checkout, timeout) returns undefined and the CLI
+   * default applies. Runs through defaultSpawn (a REAL git subprocess — it probes
+   * the machine, not the Orca fake), only when a new worktree is requested and
+   * workerBaseBranchAuto is not disabled. */
+  protected async currentGitBranch(): Promise<string | undefined> {
+    if (this.options.workerBaseBranchAuto === false) return undefined
+    const cwd = this.options.cwd ?? (this.options.env?.ORCA_CWD?.trim() || process.cwd())
+    const env = { ...process.env, ...this.options.env }
+    try {
+      const output = await defaultSpawn({ args: ['git', '-C', cwd, 'rev-parse', '--abbrev-ref', 'HEAD'], cwd, env, timeoutMs: 5_000 })
+      if (output.exitCode !== 0) return undefined
+      const branch = output.stdout.trim()
+      // a git branch/ref name: letters/digits start, then word chars . / - _; 'HEAD' is not a branch
+      if (branch === '' || branch === 'HEAD' || !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(branch)) return undefined
+      return branch
+    } catch {
+      return undefined
+    }
+  }
+
   /** W2401: does this error mean the coordinator handle lost its terminal? */
   private isStaleSenderFailure(error: unknown): boolean {
     const message = error instanceof Error ? error.message : String(error ?? '')
@@ -540,6 +566,17 @@ export class OrcaAdapterCore {
     if (input.item !== undefined && (!Number.isInteger(input.item) || input.item < 1)) throw new OrcaHubError('invalid-argument', 'worker-start --item must be an integer ≥ 1 (got ' + input.item + ')')
     if (input.item !== undefined && input.on !== undefined) throw new OrcaHubError('invalid-argument', 'worker-start --item cannot be combined with --on (help Notes)')
     if (input.retryOf !== undefined && !input.task) throw new OrcaHubError('invalid-argument', 'worker-start --retry-of needs --task naming the failed Task (help Notes: --spec creates a new one)')
+    // W2420 (W2402 finding 1): a NEW worktree (new-child/new-top-level) is created
+    // from the repo's DEFAULT branch when --base-branch is omitted — the W2402
+    // pilot got a master-based worktree instead of the working branch and the
+    // worker adapted to the wrong layout. When the caller did not pin a base and
+    // the cwd is inside a git checkout, default --base-branch to the CURRENT
+    // branch (one best-effort git call; any failure falls back to the CLI default).
+    const createsWorktree = input.worktree === 'new-child' || input.worktree === 'new-top-level'
+    let baseBranch = input.baseBranch
+    if (createsWorktree && !baseBranch) {
+      baseBranch = await this.currentGitBranch()
+    }
     const flags: string[] = []
     if (input.task) flags.push('--task', input.task)
     if (input.spec) flags.push('--spec', input.spec)
@@ -550,7 +587,7 @@ export class OrcaAdapterCore {
     if (input.worktree) flags.push('--worktree', input.worktree)
     if (input.name) flags.push('--name', input.name)
     if (input.repo) flags.push('--repo', input.repo)
-    if (input.baseBranch) flags.push('--base-branch', input.baseBranch)
+    if (baseBranch) flags.push('--base-branch', baseBranch)
     if (input.displayName) flags.push('--display-name', input.displayName)
     if (input.taskTitle) flags.push('--task-title', input.taskTitle)
     if (input.deps) flags.push('--deps', input.deps)

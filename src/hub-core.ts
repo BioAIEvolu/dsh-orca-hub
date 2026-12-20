@@ -290,6 +290,14 @@ export class OrcaHubCore {
   }): Promise<Record<string, unknown>> {
     if (!input.agent || input.agent.trim() === '') throw new OrcaHubError('no-agent', 'startWorker requires agent')
     if (!input.taskId && !input.spec) throw new OrcaHubError('invalid-argument', 'startWorker requires taskId or spec')
+    // W2420 (W2402 finding 2): the worker shell inherits the coordinator's env —
+    // ORCA_TERMINAL_HANDLE in the worker made unrelated sender tests fail (T2-2/T2-4).
+    // Append a fixed hygiene line to the spec unless the caller already handles it;
+    // idempotent (skipped when the spec already mentions the variable).
+    let spec = input.spec
+    if (typeof spec === 'string' && spec.trim() !== '' && !spec.includes('ORCA_TERMINAL_HANDLE')) {
+      spec = spec + '\n\n[环境卫生（固定追加）] 运行任何测试或脚本前先执行：unset ORCA_TERMINAL_HANDLE（PowerShell：Remove-Item Env:ORCA_TERMINAL_HANDLE -ErrorAction SilentlyContinue）。worker 壳会继承协调者的该变量，不清空会让与您无关的 sender 测试失败。'
+    }
     const deps = Array.isArray(input.deps) ? JSON.stringify(input.deps) : input.deps
     this.emitPlan('worker-started', { runId: input.runId, taskId: input.taskId, agent: input.agent, name: input.name })
     let call: OrcaCall
@@ -297,7 +305,7 @@ export class OrcaHubCore {
     let worker: Record<string, unknown> | undefined
     try {
       call = await this.adapter.workerStart({
-      run: input.runId, task: input.taskId, spec: input.spec, agent: input.agent, model: input.model, effort: input.effort,
+      run: input.runId, task: input.taskId, spec, agent: input.agent, model: input.model, effort: input.effort,
       worktree: input.worktree, name: input.name, repo: input.repo, baseBranch: input.baseBranch, setup: input.setup,
       taskTitle: input.title, displayName: input.displayName, deps, parent: input.parent, keepOpen: input.keepOpen, timeoutMs: input.timeoutMs,
       item: input.item, on: input.on, retryOf: input.retryOf, for: input.for, comment: input.comment, pairingCode: input.pairingCode, environment: input.environment,

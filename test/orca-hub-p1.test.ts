@@ -4017,12 +4017,15 @@ test('W2263 建议3：读动作输出按键名脱敏——评审桩 10 个秘密
 // ---------- W2283（Batch 1 编排参数补齐） ----------
 
 test('W2283 Batch 1：worker-start --item/--on/--retry-of 上命令行＋互斥 fail closed', async () => {
+  // W2420：spec 里预写 ORCA_TERMINAL_HANDLE（调用方已自行处理）→ 卫生行幂等跳过，argv 断言保持精简；
+  // 卫生行追加行为由 hub.test.ts W2420 defect 3 专测覆盖。
+  const SPEC = 's (ORCA_TERMINAL_HANDLE handled by caller)'
   const { spawn, calls } = recordingSpawn()
   const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
-  await handler({ action: 'worker-start', agent: 'codex', spec: 's', item: 5 })
-  assert.deepEqual(calls[0]!.args.slice(1), ['orchestration', 'worker-start', '--spec', 's', '--agent', 'codex', '--item', '5', '--from', 'term_x', '--json'])
-  await handler({ action: 'worker-start', agent: 'codex', spec: 's', on: 'server-1' })
-  assert.deepEqual(calls[1]!.args.slice(1), ['orchestration', 'worker-start', '--spec', 's', '--agent', 'codex', '--on', 'server-1', '--from', 'term_x', '--json'])
+  await handler({ action: 'worker-start', agent: 'codex', spec: SPEC, item: 5 })
+  assert.deepEqual(calls[0]!.args.slice(1), ['orchestration', 'worker-start', '--spec', SPEC, '--agent', 'codex', '--item', '5', '--from', 'term_x', '--json'])
+  await handler({ action: 'worker-start', agent: 'codex', spec: SPEC, on: 'server-1' })
+  assert.deepEqual(calls[1]!.args.slice(1), ['orchestration', 'worker-start', '--spec', SPEC, '--agent', 'codex', '--on', 'server-1', '--from', 'term_x', '--json'])
   await handler({ action: 'worker-start', agent: 'codex', taskId: 't9', retryOf: 'd9' })
   assert.deepEqual(calls[2]!.args.slice(1), ['orchestration', 'worker-start', '--task', 't9', '--agent', 'codex', '--retry-of', 'd9', '--from', 'term_x', '--json'])
   // 互斥：--item 与 --on 同传 → 显式拒绝 0 spawn

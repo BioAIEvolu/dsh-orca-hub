@@ -14,7 +14,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { mkdtempSync, writeFileSync as fsWriteFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -141,37 +141,44 @@ test('scenario 1b (real shape): error envelope → backoff; success resets the c
   assert.equal((m.states.filter((s: any) => s.state === 'backoff')[1] as any)?.attempt ?? 1, 1, 'backoff counter reset after success')
 })
 
-test('scenario 1c (real shape): repeated spawn failures keep retrying, never parked (W2331 blocker 3)', () => {
-  const m = makeWatcher()
+test('scenario 1c (real shape): repeated spawn failures keep retrying, never parked (W2331 blocker 3; W2420 deterministic — injected schedule, zero wall-clock)', async () => {
+  // W2420 (W2402 finding 3): the previous form drove the relaunch loop with REAL
+  // 60 ms timers and asserted a spawn COUNT inside the window — flaky under load
+  // (observed count=2 in a parallel full run). This form is fully deterministic:
+  // the injected schedule collects the backoff callbacks, each spawn fails via a
+  // queueMicrotask exit (handlers attach synchronously right after spawn), and the
+  // loop is drained with setImmediate turns — no wall-clock window, only counts.
   let spawnCount = 0
-  let relaunches = 0
-  const MAX_RELAUNCH = 4 // bound the test: stop scheduling after 4 relaunches
+  const WINDOW = 4 // pump exactly 4 failure→backoff→relaunch cycles
+  const states: Array<Record<string, unknown>> = []
+  const scheduled: Array<{ fn: () => void; delayMs: number }> = []
   const watcher = createMessageReturnWatcher({
     terminalHandleProvider: () => 'term_default',
     spawnFn: () => {
       spawnCount += 1
       const c = new FakeChild()
-      setTimeout(() => c.exit(1), 0)
+      queueMicrotask(() => c.exit(1)) // fires AFTER the watcher attached its handlers
       return c
     },
-    schedule: (fn) => {
-      relaunches += 1
-      if (relaunches <= MAX_RELAUNCH) fn()
-    },
-    onState: (s) => m.states.push(s as any),
+    schedule: (fn, delayMs) => { scheduled.push({ fn, delayMs }) },
+    onState: (s) => states.push(s as any),
   })
-  watcher.start({ runId: 'run_1' })
-  return new Promise<void>((resolve) => {
-    setTimeout(() => {
-      assert.ok(spawnCount >= 3, 'repeated spawn failures keep retrying, count=' + spawnCount)
-      const exited = m.states.filter((s: any) => s.state === 'exited')
-      assert.ok(exited.length >= 3, 'every failure surfaced as exited state, count=' + exited.length)
-      resolve()
-    }, 60)
-  })
+  watcher.start({ runId: 'run_1' }) // window 1 spawns synchronously (sync provider)
+  const drain = async () => { await new Promise<void>((resolve) => setImmediate(resolve)) }
+  for (let i = 0; i < WINDOW; i++) {
+    await drain() // the queued microtask exit fires → failure path → backoff collected
+    while (scheduled.length > 0) { const cb = scheduled.shift()!; cb.fn() } // relaunch (synchronous spawn)
+    await drain()
+  }
+  // the LAST window also fails (nothing parks the watcher) — drain its exit before asserting
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(spawnCount, WINDOW + 1, 'every cycle spawned again: ' + spawnCount)
+  const exited = states.filter((s: any) => s.state === 'exited')
+  assert.equal(exited.length, WINDOW + 1, 'every failure surfaced as exited state')
+  const backoffs = states.filter((s: any) => s.state === 'backoff')
+  assert.equal(backoffs.length, WINDOW + 1, 'every failure scheduled a bounded backoff (last window included)')
+  assert.ok(!states.some((s: any) => s.state === 'overflow' || s.state === 'stopped'), 'never parked')
 })
-
-
 test('scenario 2 (W2393): watcher argv carries --terminal <coordinator HANDLE>, --peek, --full and never acks', () => {
   const m = makeWatcher({ terminalHandleProvider: () => 'term_hub_1' })
   m.w.start({ runId: 'run_1' })
@@ -623,6 +630,42 @@ test('W2335: ledger preserves content fields (fromHandle/subject/body/payload)',
   }
 })
 
+
+
+test('W2420 defect 1: reload reconciliation — watchers restart for every run the ledger recorded (config.runs empty)', async () => {
+  const { attach } = await import('../src/index.ts')
+  const spawned: Array<{ binary: string; args: string[]; child: any }> = []
+  const dir = mkdtempSync(join(tmpdir(), 'w2420-reconcile-'))
+  try {
+    // seed the PERSISTED ledger with records from a previous host lifetime (any status counts)
+    const ledgerPath = join(dir, 'return-pending.jsonl')
+    const rec = (runId: string, id: string, status: string) => JSON.stringify({ requestId: runId + '/' + id, runtimeId: null, runId, deliveryId: id, type: 'worker_done', status, observedAt: new Date().toISOString() })
+    fsWriteFileSync(ledgerPath, [rec('run_survived_1', 'm-1', 'pending'), rec('run_survived_1', 'm-2', 'delivered'), rec('run_survived_2', 'm-3', 'delivered')].join('\n') + '\n', 'utf8')
+    const ctx = { tools: { register: (tool: any) => { return () => {} } } }
+    const config = {
+      env: { PATH: '', ORCA_CLI_PATH: 'D:/fake/orca.exe' },
+      from: 'term_x',
+      statePath: null,
+      spawn: async () => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: {} }), stderr: '' }),
+      messageReturn: {
+        enabled: true,
+        // NO config runs — the reload scenario (runs list is static and empty)
+        ledgerFilePath: ledgerPath,
+        watcher: { binary: 'orca-fake', minReopenMs: 0, spawnFn: (binary: string, args: string[]) => { const c = new FakeChild(); spawned.push({ binary, args, child: c }); return c } },
+      },
+    }
+    const { dispose } = await attach(ctx as never, config as never)
+    // W2402 defect 1 verification: watchers exist for BOTH ledger runs
+    const runIds = spawned.map((s) => { const i = s.args.indexOf('--run'); return s.args[i + 1] })
+    assert.ok(runIds.includes('run_survived_1'), 'watcher restarted for run_survived_1')
+    assert.ok(runIds.includes('run_survived_2'), 'watcher restarted for run_survived_2')
+    // and the argv carries the W2393 handle form
+    assert.ok(spawned[0].args.includes('--terminal') && spawned[0].args.includes('term_x'), 'handle form (W2393)')
+    dispose()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 test('W2401: watcher provider async path — no cached handle → liveness/rediscovery resolves a NEW handle for the peek argv', async () => {
   const { attach } = await import('../src/index.ts')

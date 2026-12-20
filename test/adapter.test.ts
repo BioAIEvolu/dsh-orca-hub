@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { OrcaSpawnInput, OrcaSpawnOutput } from '../src/orca-adapter.ts'
-import { OrcaAdapter, type OrcaAdapterOptions } from '../src/orca-adapter.ts'
+import { OrcaAdapter, createOrcaAdapter, type OrcaAdapterOptions } from '../src/orca-adapter.ts'
 import { OrcaHubError } from '../src/errors.ts'
 
 function fakeSpawn(responses: Array<Partial<OrcaSpawnOutput>>) {
@@ -29,7 +29,7 @@ test('parse envelope ok and rejects prose/partial values', async () => {
 
 test('every orchestration verb passes --json and sender flags only where needed', async () => {
   const { spawn, calls } = fakeSpawn([])
-  const adapter = new OrcaAdapter({ env: envWith(), from: 'term_a', spawn })
+  const adapter = new OrcaAdapter({ env: envWith(), from: 'term_a', spawn, workerBaseBranchAuto: false })
   await adapter.runCreate('goal')
   await adapter.taskCreate({ spec: 'spec', run: 'run_1', deps: '[]' })
   await adapter.taskList({ run: 'run_1' })
@@ -170,6 +170,62 @@ test('W2401: probe failure counts as dead (dispatch rule) → cache cleared', as
   ;(adapter as unknown as { autoFrom?: string }).autoFrom = 'term_dead'
   await assert.rejects(() => adapter.ensureSender(), /no-sender|coordinator terminal handle/, 'probe failure = dead → rediscovery attempted → throws')
   assert.equal((adapter as unknown as { senderHandle: string | undefined }).senderHandle, undefined, 'cache cleared, nothing adopted')
+})
+
+
+// ---------- W2420: pilot defects (base branch, vm-env-doctor no-envelope) ----------
+
+test('W2420 defect 2: worker-start new-top-level defaults --base-branch to the cwd\'s CURRENT branch (real git probe)', async () => {
+  const { spawn, calls } = fakeSpawn([])
+  // workerBaseBranchAuto defaults ON; cwd = this repo checkout (a real git repo, branch main).
+  // The probe spawns REAL git, so keep a working PATH and pin the cwd to this checkout.
+  const adapter = new OrcaAdapter({ env: { ...envWith(), PATH: process.env.PATH }, cwd: 'D:/Project/DSH/dsh-orca-hub', from: 'term_a', spawn })
+  await adapter.workerStart({ task: 'task_1', agent: 'codex', worktree: 'new-top-level', name: 'w1' })
+  const ws = calls.find((c) => c.args.join(' ').includes('worker-start'))!
+  const bi = ws.args.indexOf('--base-branch')
+  assert.ok(bi >= 0, 'W2420: --base-branch is defaulted for new-top-level (was repo default branch master in W2402)')
+  assert.equal(ws.args[bi + 1], 'main', 'the base is the cwd CURRENT branch (this repo checks out main)')
+  // pinned base wins over the probe
+  await adapter.workerStart({ task: 'task_2', agent: 'codex', worktree: 'new-top-level', name: 'w2', baseBranch: 'release/1' })
+  const ws2 = calls.filter((c) => c.args.join(' ').includes('worker-start')).pop()!
+  const bi2 = ws2.args.indexOf('--base-branch')
+  assert.equal(ws2.args[bi2 + 1], 'release/1', 'explicit --base-branch wins')
+})
+
+test('W2420 defect 2b: existing-worktree starts never carry --base-branch (creation flags are rejected there)', async () => {
+  const { spawn, calls } = fakeSpawn([])
+  const adapter = new OrcaAdapter({ env: envWith(), from: 'term_a', spawn })
+  await adapter.workerStart({ task: 'task_1', agent: 'codex', worktree: 'current' })
+  await adapter.workerStart({ task: 'task_2', agent: 'codex' })
+  for (const c of calls.filter((x) => x.args.join(' ').includes('worker-start'))) {
+    assert.equal(c.args.includes('--base-branch'), false, 'no base probe/flag without a new worktree')
+  }
+})
+
+test('W2420 defect 4: vm-env-doctor no-envelope — the FLAT doctor report becomes the result (exit 0 and exit 1 forms)', async () => {
+  const doctorReport = { worktreePath: 'D:\\Project\\DSH', ok: true, checks: [{ id: 'tool.git', status: 'pass' }, { id: 'workspace.path', status: 'fail' }] }
+  {
+    const { spawn, calls } = fakeSpawn([{ exitCode: 0, stdout: JSON.stringify(doctorReport) }])
+    const adapter = createOrcaAdapter({ env: envWith(), from: 'term_a', spawn })
+    const receipt = await adapter.vmEnvDoctor({})
+    assert.equal((receipt.result as { ok: boolean }).ok, true, 'doctor\'s own verdict surfaces')
+    assert.deepEqual((receipt.result as { checks: Array<{ id: string }> }).checks.map((x) => x.id), ['tool.git', 'workspace.path'])
+    assert.ok(calls[0]!.args.join(' ').includes('doctor'), 'still speaks the vm env doctor command')
+  }
+  {
+    // exit 1 + ok:false is still a RESULT (the doctor ran and reported findings), not a CLI failure
+    const failing = { ...doctorReport, ok: false }
+    const { spawn } = fakeSpawn([{ exitCode: 1, stdout: JSON.stringify(failing) }])
+    const adapter = createOrcaAdapter({ env: envWith(), from: 'term_a', spawn })
+    const receipt = await adapter.vmEnvDoctor({})
+    assert.equal((receipt.result as { ok: boolean }).ok, false, 'findings report survives a non-zero exit')
+  }
+  {
+    // non-JSON output still fails closed
+    const { spawn } = fakeSpawn([{ exitCode: 0, stdout: 'not json at all' }])
+    const adapter = createOrcaAdapter({ env: envWith(), from: 'term_a', spawn })
+    await assert.rejects(() => adapter.vmEnvDoctor({}), /vm-env-doctor did not return JSON/)
+  }
 })
 
 test('W2401: explicit config from is never silently swapped (stable_pane_required propagates, no probe)', async () => {

@@ -178,6 +178,22 @@ export async function attach(host: HostCtx, config: DshOrcaHubConfig = {}): Prom
         log('return.start.failed', { runId: run.runId, error: String((error as Error).message) })
       }
     }
+    // W2420 (W2402 defect 1): a plugin content change reloads the bundle — the new
+    // hub instance only knows config.messageReturn.runs (static; often empty), so
+    // IN-PROGRESS runs lost their watcher and their mail went unwatched (W2402:
+    // 7/8 mails returned, the last was lost). Reconcile from the PERSISTED ledger:
+    // every run the ledger has ever recorded gets its watcher back. Stale run ids
+    // are harmless (peek windows return run_not_found and back off, bounded).
+    try {
+      for (const runId of ledger.knownRunIds()) {
+        if ((mrConfig.runs ?? []).some((r) => r.runId === runId)) continue
+        try { watcher.start({ runId }); log('return.reconciled.watcher', { runId }) } catch (error) {
+          log('return.reconcile.failed', { runId, error: String((error as Error).message) })
+        }
+      }
+    } catch (error) {
+      log('return.reconcile.failed', { error: String((error as Error).message) })
+    }
     disposers.push(() => watcher.dispose())
     result.messageReturn = true
     log('return.enabled', { runs: (mrConfig.runs ?? []).length, ledgerFilePath })

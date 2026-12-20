@@ -208,6 +208,17 @@ export function createReturnLedger(options: ReturnLedgerOptions) {
   /** Diagnostics (ids/timings only). */
   function snapshot() { return { records: byId.size, pending: listPending().length, file: filePath } }
 
-  return { recordPending, markDelivered, markFailed, markSeen, isDelivered, listPending, snapshot, requestKey }
+  /** W2420 (W2402 defect 1): distinct runIds seen across ALL records (any status) —
+   * the reload/restart reconciliation source for watchers of in-progress runs.
+   * Bounded: byId is compact-capped (MAX_RECORDS). */
+  function knownRunIds(): string[] {
+    const out = new Set<string>()
+    for (const rec of byId.values()) {
+      if (typeof rec.runId === 'string' && rec.runId.trim() !== '') out.add(rec.runId)
+    }
+    return [...out]
+  }
+
+  return { recordPending, markDelivered, markFailed, markSeen, isDelivered, listPending, snapshot, requestKey, knownRunIds }
 }
 

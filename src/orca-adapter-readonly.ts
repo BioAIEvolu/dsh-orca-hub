@@ -1,5 +1,6 @@
 import { OrcaAdapterEmulator } from './orca-adapter-emulator.ts'
 import { OrcaHubError } from './errors.ts'
+import { resolveOrcaBinary, defaultSpawn } from './orca-adapter-core.ts'
 import type { OrcaCall } from './orca-adapter-core.ts'
 
 /** W2145 B3: read-only surface (15 commands: account/auth/artifacts/automations/bot/skills).
@@ -192,9 +193,26 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
   // reference-find 的 --worktree/--repo 二选一（help 明示 either-or）。
 
   async vmEnvDoctor(input: { path?: string } = {}): Promise<OrcaCall> {
-    const flags: string[] = ['doctor']
-    if (input.path) flags.push('--path', input.path)
-    return this.call('vm-env-doctor', flags)
+    // W2420 (W2402 defect 4): `vm env doctor --json` prints a FLAT report
+    // { worktreePath, ok, checks[] } — no {ok,result} envelope — and exits 0/1 by
+    // its own verdict (1 when checks report findings). The report IS the result,
+    // so this verb uses the agent-context no-envelope pattern (W2107): parse the
+    // object directly, both exit codes carry it; non-JSON fails closed.
+    const args = this.buildArgs('vm-env-doctor', ['doctor', ...(input.path ? ['--path', input.path] : [])])
+    if (this.options.dryRun === true) return { verb: 'vm-env-doctor', args, result: { dryRun: true } }
+    const binary = resolveOrcaBinary(this.options)
+    const env = { ...process.env, ...this.options.env }
+    const runner = this.options.spawn ?? defaultSpawn
+    const cwd = this.options.cwd ?? (this.options.env?.ORCA_CWD?.trim() || process.cwd())
+    const output = await runner({ args: [binary, ...args], cwd, env, timeoutMs: this.timeoutMs() })
+    let parsed: unknown
+    try { parsed = JSON.parse(output.stdout) } catch (error) {
+      throw new OrcaHubError('unparseable', `vm-env-doctor did not return JSON: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw new OrcaHubError('unparseable', 'vm-env-doctor JSON must be an object with worktreePath/ok/checks')
+    }
+    return { verb: 'vm-env-doctor', args, result: parsed as Record<string, unknown> }
   }
 
   async tabProfileList(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
