@@ -15,6 +15,10 @@ One `dsh_orca_hub` tool call connects DS Bot to Orca's runs, tasks, workers, wor
 
 ![dsh-orca-hub](docs/images/banner.svg)
 
+<p align="center">
+  <a href="https://github.com/BioAIEvolu/dsh-orca-hub/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/BioAIEvolu/dsh-orca-hub?style=for-the-badge&logo=github&label=Star&color=4B67B4&labelColor=2B3245"></a>&emsp;<a href="https://github.com/BioAIEvolu/dsh-orca-hub/fork"><img alt="Fork the repo" src="https://img.shields.io/badge/Fork-it-4B67B4?style=for-the-badge&logo=github&labelColor=2B3245"></a>&emsp;<a href="https://github.com/BioAIEvolu/dsh-orca-hub/issues"><img alt="Open an issue" src="https://img.shields.io/badge/Issues-Ask%20anything-4B67B4?style=for-the-badge&logo=github&labelColor=2B3245"></a>&emsp;<a href="https://github.com/BioAIEvolu/dsh-orca-hub/pulls"><img alt="Open a pull request" src="https://img.shields.io/badge/PRs-Welcome-4B67B4?style=for-the-badge&logo=github&labelColor=2B3245"></a>
+</p>
+
 </div>
 
 ---
@@ -212,7 +216,7 @@ npm run lint
 
 ## Contributing
 
-Issues and PRs are welcome. Before submitting:
+If this plugin helps you, a Star ⭐ is always appreciated; fork it to build your own changes, report bugs and ideas in [Issues](https://github.com/BioAIEvolu/dsh-orca-hub/issues), and pull requests are welcome via [PRs](https://github.com/BioAIEvolu/dsh-orca-hub/pulls). Before submitting:
 
 1. Run `npm run typecheck && npm test && npm run lint`;
 2. Describe the purpose and impact; new actions must update the parameter table and tests;

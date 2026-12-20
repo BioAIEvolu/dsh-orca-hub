@@ -15,6 +15,10 @@
 
 ![dsh-orca-hub](docs/images/banner.svg)
 
+<p align="center">
+  <a href="https://github.com/BioAIEvolu/dsh-orca-hub/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/BioAIEvolu/dsh-orca-hub?style=for-the-badge&logo=github&label=Star&color=4B67B4&labelColor=2B3245"></a>&emsp;<a href="https://github.com/BioAIEvolu/dsh-orca-hub/fork"><img alt="Fork the repo" src="https://img.shields.io/badge/Fork-建个分支-4B67B4?style=for-the-badge&logo=github&labelColor=2B3245"></a>&emsp;<a href="https://github.com/BioAIEvolu/dsh-orca-hub/issues"><img alt="Open an issue" src="https://img.shields.io/badge/Issues-提个问题-4B67B4?style=for-the-badge&logo=github&labelColor=2B3245"></a>&emsp;<a href="https://github.com/BioAIEvolu/dsh-orca-hub/pulls"><img alt="Open a pull request" src="https://img.shields.io/badge/PRs-欢迎提交-4B67B4?style=for-the-badge&logo=github&labelColor=2B3245"></a>
+</p>
+
 </div>
 
 ---
@@ -212,7 +216,7 @@ npm run lint
 
 ## 参与贡献
 
-欢迎提 Issue 和 PR！提交前请：
+如果这个插件帮到了你，欢迎点一个 Star ⭐；想改哪里就 Fork 一份动手，Bug 和功能建议直接开 [Issue](https://github.com/BioAIEvolu/dsh-orca-hub/issues)，改好欢迎提 [PR](https://github.com/BioAIEvolu/dsh-orca-hub/pulls)。提交前请：
 
 1. 跑一遍 `npm run typecheck && npm test && npm run lint`；
 2. 说明改动目的与影响面；新增 action 请同步参数表与测试；
