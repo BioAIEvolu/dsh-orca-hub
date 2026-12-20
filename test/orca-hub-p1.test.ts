@@ -400,6 +400,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'plugin-catalog-list': {},
   'plugin-release-entry': { dir: './plugin' },
   'plugin-types': { dir: './plugin', confirm: true },
+  'plugin-shot': { plugin: 'example-plugin', confirm: true },
   'speech-openai-key-status': {},
   'bot-import-sources': {},
   'bot-import-read': { path: './import' },
@@ -1716,7 +1717,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 327, 'HUB_ACTIONS.length must be 327 after W2400 T2 plugin-types, got ' + actions.size)
+  assert.equal(actions.size, 328, 'HUB_ACTIONS.length must be 328 after W2400 T2 plugin-shot, got ' + actions.size)
 })
 
 test('W2141 B3：28 个 Slack/emulator action smoke 全走通', async () => {
@@ -2596,12 +2597,17 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'send', subject: 's', to: 'bot:alice', onClient: 'computer-1', type: 'status' },
   { action: 'send', subject: 's', to: 'dispatch:d1', for: 'msg-1' },
   { action: 'run-show', runId: 'run_x', environment: 'env1' },
+  { action: 'plugin-shot', plugin: 'example-plugin', panel: 'panel-1', theme: 'dark', width: 960, height: 640, act: '{"event":"click"}', inPlace: true, out: 'shot.png', confirm: true },
+  { action: 'plugin-shot', plugin: 'example-plugin', editor: 'src/main.ts', confirm: true },
+  { action: 'plugin-shot', plugin: 'example-plugin', statusBar: true, confirm: true },
+  { action: 'plugin-shot', plugin: 'example-plugin', scenario: 'default', confirm: true },
+  { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 312/312（除 action；W2372 起 313−1：+plugin-release-entry dir；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 301。
+test('W2169 建议2：参数键覆盖 322/322（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 322。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 314, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 322, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2619,7 +2625,7 @@ test('W2169 建议2：参数键覆盖 312/312（除 action；W2372 起 313−1�
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
   // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 295 → 本测试红。
-  assert.equal(covered.size, 314, 'covered ' + covered.size + '/314 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  assert.equal(covered.size, 322, 'covered ' + covered.size + '/322 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3280,7 +3286,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1412, 'total read pairs: ' + totalPairs + ' (1410 before plugin-types + confirm/dir keys W2400 T2; measured, not estimated)')
+  assert.equal(totalPairs, 1427, 'total read pairs: ' + totalPairs + ' (1412 before plugin-shot keys W2400 T2; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -4725,5 +4731,87 @@ test('W2400 T2: failed plugin-types is marked failed in the ledger', async () =>
   const receipt = await handler({ action: 'plugin-types', dir: 'C:/plugins/example', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'plugin-types-generated' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2400 T2: plugin-shot builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.pluginShot({
+    plugin: 'example-plugin',
+    panel: 'settings',
+    theme: 'dark',
+    width: 960,
+    height: 640,
+    act: '{"event":"click"}',
+    inPlace: true,
+    out: 'C:/tmp/plugin-shot.png',
+    pairingCode: 'orca://pair?example',
+    environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'plugin', 'shot', 'example-plugin', '--panel', 'settings', '--theme', 'dark',
+    '--width', '960', '--height', '640', '--act', '{"event":"click"}', '--in-place',
+    '--out', 'C:/tmp/plugin-shot.png', '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2400 T2: plugin-shot requires confirmation and records success', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-shot', plugin: 'example-plugin', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'plugin-shot-captured' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2400 T2: plugin-shot refuses to spawn without confirmation', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-shot', plugin: 'example-plugin' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'plugin-shot ... — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2400 T2: plugin-shot rejects missing and invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'plugin-shot', confirm: true },
+    { action: 'plugin-shot', plugin: 7, confirm: true },
+    { action: 'plugin-shot', plugin: ' ', confirm: true },
+    { action: 'plugin-shot', plugin: 'example-plugin', panel: 'settings', editor: 'src/main.ts', confirm: true },
+    { action: 'plugin-shot', plugin: 'example-plugin', theme: 'system', confirm: true },
+    { action: 'plugin-shot', plugin: 'example-plugin', width: 0, confirm: true },
+    { action: 'plugin-shot', plugin: 'example-plugin', width: 1.5, confirm: true },
+    { action: 'plugin-shot', plugin: 'example-plugin', height: '640', confirm: true },
+    { action: 'plugin-shot', plugin: 'example-plugin', act: '{bad json', confirm: true },
+    { action: 'plugin-shot', plugin: 'example-plugin', act: '{}', scenario: 'default', confirm: true },
+    { action: 'plugin-shot', plugin: 'example-plugin', inPlace: true, confirm: true },
+    { action: 'plugin-shot', plugin: 'example-plugin', statusBar: 'true', confirm: true },
+    { action: 'plugin-shot', plugin: 'example-plugin', out: ' ', confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2400 T2: failed plugin-shot is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'plugin_shot_failed', message: 'capture failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-shot', plugin: 'example-plugin', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'plugin-shot-captured' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

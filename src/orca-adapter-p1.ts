@@ -417,6 +417,39 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('plugin-types', [input.dir])
   }
 
+  async pluginShot(input: { plugin: string; panel?: string; editor?: string; statusBar?: boolean; window?: boolean; theme?: 'light' | 'dark'; width?: number; height?: number; act?: string; inPlace?: boolean; scenario?: string; out?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (typeof input.plugin !== 'string' || input.plugin.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-shot requires <plugin-key|dir>')
+    for (const [key, value] of Object.entries({ panel: input.panel, editor: input.editor, scenario: input.scenario, out: input.out })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) throw new OrcaHubError('invalid-argument', `plugin-shot ${key} must be a non-empty string`)
+    }
+    const selectorCount = [input.panel !== undefined, input.editor !== undefined, input.statusBar === true, input.window === true].filter(Boolean).length
+    if (selectorCount > 1) throw new OrcaHubError('invalid-argument', 'plugin-shot accepts only one of panel, editor, statusBar, or window')
+    if (input.theme !== undefined && input.theme !== 'light' && input.theme !== 'dark') throw new OrcaHubError('invalid-argument', 'plugin-shot theme must be light or dark')
+    for (const [key, value] of Object.entries({ width: input.width, height: input.height })) {
+      if (value !== undefined && (!Number.isInteger(value) || value <= 0)) throw new OrcaHubError('invalid-argument', `plugin-shot ${key} must be a positive integer`)
+    }
+    if (input.act !== undefined) {
+      if (typeof input.act !== 'string' || input.act.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-shot act must be a non-empty JSON string')
+      try { JSON.parse(input.act) } catch { throw new OrcaHubError('invalid-argument', 'plugin-shot act must be valid JSON') }
+    }
+    if (input.act !== undefined && input.scenario !== undefined) throw new OrcaHubError('invalid-argument', 'plugin-shot act and scenario are mutually exclusive')
+    if (input.inPlace === true && input.act === undefined) throw new OrcaHubError('invalid-argument', 'plugin-shot inPlace requires act')
+    const flags: string[] = [input.plugin]
+    if (input.panel !== undefined) flags.push('--panel', input.panel)
+    if (input.editor !== undefined) flags.push('--editor', input.editor)
+    if (input.statusBar === true) flags.push('--status-bar')
+    if (input.window === true) flags.push('--window')
+    if (input.theme !== undefined) flags.push('--theme', input.theme)
+    if (input.width !== undefined) flags.push('--width', String(input.width))
+    if (input.height !== undefined) flags.push('--height', String(input.height))
+    if (input.act !== undefined) flags.push('--act', input.act)
+    if (input.inPlace === true) flags.push('--in-place')
+    if (input.scenario !== undefined) flags.push('--scenario', input.scenario)
+    if (input.out !== undefined) flags.push('--out', input.out)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('plugin-shot', flags)
+  }
+
   // ---- W2127 B2 typed surface (flags verified against the archived 1.4.312 help) ----
 
   async terminalShow(input: { terminal?: string } = {}): Promise<OrcaCall> {

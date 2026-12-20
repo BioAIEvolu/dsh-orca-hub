@@ -365,6 +365,7 @@ export const ORCA_VERBS = {
   'plugin-catalog-list': { group: 'plugin', verb: 'catalog' },
   'plugin-release-entry': { group: 'plugin', verb: 'release-entry' },
   'plugin-types': { group: 'plugin', verb: 'types' },
+  'plugin-shot': { group: 'plugin', verb: 'shot' },
   'speech-openai-key-status': { group: 'speech', verb: 'openai-key' },
   'bot-import-sources': { group: 'bot', verb: 'import' },
   'bot-import-read': { group: 'bot', verb: 'import' },

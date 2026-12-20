@@ -332,6 +332,38 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           if (typeof args.dir !== 'string' || args.dir.trim() === '') return fail('invalid-argument', 'plugin-types requires a non-empty dir string')
           return { ok: true, action, data: await deps.hub.pluginTypes({ dir: args.dir }) }
         }
+        case 'plugin-shot': {
+          if (args.confirm !== true) return fail('invalid-argument', 'plugin-shot ... — pass confirm:true to proceed')
+          const plugin = requiredString(args, 'plugin')
+          const panel = typedArg<string>(args, 'panel', 'string', action)
+          const editor = typedArg<string>(args, 'editor', 'string', action)
+          const statusBar = typedArg<boolean>(args, 'statusBar', 'boolean', action)
+          const window = typedArg<boolean>(args, 'window', 'boolean', action)
+          const theme = typedArg<string>(args, 'theme', 'string', action)
+          const act = typedArg<string>(args, 'act', 'string', action)
+          const inPlace = typedArg<boolean>(args, 'inPlace', 'boolean', action)
+          const scenario = typedArg<string>(args, 'scenario', 'string', action)
+          const out = typedArg<string>(args, 'out', 'string', action)
+          const width = args.width
+          const height = args.height
+          for (const [key, value] of Object.entries({ width, height })) {
+            if (value !== undefined && (typeof value !== 'number' || !Number.isInteger(value) || value <= 0)) {
+              return fail('invalid-argument', `plugin-shot ${key} must be a positive integer`)
+            }
+          }
+          if (theme !== undefined && theme !== 'light' && theme !== 'dark') return fail('invalid-argument', 'plugin-shot theme must be light or dark')
+          const selectorCount = [panel !== undefined, editor !== undefined, statusBar === true, window === true].filter(Boolean).length
+          if (selectorCount > 1) return fail('invalid-argument', 'plugin-shot accepts only one of panel, editor, statusBar, or window')
+          if (act !== undefined && scenario !== undefined) return fail('invalid-argument', 'plugin-shot act and scenario are mutually exclusive')
+          if (inPlace === true && act === undefined) return fail('invalid-argument', 'plugin-shot inPlace requires act')
+          if (act !== undefined) {
+            try { JSON.parse(act) } catch { return fail('invalid-argument', 'plugin-shot act must be valid JSON') }
+          }
+          return { ok: true, action, data: await deps.hub.pluginShot({
+            plugin, panel, editor, statusBar, window, theme: theme as 'light' | 'dark' | undefined,
+            width: width as number | undefined, height: height as number | undefined, act, inPlace, scenario, out, ...remoteOf(args),
+          }) }
+        }
         // ---- W2127 B2 branches ----
         case 'terminal-show':
           return { ok: true, action, data: await deps.hub.terminalShow({ terminal: requiredString(args, 'terminal') }) }

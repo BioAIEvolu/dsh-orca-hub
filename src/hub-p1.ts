@@ -206,6 +206,11 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('plugin-types-generated', { ...input }, () => this.adapter.pluginTypes(input))
   }
 
+  async pluginShot(input: Parameters<OrcaAdapter['pluginShot']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('plugin-shot-captured', { ...ledgerInput }, () => this.adapter.pluginShot(input))
+  }
+
   async terminalShow(input: { terminal?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.terminalShow(input)).result
   }
