@@ -1,5 +1,6 @@
 import { OrcaAdapterCore, type OrcaRemoteTarget, defaultSpawn, orcaFailure, resolveOrcaBinary } from './orca-adapter-core.ts'
 import { OrcaHubError } from './errors.ts'
+import { pluginCreateArgs, type PluginCreateInput } from './plugin-create-input.ts'
 import { parseOrcaJson } from './parse.ts'
 import type { OrcaAdapterOptions, OrcaCall, OrcaSpawnInput, OrcaSpawnOutput } from './orca-adapter-core.ts'
 
@@ -507,7 +508,7 @@ export class OrcaAdapter extends OrcaAdapterCore {
     if (typeof input.dir !== 'string' || input.dir.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-types requires <dir>')
     return this.call('plugin-types', [input.dir])
   }
-
+  async pluginCreate(input: PluginCreateInput): Promise<OrcaCall> { return this.call('plugin-create', pluginCreateArgs(input)) }
   async pluginShot(input: { plugin: string; panel?: string; editor?: string; statusBar?: boolean; window?: boolean; theme?: 'light' | 'dark'; width?: number; height?: number; act?: string; inPlace?: boolean; scenario?: string; out?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     if (typeof input.plugin !== 'string' || input.plugin.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-shot requires <plugin-key|dir>')
     for (const [key, value] of Object.entries({ panel: input.panel, editor: input.editor, scenario: input.scenario, out: input.out })) {

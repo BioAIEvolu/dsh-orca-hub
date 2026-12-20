@@ -2,6 +2,7 @@ import { type HubToolDeps, fail, requiredString, typedArg, remoteOf } from './to
 import { isAbsolute as pathIsAbsolute, relative as pathRelative, resolve as pathResolve, join as pathJoin, dirname as pathDirname } from 'node:path'
 import { homedir as osHomedir, tmpdir as osTmpdir } from 'node:os'
 import { realpathSync as fsRealpathSync } from 'node:fs'
+import { PLUGIN_CREATE_TEMPLATES } from './plugin-create-input.ts'
 
 // W2409 P1-2 (161-orca-tier-plan: plugin shot "限授权输出目录" / plugin types "插件工作区"):
 // a write target (screenshot --out, types dir) is allowed only under an authorized
@@ -432,6 +433,25 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           if (typeof args.dir !== 'string' || args.dir.trim() === '') return fail('invalid-argument', 'plugin-types requires a non-empty dir string')
           if (!isAllowedWriteRoot(args.dir)) return fail('policy-denied', 'plugin-types dir must be inside an authorized workspace root (Orca workspaces, the current workspace, the temp dir, or ORCA_ALLOWED_OUTPUT_ROOTS); got ' + args.dir)
           return { ok: true, action, data: await deps.hub.pluginTypes({ dir: args.dir }) }
+        }
+        case 'plugin-create': {
+          if (args.confirm !== true) return fail('invalid-argument', 'plugin-create scaffolds a new plugin directory (writes files into a new or empty folder) — pass confirm:true to proceed')
+          const dir = args.dir
+          if (typeof dir !== 'string' || dir.trim() === '') return fail('invalid-argument', 'plugin-create requires a non-empty dir string')
+          if (!isAllowedWriteRoot(dir)) return fail('policy-denied', 'plugin-create dir must be inside an authorized workspace root (Orca workspaces, the current workspace, the temp dir, or ORCA_ALLOWED_OUTPUT_ROOTS); got ' + dir)
+          if (typeof args.template !== 'string' || !PLUGIN_CREATE_TEMPLATES.includes(args.template as (typeof PLUGIN_CREATE_TEMPLATES)[number])) {
+            return fail('invalid-argument', 'plugin-create template must be one of: ' + PLUGIN_CREATE_TEMPLATES.join(', '))
+          }
+          for (const key of ['publisher', 'id', 'name'] as const) {
+            const value = args[key]
+            if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+              return fail('invalid-argument', `plugin-create ${key} must be a non-empty string when supplied`)
+            }
+          }
+          return { ok: true, action, data: await deps.hub.pluginCreate({
+            dir, template: args.template as (typeof PLUGIN_CREATE_TEMPLATES)[number],
+            publisher: args.publisher as string | undefined, id: args.id as string | undefined, name: args.name as string | undefined,
+          }) }
         }
         case 'tab-profile-create': {
           if (args.confirm !== true) return fail('invalid-argument', 'tab-profile-create creates a browser session profile (write) — pass confirm:true to proceed')
