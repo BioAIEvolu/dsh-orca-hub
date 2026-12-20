@@ -1788,14 +1788,16 @@ test('W2430 P1-2：授权根内的 junction/symlink 解析真实路径——指�
   try {
     const insideWs = join(authRoot, 'ws')
     mkdirSync(insideWs, { recursive: true })
-    // 外部靶：APPDATA 下的目录（不在任何授权根内）
-    const outside = join(process.env.APPDATA!, 'w2430-junc-test-outside')
+    // 外部靶：盘根下的目录（不在任何授权根内——cwd/~/orca/workspaces/tmpdir 都不在盘根）。
+    // W2428：不依赖 APPDATA（DSH 宿主派生的测试进程里 APPDATA/USERPROFILE 可能未定义）。
+    const drive = tmpdir().slice(0, 3) // e.g. "C:\"
+    const outside = join(drive, 'w2430-junc-test-outside')
     let linked = false
     try {
       mkdirSync(outside, { recursive: true })
       symlinkSync(outside, join(insideWs, 'escape-link'), 'junction')
       linked = true
-    } catch { console.log('SKIP: junction creation unavailable on this account') }
+    } catch { console.log('SKIP: junction/outside-dir creation unavailable on this account') }
     if (linked) {
       const r = await handler({ action: 'plugin-shot', plugin: 'p', panel: 'a', confirm: true, out: join(insideWs, 'escape-link', 'shot.png') }) as { ok: boolean; error?: { code: string } }
       assert.equal(r.ok, false, 'an --out traveling through a junction pointing outside the roots must be refused (W2427 P1-2: the lexical check passed it)')
