@@ -463,6 +463,18 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('open-url', flags)
   }
 
+  async pdf(input: { worktree?: string; page?: string }): Promise<OrcaCall> {
+    for (const [key, value] of Object.entries({ worktree: input.worktree, page: input.page })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `pdf ${key} must be a non-empty string`)
+      }
+    }
+    const flags: string[] = []
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    if (input.page !== undefined) flags.push('--page', input.page)
+    return this.call('pdf', flags)
+  }
+
   async pluginTypes(input: { dir: string }): Promise<OrcaCall> {
     if (typeof input.dir !== 'string' || input.dir.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-types requires <dir>')
     return this.call('plugin-types', [input.dir])

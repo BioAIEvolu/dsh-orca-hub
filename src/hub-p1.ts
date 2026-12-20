@@ -214,6 +214,10 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('url-opened', { ...input }, () => this.adapter.openUrl(input))
   }
 
+  async pdf(input: Parameters<OrcaAdapter['pdf']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('pdf-saved', { ...input }, () => this.adapter.pdf(input))
+  }
+
   async pluginTypes(input: Parameters<OrcaAdapter['pluginTypes']>[0]): Promise<Record<string, unknown>> {
     return this.mutating('plugin-types-generated', { ...input }, () => this.adapter.pluginTypes(input))
   }

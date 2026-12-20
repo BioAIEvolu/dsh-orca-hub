@@ -23,6 +23,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'status': ['environment', 'pairingCode'],
   'open': ['bot', 'confirm', 'host', 'newWindow', 'project', 'target', 'worktree'],
   'open-url': ['confirm', 'url', 'worktree'],
+  'pdf': ['confirm', 'page', 'worktree'],
   'run-create': ['environment', 'objective', 'pairingCode'],
   'run-show': ['environment', 'pairingCode', 'runId'],
   'run-list': ['environment', 'pairingCode'],

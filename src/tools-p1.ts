@@ -415,6 +415,18 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           }
           return { ok: true, action, data: await deps.hub.openUrl({ url, worktree: worktree as string | undefined }) }
         }
+        case 'pdf': {
+          if (args.confirm !== true) return fail('invalid-argument', 'pdf saves the active browser tab as a PDF file (write) — pass confirm:true to proceed')
+          const worktree = args.worktree
+          const page = args.page
+          if (worktree !== undefined && (typeof worktree !== 'string' || worktree.trim() === '')) {
+            return fail('invalid-argument', 'pdf worktree must be a non-empty string')
+          }
+          if (page !== undefined && (typeof page !== 'string' || page.trim() === '')) {
+            return fail('invalid-argument', 'pdf page must be a non-empty string')
+          }
+          return { ok: true, action, data: await deps.hub.pdf({ worktree: worktree as string | undefined, page: page as string | undefined }) }
+        }
         case 'plugin-types': {
           if (args.confirm !== true) return fail('invalid-argument', 'plugin-types ... — pass confirm:true to proceed')
           if (typeof args.dir !== 'string' || args.dir.trim() === '') return fail('invalid-argument', 'plugin-types requires a non-empty dir string')

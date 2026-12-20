@@ -141,6 +141,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'terminal-rename': { terminal: 'term_1' },
   'open': { newWindow: true, target: 'name:project', project: 'project-1', worktree: 'name:wt', bot: 'codex', host: 'host-1', confirm: true },
   'open-url': { url: 'https://example.com', worktree: 'name:wt', confirm: true },
+  'pdf': { worktree: 'name:wt', page: 'page-1', confirm: true },
   'chat-rename': { name: 'Renamed chat', confirm: true },
   'terminal-set-pane-title': { terminal: 'term_1', title: 't' },
   'terminal-split': { terminal: 'term_1' },
@@ -1720,7 +1721,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 331, 'HUB_ACTIONS.length must be 331 after W2436 T2 open-url, got ' + actions.size)
+  assert.equal(actions.size, 332, 'HUB_ACTIONS.length must be 332 after W2436 T2 pdf, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1735,7 +1736,7 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
-  for (const a of ['open', 'open-url', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-shot']) {
+  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-shot']) {
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   // 六条动作的 confirm 要求写明
@@ -3404,7 +3405,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1441, 'total read pairs: ' + totalPairs + ' (1438 before open-url keys W2436 T2; measured, not estimated)')
+  assert.equal(totalPairs, 1444, 'total read pairs: ' + totalPairs + ' (1441 before pdf keys W2436 T2; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -5130,5 +5131,66 @@ test('W2436 T2 batch 2: failed open-url is marked failed in the ledger', async (
   const receipt = await handler({ action: 'open-url', url: 'https://example.com', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'url-opened' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: pdf builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.pdf({ worktree: 'name:wt', page: 'page-1' })
+  assert.deepEqual(result.args, ['pdf', '--worktree', 'name:wt', '--page', 'page-1', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: pdf requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'pdf', worktree: 'name:wt', page: 'page-1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'pdf saves the active browser tab as a PDF file (write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: pdf rejects invalid optional arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'pdf', worktree: ' ', confirm: true },
+    { action: 'pdf', worktree: 7, confirm: true },
+    { action: 'pdf', page: '', confirm: true },
+    { action: 'pdf', page: 7, confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  await assert.rejects(() => adapter.pdf({ worktree: ' ' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.pdf({ page: 7 as unknown as string }), { code: 'invalid-argument' })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: pdf records a successful ledger entry', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'pdf', page: 'page-1', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'pdf-saved' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed pdf is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'pdf_failed', message: 'PDF could not be saved' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'pdf', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'pdf-saved' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })
