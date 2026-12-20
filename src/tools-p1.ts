@@ -403,6 +403,18 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             host: args.host as string | undefined,
           }) }
         }
+        case 'open-url': {
+          if (args.confirm !== true) return fail('invalid-argument', 'open-url opens a URL in the paired client (http/https only) — pass confirm:true to proceed')
+          const url = args.url
+          if (typeof url !== 'string' || (!url.startsWith('http://') && !url.startsWith('https://'))) {
+            return fail('invalid-argument', 'open-url url must start with http:// or https://')
+          }
+          const worktree = args.worktree
+          if (worktree !== undefined && (typeof worktree !== 'string' || worktree.trim() === '')) {
+            return fail('invalid-argument', 'open-url worktree must be a non-empty string')
+          }
+          return { ok: true, action, data: await deps.hub.openUrl({ url, worktree: worktree as string | undefined }) }
+        }
         case 'plugin-types': {
           if (args.confirm !== true) return fail('invalid-argument', 'plugin-types ... — pass confirm:true to proceed')
           if (typeof args.dir !== 'string' || args.dir.trim() === '') return fail('invalid-argument', 'plugin-types requires a non-empty dir string')

@@ -451,6 +451,18 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('open', flags)
   }
 
+  async openUrl(input: { url: string; worktree?: string }): Promise<OrcaCall> {
+    if (typeof input.url !== 'string' || (!input.url.startsWith('http://') && !input.url.startsWith('https://'))) {
+      throw new OrcaHubError('invalid-argument', 'open-url url must start with http:// or https://')
+    }
+    if (input.worktree !== undefined && (typeof input.worktree !== 'string' || input.worktree.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'open-url worktree must be a non-empty string')
+    }
+    const flags: string[] = ['--url', input.url]
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    return this.call('open-url', flags)
+  }
+
   async pluginTypes(input: { dir: string }): Promise<OrcaCall> {
     if (typeof input.dir !== 'string' || input.dir.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-types requires <dir>')
     return this.call('plugin-types', [input.dir])
