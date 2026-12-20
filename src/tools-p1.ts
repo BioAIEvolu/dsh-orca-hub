@@ -327,6 +327,11 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             ...remoteOf(args),
           }) }
         }
+        case 'plugin-types': {
+          if (args.confirm !== true) return fail('invalid-argument', 'plugin-types ... — pass confirm:true to proceed')
+          if (typeof args.dir !== 'string' || args.dir.trim() === '') return fail('invalid-argument', 'plugin-types requires a non-empty dir string')
+          return { ok: true, action, data: await deps.hub.pluginTypes({ dir: args.dir }) }
+        }
         // ---- W2127 B2 branches ----
         case 'terminal-show':
           return { ok: true, action, data: await deps.hub.terminalShow({ terminal: requiredString(args, 'terminal') }) }

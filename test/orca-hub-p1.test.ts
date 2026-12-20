@@ -399,6 +399,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'plugin-validate': { path: './plugin' },
   'plugin-catalog-list': {},
   'plugin-release-entry': { dir: './plugin' },
+  'plugin-types': { dir: './plugin', confirm: true },
   'speech-openai-key-status': {},
   'bot-import-sources': {},
   'bot-import-read': { path: './import' },
@@ -1715,7 +1716,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 326, 'HUB_ACTIONS.length must be 326 after W2400 T2 reference-remove, got ' + actions.size)
+  assert.equal(actions.size, 327, 'HUB_ACTIONS.length must be 327 after W2400 T2 plugin-types, got ' + actions.size)
 })
 
 test('W2141 B3：28 个 Slack/emulator action smoke 全走通', async () => {
@@ -3279,7 +3280,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1410, 'total read pairs: ' + totalPairs + ' (1404 before reference-remove + 6 reference-remove keys W2400 T2; measured, not estimated)')
+  assert.equal(totalPairs, 1412, 'total read pairs: ' + totalPairs + ' (1410 before plugin-types + confirm/dir keys W2400 T2; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -4665,5 +4666,64 @@ test('W2400 T2: failed reference-remove is marked failed in the ledger', async (
   const receipt = await handler({ action: 'reference-remove', keys: 'ENG-123', worktree: 'name:wt', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'reference-removed' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2400 T2: plugin-types builds exact local argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.pluginTypes({ dir: 'C:/plugins/example' })
+  assert.deepEqual(result.args, ['plugin', 'types', 'C:/plugins/example', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2400 T2: plugin-types requires confirmation and records success', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-types', dir: 'C:/plugins/example', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'plugin-types-generated' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2400 T2: plugin-types refuses to spawn without confirmation', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-types', dir: 'C:/plugins/example' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'plugin-types ... — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2400 T2: plugin-types rejects missing, invalid, and remote arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'plugin-types', confirm: true },
+    { action: 'plugin-types', dir: 7, confirm: true },
+    { action: 'plugin-types', dir: ' ', confirm: true },
+    { action: 'plugin-types', dir: 'C:/plugins/example', confirm: true, environment: 'env1' },
+    { action: 'plugin-types', dir: 'C:/plugins/example', confirm: true, pairingCode: 'orca://pair?x' },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2400 T2: failed plugin-types is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'plugin_types_failed', message: 'type generation failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-types', dir: 'C:/plugins/example', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'plugin-types-generated' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

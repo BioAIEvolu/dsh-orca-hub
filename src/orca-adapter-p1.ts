@@ -412,6 +412,11 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('reference-remove', flags)
   }
 
+  async pluginTypes(input: { dir: string }): Promise<OrcaCall> {
+    if (typeof input.dir !== 'string' || input.dir.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-types requires <dir>')
+    return this.call('plugin-types', [input.dir])
+  }
+
   // ---- W2127 B2 typed surface (flags verified against the archived 1.4.312 help) ----
 
   async terminalShow(input: { terminal?: string } = {}): Promise<OrcaCall> {

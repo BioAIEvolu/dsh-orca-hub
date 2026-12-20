@@ -342,6 +342,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'plugin-validate': ['path'],
   'plugin-catalog-list': ['environment', 'pairingCode'],
   'plugin-release-entry': ['dir'],
+  'plugin-types': ['confirm', 'dir'],
   'speech-openai-key-status': ['environment', 'pairingCode'],
   'bot-import-sources': ['environment', 'pairingCode'],
   'bot-import-read': ['environment', 'pairingCode', 'path'],
