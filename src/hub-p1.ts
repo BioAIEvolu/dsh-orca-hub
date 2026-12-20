@@ -265,6 +265,11 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('host-name-set', { name: input.name }, () => this.adapter.hostName(input))
   }
 
+  async botChatsOpen(input: Parameters<OrcaAdapter['botChatsOpen']>[0]): Promise<Record<string, unknown>> {
+    const ledgerInput = { chat: input.chat, ...(input.bot !== undefined ? { bot: input.bot } : {}), ...(input.focus !== undefined ? { focus: input.focus } : {}) }
+    return this.mutating('bot-chat-opened', ledgerInput, () => this.adapter.botChatsOpen(input))
+  }
+
   async botGoogleSetupNeedUser(input: Parameters<OrcaAdapter['botGoogleSetupNeedUser']>[0]): Promise<Record<string, unknown>> {
     const ledgerInput = { step: input.step, note: input.note }
     return this.mutating('bot-google-setup-need-user', ledgerInput, () => this.adapter.botGoogleSetupNeedUser(input))

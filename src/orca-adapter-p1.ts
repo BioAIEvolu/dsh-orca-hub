@@ -566,7 +566,6 @@ export class OrcaAdapter extends OrcaAdapterCore {
     flags.push(...this.remoteTargetFlags(input))
     return this.call('chat-rename', flags)
   }
-
   async hostName(input: { name?: string; pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
     if (input.name !== undefined && typeof input.name !== 'string') throw new OrcaHubError('invalid-argument', 'host-name name must be a string')
     const flags: string[] = []
@@ -574,6 +573,7 @@ export class OrcaAdapter extends OrcaAdapterCore {
     flags.push(...this.remoteTargetFlags(input))
     return this.call('host-name', flags)
   }
+  async botChatsOpen(input: { chat: string; bot?: string; focus?: boolean }): Promise<OrcaCall> { if (typeof input.chat !== 'string' || input.chat.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-chats-open requires a non-empty chat id string'); if (input.bot !== undefined && (typeof input.bot !== 'string' || input.bot.trim() === '')) throw new OrcaHubError('invalid-argument', 'bot-chats-open bot must be a non-empty string'); if (input.focus !== undefined && typeof input.focus !== 'boolean') throw new OrcaHubError('invalid-argument', 'bot-chats-open focus must be a boolean'); const flags: string[] = ['open', input.chat]; if (input.bot !== undefined) flags.push('--bot', input.bot); if (input.focus === true) flags.push('--focus'); return this.call('bot-chats-open', flags) }
   async botGoogleSetupNeedUser(input: { step: string; note: string }): Promise<OrcaCall> { if (typeof input.step !== 'string' || input.step.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-google-setup-need-user requires a non-empty step string'); if (typeof input.note !== 'string' || input.note.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-google-setup-need-user requires a non-empty note string'); return this.call('bot-google-setup-need-user', ['need-user', input.step, '--note', input.note]) }
   async tabProfileCreate(input: { label: string; scope?: 'isolated' | 'imported' }): Promise<OrcaCall> {
     if (typeof input.label !== 'string' || input.label.trim() === '') {

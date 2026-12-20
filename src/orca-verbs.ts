@@ -213,6 +213,7 @@ export const ORCA_VERBS = {
   'automations-trigger-options': { group: 'automations', verb: 'trigger-options' },
   'bot-asks': { group: 'bot', verb: 'asks' },
   'bot-chats': { group: 'bot', verb: 'chats' },
+  'bot-chats-open': { group: 'bot', verb: 'chats' },
   'bot-connectors': { group: 'bot', verb: 'connectors' },
   'bot-list': { group: 'bot', verb: 'list' },
   'bot-tools': { group: 'bot', verb: 'tools' },

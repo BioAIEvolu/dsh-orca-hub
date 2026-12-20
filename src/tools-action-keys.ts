@@ -232,6 +232,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'automations-trigger-options': ['bot', 'source'],
   'bot-asks': [],
   'bot-chats': ['all', 'bot'],
+  'bot-chats-open': ['bot', 'chat', 'confirm', 'focus'],
   'bot-connectors': [],
   'bot-list': [],
   'bot-tools': ['bot'],

@@ -418,6 +418,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'bot-import-read': { path: './import' },
   'bot-google-setup-show': {},
   'bot-google-setup-need-user': { step: 'oauth', note: 'Complete browser sign-in', confirm: true },
+  'bot-chats-open': { chat: 'chat-123', bot: 'assistant', focus: true, confirm: true },
 }
 
 test('W2105：全 33 个 P1 action smoke——每个都能走通 handler 并返回 ok:true（不落 unknown action）', async () => {
@@ -1730,7 +1731,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 341, 'HUB_ACTIONS.length must be 341 after W2436 T2 batch 2 bot-google-setup-need-user, got ' + actions.size)
+  assert.equal(actions.size, 342, 'HUB_ACTIONS.length must be 342 after W2436 T2 batch 2 bot-chats-open, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1745,7 +1746,7 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
-  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-use-default']) {
+  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-chats-open', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-use-default']) {
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   // 六条动作的 confirm 要求写明
@@ -3415,7 +3416,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1475, 'total read pairs: ' + totalPairs + ' (1472 before bot-google-setup-need-user keys W2436 T2 batch 2; measured, not estimated)')
+  assert.equal(totalPairs, 1479, 'total read pairs: ' + totalPairs + ' (1475 before bot-chats-open keys W2436 T2 batch 2; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -5801,5 +5802,70 @@ test('W2436 T2 batch 2: failed bot-google-setup-need-user is marked failed in th
   const receipt = await handler({ action: 'bot-google-setup-need-user', step: 'oauth', note: 'Complete browser sign-in', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-need-user' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: bot-chats-open builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.botChatsOpen({ chat: 'chat-123', bot: 'assistant', focus: true })
+  assert.deepEqual(result.args, ['bot', 'chats', 'open', 'chat-123', '--bot', 'assistant', '--focus', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  const basic = await adapter.botChatsOpen({ chat: 'chat-456' })
+  assert.deepEqual(basic.args, ['bot', 'chats', 'open', 'chat-456', '--json'])
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: bot-chats-open requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-chats-open', chat: 'chat-123' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'bot-chats-open opens a bot chat tab in its tab bar (GUI state change) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: bot-chats-open rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(() => adapter.botChatsOpen({ chat: '' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.botChatsOpen({ chat: 'chat-123', bot: ' ' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.botChatsOpen({ chat: 'chat-123', focus: 'true' as unknown as boolean }), { code: 'invalid-argument' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'bot-chats-open', confirm: true },
+    { action: 'bot-chats-open', chat: 7, confirm: true },
+    { action: 'bot-chats-open', chat: ' ', confirm: true },
+    { action: 'bot-chats-open', chat: 'chat-123', bot: ' ', confirm: true },
+    { action: 'bot-chats-open', chat: 'chat-123', focus: 1, confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: bot-chats-open records success in the ledger', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-chats-open', chat: 'chat-123', bot: 'assistant', focus: true, confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-chat-opened' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed bot-chats-open is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_chat_open_failed', message: 'chat could not be opened' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-chats-open', chat: 'chat-123', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-chat-opened' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

@@ -587,6 +587,16 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           const note = requiredString(args, 'note')
           return { ok: true, action, data: await deps.hub.botGoogleSetupNeedUser({ step, note }) }
         }
+        case 'bot-chats-open': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot-chats-open opens a bot chat tab in its tab bar (GUI state change) — pass confirm:true to proceed')
+          const chat = args.chat
+          const bot = args.bot
+          const focus = args.focus
+          if (typeof chat !== 'string' || chat.trim() === '') return fail('invalid-argument', 'bot-chats-open requires a non-empty chat id string')
+          if (bot !== undefined && (typeof bot !== 'string' || bot.trim() === '')) return fail('invalid-argument', 'bot-chats-open bot must be a non-empty string')
+          if (focus !== undefined && typeof focus !== 'boolean') return fail('invalid-argument', 'bot-chats-open focus must be a boolean')
+          return { ok: true, action, data: await deps.hub.botChatsOpen({ chat, bot: bot as string | undefined, focus: focus as boolean | undefined }) }
+        }
         case 'terminal-set-pane-title':
           return { ok: true, action, data: await deps.hub.terminalSetPaneTitle({
             terminal: requiredString(args, 'terminal'),
