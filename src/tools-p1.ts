@@ -452,6 +452,14 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           if (hasWorktree && (typeof worktree !== 'string' || worktree.trim() === '')) return fail('invalid-argument', 'tab-profile-set worktree must be a non-empty string')
           return { ok: true, action, data: await deps.hub.tabProfileSet({ page: page as string | undefined, worktree: worktree as string | undefined, profile }) }
         }
+        case 'tab-profile-use-default': {
+          if (args.confirm !== true) return fail('invalid-argument', 'tab-profile-use-default switches a browser tab back to the default profile — pass confirm:true to proceed')
+          const page = args.page
+          const worktree = args.worktree
+          if (typeof page !== 'string' || page.trim() === '') return fail('invalid-argument', 'tab-profile-use-default page must be a non-empty string')
+          if (worktree !== undefined && (typeof worktree !== 'string' || worktree.trim() === '')) return fail('invalid-argument', 'tab-profile-use-default worktree must be a non-empty string')
+          return { ok: true, action, data: await deps.hub.tabProfileUseDefault({ page, worktree: worktree as string | undefined }) }
+        }
         case 'reload': {
           if (args.confirm !== true) return fail('invalid-argument', 'reload refreshes the active browser tab (may replay page scripts/requests) — pass confirm:true to proceed')
           const worktree = args.worktree

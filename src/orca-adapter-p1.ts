@@ -597,6 +597,12 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('tab-profile-set', flags)
   }
 
+  async tabProfileUseDefault(input: { page: string; worktree?: string }): Promise<OrcaCall> {
+    if (typeof input.page !== 'string' || input.page.trim() === '') throw new OrcaHubError('invalid-argument', 'tab-profile-use-default --page must be a non-empty string')
+    if (input.worktree !== undefined && (typeof input.worktree !== 'string' || input.worktree.trim() === '')) throw new OrcaHubError('invalid-argument', 'tab-profile-use-default --worktree must be a non-empty string')
+    return this.call('tab-profile-use-default', ['use-default', '--page', input.page, ...(input.worktree !== undefined ? ['--worktree', input.worktree] : [])])
+  }
+
   async terminalSetPaneTitle(input: { terminal?: string; title?: string }): Promise<OrcaCall> {
     if (!input.terminal || input.terminal.trim() === '') throw new OrcaHubError('invalid-argument', "terminal-set-pane-title requires --terminal")
     if (input.title === undefined || input.title === '') throw new OrcaHubError('invalid-argument', 'terminal-set-pane-title requires --title')

@@ -375,6 +375,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'window-focus': { window: 'main', confirm: true },
   'tab-profile-create': { label: 'Work profile', scope: 'isolated', confirm: true },
   'tab-profile-set': { page: 'page-1', profile: 'Work profile', confirm: true },
+  'tab-profile-use-default': { page: 'page-1', confirm: true },
   'diagnostics-memory': {},
   'mcp-list': {},
   'vm-recipe-doctor': { recipeId: 'r1' },
@@ -1725,7 +1726,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 336, 'HUB_ACTIONS.length must be 336 after W2436 T2 batch 2 tab-profile-set, got ' + actions.size)
+  assert.equal(actions.size, 337, 'HUB_ACTIONS.length must be 337 after W2436 T2 batch 2 tab-profile-use-default, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1740,7 +1741,7 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
-  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-shot', 'window-focus', 'tab-profile-create', 'tab-profile-set']) {
+  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-shot', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-use-default']) {
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   // 六条动作的 confirm 要求写明
@@ -3410,7 +3411,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1457, 'total read pairs: ' + totalPairs + ' (1453 before tab-profile-set keys W2436 T2 batch 2; measured, not estimated)')
+  assert.equal(totalPairs, 1460, 'total read pairs: ' + totalPairs + ' (1457 before tab-profile-use-default keys W2436 T2 batch 2; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -5456,5 +5457,71 @@ test('W2436 T2 batch 2: failed tab-profile-set is marked failed in the ledger', 
   const receipt = await handler({ action: 'tab-profile-set', page: 'page-1', profile: 'work-profile', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'tab-profile-set' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: tab-profile-use-default builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const pageResult = await adapter.tabProfileUseDefault({ page: 'page-1' })
+  assert.deepEqual(pageResult.args, ['tab', 'profile', 'use-default', '--page', 'page-1', '--json'])
+  assert.deepEqual(pageResult.result, { dryRun: true })
+  const worktreeResult = await adapter.tabProfileUseDefault({ page: 'page-1', worktree: 'name:wt' })
+  assert.deepEqual(worktreeResult.args, ['tab', 'profile', 'use-default', '--page', 'page-1', '--worktree', 'name:wt', '--json'])
+  assert.deepEqual(worktreeResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: tab-profile-use-default requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'tab-profile-use-default', page: 'page-1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'tab-profile-use-default switches a browser tab back to the default profile — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: tab-profile-use-default rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(() => adapter.tabProfileUseDefault({ page: '' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.tabProfileUseDefault({ page: ' ' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.tabProfileUseDefault({ page: 'page-1', worktree: ' ' }), { code: 'invalid-argument' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'tab-profile-use-default', confirm: true },
+    { action: 'tab-profile-use-default', page: 7, confirm: true },
+    { action: 'tab-profile-use-default', page: ' ', confirm: true },
+    { action: 'tab-profile-use-default', page: 'page-1', worktree: 7, confirm: true },
+    { action: 'tab-profile-use-default', page: 'page-1', worktree: ' ', confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: tab-profile-use-default records success in the ledger', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'tab-profile-use-default', page: 'page-1', worktree: 'name:wt', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'tab-profile-default' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed tab-profile-use-default is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'tab_profile_use_default_failed', message: 'default profile restore failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'tab-profile-use-default', page: 'page-1', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'tab-profile-default' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })
