@@ -257,6 +257,10 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('tab-profile-created', { ...input }, () => this.adapter.tabProfileCreate(input))
   }
 
+  async tabProfileSet(input: Parameters<OrcaAdapter['tabProfileSet']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('tab-profile-set', { ...input }, () => this.adapter.tabProfileSet(input))
+  }
+
   async terminalSetPaneTitle(input: { terminal: string; title: string }): Promise<Record<string, unknown>> {
     return this.mutating('pane-renamed', { ...input }, () => this.adapter.terminalSetPaneTitle(input))
   }

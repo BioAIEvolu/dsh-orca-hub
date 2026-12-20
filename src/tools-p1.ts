@@ -439,6 +439,19 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           if (args.scope !== undefined && args.scope !== 'isolated' && args.scope !== 'imported') return fail('invalid-argument', 'tab-profile-create scope must be isolated or imported')
           return { ok: true, action, data: await deps.hub.tabProfileCreate({ label: args.label, scope: args.scope as 'isolated' | 'imported' | undefined }) }
         }
+        case 'tab-profile-set': {
+          if (args.confirm !== true) return fail('invalid-argument', 'tab-profile-set switches a browser tab to another profile (reversible) — pass confirm:true to proceed')
+          const page = args.page
+          const worktree = args.worktree
+          const profile = args.profile
+          const hasPage = page !== undefined
+          const hasWorktree = worktree !== undefined
+          if (hasPage === hasWorktree) return fail('invalid-argument', 'tab-profile-set requires exactly one of page or worktree')
+          if (typeof profile !== 'string' || profile.trim() === '') return fail('invalid-argument', 'tab-profile-set requires a non-empty profile string')
+          if (hasPage && (typeof page !== 'string' || page.trim() === '')) return fail('invalid-argument', 'tab-profile-set page must be a non-empty string')
+          if (hasWorktree && (typeof worktree !== 'string' || worktree.trim() === '')) return fail('invalid-argument', 'tab-profile-set worktree must be a non-empty string')
+          return { ok: true, action, data: await deps.hub.tabProfileSet({ page: page as string | undefined, worktree: worktree as string | undefined, profile }) }
+        }
         case 'reload': {
           if (args.confirm !== true) return fail('invalid-argument', 'reload refreshes the active browser tab (may replay page scripts/requests) — pass confirm:true to proceed')
           const worktree = args.worktree

@@ -334,6 +334,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'tab-profile-list': ['environment', 'pairingCode'],
   'tab-profile-show': ['environment', 'page', 'pairingCode', 'worktree'],
   'tab-profile-create': ['confirm', 'label', 'scope'],
+  'tab-profile-set': ['confirm', 'page', 'profile', 'worktree'],
   'pair-devices': ['environment', 'pairingCode'],
   'search': ['agent', 'cursor', 'debug', 'environment', 'fresh', 'limit', 'pairingCode', 'path', 'query', 'scope', 'since', 'sort'],
   'environment-status': ['environment'],

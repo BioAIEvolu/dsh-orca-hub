@@ -586,6 +586,17 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('tab-profile-create', flags)
   }
 
+  async tabProfileSet(input: { page?: string; worktree?: string; profile: string }): Promise<OrcaCall> {
+    const hasPage = input.page !== undefined
+    const hasWorktree = input.worktree !== undefined
+    if (hasPage === hasWorktree) throw new OrcaHubError('invalid-argument', 'tab-profile-set requires exactly one of --page or --worktree')
+    if (hasPage && (typeof input.page !== 'string' || input.page.trim() === '')) throw new OrcaHubError('invalid-argument', 'tab-profile-set --page must be a non-empty string')
+    if (hasWorktree && (typeof input.worktree !== 'string' || input.worktree.trim() === '')) throw new OrcaHubError('invalid-argument', 'tab-profile-set --worktree must be a non-empty string')
+    if (typeof input.profile !== 'string' || input.profile.trim() === '') throw new OrcaHubError('invalid-argument', 'tab-profile-set requires a non-empty profile string')
+    const flags: string[] = ['set', ...(hasPage ? ['--page', input.page!] : []), ...(hasWorktree ? ['--worktree', input.worktree!] : []), '--profile', input.profile]
+    return this.call('tab-profile-set', flags)
+  }
+
   async terminalSetPaneTitle(input: { terminal?: string; title?: string }): Promise<OrcaCall> {
     if (!input.terminal || input.terminal.trim() === '') throw new OrcaHubError('invalid-argument', "terminal-set-pane-title requires --terminal")
     if (input.title === undefined || input.title === '') throw new OrcaHubError('invalid-argument', 'terminal-set-pane-title requires --title')

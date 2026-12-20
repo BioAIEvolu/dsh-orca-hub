@@ -356,6 +356,7 @@ export const ORCA_VERBS = {
   'tab-profile-list': { group: 'tab', verb: 'profile' },
   'tab-profile-show': { group: 'tab', verb: 'profile' },
   'tab-profile-create': { group: 'tab', verb: 'profile' },
+  'tab-profile-set': { group: 'tab', verb: 'profile' },
   'pair-devices': { group: 'pair', verb: 'devices' },
   'search': { group: null, direct: true },
   'environment-status': { group: 'environment', verb: 'status' },
