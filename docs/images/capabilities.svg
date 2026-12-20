@@ -1,0 +1,38 @@
+<svg width="1280" height="640" viewBox="0 0 1280 640" xmlns="http://www.w3.org/2000/svg" font-family="'Noto Sans CJK SC','Segoe UI',system-ui,sans-serif">
+  <rect width="1280" height="640" fill="#0d1117"/>
+  <text x="40" y="46" font-size="26" font-weight="700" fill="#f0f6fc">322 个 action 的能力地图</text>
+  <text x="40" y="72" font-size="14" fill="#8b949e">全部通过 dsh_orca_hub 一个工具调用；按组划分，同一套参数校验 / confirm 闸 / 账本。</text>
+  <g font-size="14">
+    <rect x="40" y="110" width="280" height="54" rx="10" fill="#161b22" stroke="#4d6bfe"/><text x="64" y="143" fill="#79c0ff">编排核心</text><text x="296" y="143" fill="#f0f6fc" text-anchor="end" font-weight="700">35</text>
+    <rect x="40" y="174" width="280" height="54" rx="10" fill="#161b22" stroke="#30363d"/><text x="64" y="207" fill="#c9d1d9">Worktree</text><text x="296" y="207" fill="#f0f6fc" text-anchor="end" font-weight="700">8</text>
+    <rect x="40" y="238" width="280" height="54" rx="10" fill="#161b22" stroke="#30363d"/><text x="64" y="271" fill="#c9d1d9">Terminal</text><text x="296" y="271" fill="#f0f6fc" text-anchor="end" font-weight="700">12</text>
+    <rect x="40" y="302" width="280" height="54" rx="10" fill="#161b22" stroke="#30363d"/><text x="64" y="335" fill="#c9d1d9">Agent 会话</text><text x="296" y="335" fill="#f0f6fc" text-anchor="end" font-weight="700">13</text>
+    <rect x="40" y="366" width="280" height="54" rx="10" fill="#161b22" stroke="#30363d"/><text x="64" y="399" fill="#c9d1d9">仓库 / 项目 / 文件</text><text x="296" y="399" fill="#f0f6fc" text-anchor="end" font-weight="700">18</text>
+    <rect x="40" y="430" width="280" height="54" rx="10" fill="#161b22" stroke="#30363d"/><text x="64" y="463" fill="#c9d1d9">只读 / 平台工具</text><text x="296" y="463" fill="#f0f6fc" text-anchor="end" font-weight="700">37</text>
+    <rect x="40" y="494" width="280" height="54" rx="10" fill="#161b22" stroke="#30363d"/><text x="64" y="527" fill="#c9d1d9">其它</text><text x="296" y="527" fill="#f0f6fc" text-anchor="end" font-weight="700">9</text>
+
+    <rect x="340" y="110" width="280" height="54" rx="10" fill="#161b22" stroke="#30363d"/><text x="364" y="143" fill="#c9d1d9">Linear</text><text x="596" y="143" fill="#f0f6fc" text-anchor="end" font-weight="700">33</text>
+    <rect x="340" y="174" width="280" height="54" rx="10" fill="#161b22" stroke="#30363d"/><text x="364" y="207" fill="#c9d1d9">Jira</text><text x="596" y="207" fill="#f0f6fc" text-anchor="end" font-weight="700">21</text>
+    <rect x="340" y="238" width="280" height="54" rx="10" fill="#161b22" stroke="#30363d"/><text x="364" y="271" fill="#c9d1d9">Google 系（Gmail/Drive…）</text><text x="596" y="271" fill="#f0f6fc" text-anchor="end" font-weight="700">30</text>
+    <rect x="340" y="302" width="280" height="54" rx="10" fill="#161b22" stroke="#30363d"/><text x="364" y="335" fill="#c9d1d9">Slack</text><text x="596" y="335" fill="#f0f6fc" text-anchor="end" font-weight="700">12</text>
+    <rect x="340" y="366" width="280" height="54" rx="10" fill="#161b22" stroke="#30363d"/><text x="364" y="399" fill="#c9d1d9">Android Emulator</text><text x="596" y="399" fill="#f0f6fc" text-anchor="end" font-weight="700">16</text>
+    <rect x="340" y="430" width="280" height="54" rx="10" fill="#161b22" stroke="#30363d"/><text x="364" y="463" fill="#c9d1d9">内嵌浏览器自动化</text><text x="596" y="463" fill="#f0f6fc" text-anchor="end" font-weight="700">63</text>
+    <rect x="340" y="494" width="280" height="54" rx="10" fill="#161b22" stroke="#30363d"/><text x="364" y="527" fill="#c9d1d9">桌面自动化（computer）</text><text x="596" y="527" fill="#f0f6fc" text-anchor="end" font-weight="700">15</text>
+  </g>
+  <rect x="660" y="110" width="580" height="438" rx="12" fill="#161b22" stroke="#30363d"/>
+  <text x="684" y="146" font-size="16" font-weight="700" fill="#f0f6fc">常用入口</text>
+  <g font-size="13.5" fill="#c9d1d9">
+    <text x="684" y="180">编排：run-create · run-show · task-create · task-list · task-update</text>
+    <text x="684" y="210">Worker：worker-start · worker-show · worker-read · worker-wait · worker-stop</text>
+    <text x="684" y="240">决策：gate-create · gate-resolve · gate-list · inbox · approve</text>
+    <text x="684" y="270">协作：send · reply · ask · check · dispatch · dispatch-show · brief</text>
+    <text x="684" y="300">终端：terminal-list · terminal-create · terminal-read · terminal-send</text>
+    <text x="684" y="330">Worktree：worktree-list · worktree-create · worktree-show · worktree-rm</text>
+    <text x="684" y="360">Agent：agent-installed · agent-launch · agent-show · agent-read · agent-wait</text>
+    <text x="684" y="390">仓库：repo-list · repo-show · repo-add · project-list · file-diff</text>
+    <text x="684" y="420">账本：run-bindings · ledger-list · return-pending</text>
+    <text x="684" y="450">探测：status · agent-context · search</text>
+  </g>
+  <text x="684" y="500" font-size="13" fill="#8b949e">写动作需 confirm:true 并记 ledger；纯读动作不记 ledger。</text>
+  <text x="684" y="524" font-size="13" fill="#8b949e">完整参数表见 src/tools-action-keys.ts 与工具描述。</text>
+</svg>

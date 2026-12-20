@@ -1,9 +1,32 @@
 {
   "name": "dsh-orca-hub",
   "version": "0.1.2",
-  "description": "DS Bot hub plugin for Orca: expose Orca runs, tasks, workers and multi-agent work via DS Bot tools and a DSH dsh_orca tool.",
+  "description": "DS Bot hub plugin for Orca: coordinate Orca runs, tasks, workers, worktrees and multi-agent work through one dsh_orca_hub tool.",
   "type": "module",
   "license": "MIT",
+  "author": "BioAIEvolu",
+  "homepage": "https://github.com/BioAIEvolu/dsh-orca-hub#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BioAIEvolu/dsh-orca-hub.git"
+  },
+  "bugs": {
+    "url": "https://github.com/BioAIEvolu/dsh-orca-hub/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "ds-bot",
+    "orca",
+    "multi-agent",
+    "orchestration",
+    "worktree",
+    "codex",
+    "claude-code",
+    "kimi",
+    "agent-hub"
+  ],
   "main": "lib/index.mjs",
   "exports": {
     ".": "./lib/index.mjs",
@@ -17,10 +40,13 @@
     "src",
     "cordis.patch.yml",
     "README.md",
+    "README.en.md",
+    "LICENSE",
     "docs"
   ],
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=22.19.0",
+    "dsh": ">=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.2 <0.4.0-0"
   },
   "dsh": {
     "manifestVersion": 1,

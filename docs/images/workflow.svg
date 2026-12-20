@@ -1,0 +1,35 @@
+<svg width="1280" height="420" viewBox="0 0 1280 420" xmlns="http://www.w3.org/2000/svg" font-family="'Noto Sans CJK SC','Segoe UI',system-ui,sans-serif">
+  <rect width="1280" height="420" fill="#0d1117"/>
+  <defs><marker id="wf" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#4d6bfe"/></marker></defs>
+  <text x="40" y="46" font-size="26" font-weight="700" fill="#f0f6fc">一个典型闭环</text>
+  <text x="40" y="72" font-size="14" fill="#8b949e">全部通过一个 dsh_orca_hub 工具完成；每一步都返回可追溯的 id 与状态。</text>
+  <g font-size="14">
+    <rect x="40" y="120" width="180" height="86" rx="12" fill="#161b22" stroke="#4d6bfe"/>
+    <text x="130" y="152" font-weight="700" fill="#f0f6fc" text-anchor="middle">1 · run-create</text>
+    <text x="130" y="176" fill="#8b949e" text-anchor="middle" font-size="12">创建并绑定 Run</text>
+    <path d="M 220 163 L 260 163" stroke="#4d6bfe" stroke-width="2" marker-end="url(#wf)"/>
+
+    <rect x="260" y="120" width="180" height="86" rx="12" fill="#161b22" stroke="#4d6bfe"/>
+    <text x="350" y="152" font-weight="700" fill="#f0f6fc" text-anchor="middle">2 · task-create</text>
+    <text x="350" y="176" fill="#8b949e" text-anchor="middle" font-size="12">拆分任务 / 依赖</text>
+    <path d="M 440 163 L 480 163" stroke="#4d6bfe" stroke-width="2" marker-end="url(#wf)"/>
+
+    <rect x="480" y="120" width="200" height="86" rx="12" fill="#161b22" stroke="#4d6bfe"/>
+    <text x="580" y="152" font-weight="700" fill="#f0f6fc" text-anchor="middle">3 · worker-start</text>
+    <text x="580" y="176" fill="#8b949e" text-anchor="middle" font-size="12">在隔离 worktree 起 worker</text>
+    <path d="M 680 163 L 720 163" stroke="#4d6bfe" stroke-width="2" marker-end="url(#wf)"/>
+
+    <rect x="720" y="120" width="200" height="86" rx="12" fill="#161b22" stroke="#4d6bfe"/>
+    <text x="820" y="152" font-weight="700" fill="#f0f6fc" text-anchor="middle">4 · worker-show/read</text>
+    <text x="820" y="176" fill="#8b949e" text-anchor="middle" font-size="12">观测状态与输出</text>
+    <path d="M 920 163 L 960 163" stroke="#4d6bfe" stroke-width="2" marker-end="url(#wf)"/>
+
+    <rect x="960" y="120" width="280" height="86" rx="12" fill="#161b22" stroke="#d29922"/>
+    <text x="1100" y="152" font-weight="700" fill="#e3b341" text-anchor="middle">5 · gate-create / resolve</text>
+    <text x="1100" y="176" fill="#8b949e" text-anchor="middle" font-size="12">决策闸：等人工拍板</text>
+  </g>
+  <rect x="40" y="250" width="1200" height="110" rx="12" fill="#161b22" stroke="#30363d"/>
+  <text x="64" y="282" font-size="14" font-weight="700" fill="#f0f6fc">收尾与审计</text>
+  <text x="64" y="308" font-size="13" fill="#c9d1d9">worker-stop / worker-release → task-update → ledger-list 查看账本；message-return 账本（可选开启）记录未投递的交付，不丢消息。</text>
+  <text x="64" y="334" font-size="13" fill="#8b949e">PR 必须由人批准：插件不 push、不创建/更新/合并 PR。</text>
+</svg>
