@@ -417,6 +417,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'bot-import-sources': {},
   'bot-import-read': { path: './import' },
   'bot-google-setup-show': {},
+  'bot-google-setup-need-user': { step: 'oauth', note: 'Complete browser sign-in', confirm: true },
 }
 
 test('W2105：全 33 个 P1 action smoke——每个都能走通 handler 并返回 ok:true（不落 unknown action）', async () => {
@@ -1729,7 +1730,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 340, 'HUB_ACTIONS.length must be 340 after W2436 T2 batch 2 plugin-open, got ' + actions.size)
+  assert.equal(actions.size, 341, 'HUB_ACTIONS.length must be 341 after W2436 T2 batch 2 bot-google-setup-need-user, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1744,7 +1745,7 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
-  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-use-default']) {
+  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-use-default']) {
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   // 六条动作的 confirm 要求写明
@@ -2732,10 +2733,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 326/326（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 326。
+test('W2169 建议2：参数键覆盖 327/327（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 327。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 326, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 327, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2753,7 +2754,7 @@ test('W2169 建议2：参数键覆盖 326/326（除 action；算法=运行时样
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
   // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 295 → 本测试红。
-  assert.equal(covered.size, 326, 'covered ' + covered.size + '/326 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  assert.equal(covered.size, 327, 'covered ' + covered.size + '/327 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3414,7 +3415,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1472, 'total read pairs: ' + totalPairs + ' (1468 before plugin-open keys W2436 T2 batch 2; measured, not estimated)')
+  assert.equal(totalPairs, 1475, 'total read pairs: ' + totalPairs + ' (1472 before bot-google-setup-need-user keys W2436 T2 batch 2; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -5738,5 +5739,67 @@ test('W2436 T2 batch 2: failed tab-profile-use-default is marked failed in the l
   const receipt = await handler({ action: 'tab-profile-use-default', page: 'page-1', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'tab-profile-default' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: bot-google-setup-need-user builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.botGoogleSetupNeedUser({ step: 'oauth', note: 'Complete browser sign-in' })
+  assert.deepEqual(result.args, ['bot', 'google-setup', 'need-user', 'oauth', '--note', 'Complete browser sign-in', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: bot-google-setup-need-user requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-need-user', step: 'oauth', note: 'Complete browser sign-in' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'bot-google-setup need-user hands a setup step to the user (writes setup state) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: bot-google-setup-need-user rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(() => adapter.botGoogleSetupNeedUser({ step: '', note: 'Complete browser sign-in' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.botGoogleSetupNeedUser({ step: 'oauth', note: ' ' }), { code: 'invalid-argument' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'bot-google-setup-need-user', confirm: true },
+    { action: 'bot-google-setup-need-user', step: 7, note: 'Complete browser sign-in', confirm: true },
+    { action: 'bot-google-setup-need-user', step: ' ', note: 'Complete browser sign-in', confirm: true },
+    { action: 'bot-google-setup-need-user', step: 'oauth', note: 7, confirm: true },
+    { action: 'bot-google-setup-need-user', step: 'oauth', note: ' ', confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: bot-google-setup-need-user records success in the ledger', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-need-user', step: 'oauth', note: 'Complete browser sign-in', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-need-user' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed bot-google-setup-need-user is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'google_setup_need_user_failed', message: 'setup state write failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-need-user', step: 'oauth', note: 'Complete browser sign-in', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-need-user' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

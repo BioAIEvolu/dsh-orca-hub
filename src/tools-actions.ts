@@ -304,6 +304,7 @@ export const HUB_ACTIONS = [  'status',
   'bot-import-sources',
   'bot-import-read',
   'bot-google-setup-show',
+  'bot-google-setup-need-user',
   // W2335 B2 T1 余量
 ] as const
 
@@ -325,7 +326,9 @@ export const DESCRIPTION = [
   'W2436 T2 batch 2: plugin-open opens a plugin panel or file in its editor; pass confirm:true for this ledgered GUI state change.',
   'W2400 T2 pilot: plugin-shot captures a plugin view or scenario to a PNG; pass confirm:true for this ledgered write and use remote targeting flags as needed.',
   'W2436 T2 batch 2: plugin-create scaffolds a new plugin directory with an approved template; pass confirm:true for this ledgered write, and keep dir inside an authorized workspace root.',
+  'W2436 T2 batch 2: bot-google-setup-need-user hands a Google setup step to the user and writes setup state; pass confirm:true with non-empty step and note.',
   'Full ledger set addendum: plugin-created.',
+  'Full ledger set addendum: bot-google-setup-need-user.',
   'W2436 T2: clipboard-write overwrites the local clipboard with supplied text; pass confirm:true for this reversible ledgered write.',
   'W2436 T2 batch 2: tab-profile-create creates a browser session profile; pass confirm:true for this ledgered write, with optional --scope isolated|imported.',
   'W2436 T2 batch 2: tab-profile-set switches a browser tab to another profile (reversible); pass confirm:true and exactly one of --page or --worktree, plus required --profile.',
@@ -672,7 +675,8 @@ export const ORCA_HUB_PARAMETERS = {
   profileId: { type: 'string', description: 'profile-state-exports: --profile-id <id>.' },
   item: { type: 'number', minimum: 1, description: 'worker-start/send: --item <n> (integer ≥ 1) — worker-start links the worker to a bot item (can\'t combine with --on); send targets the chat owning the item (requires --to bot:<name> or dispatch:<id>; exclusive with --chat).' },
   retryOf: { type: 'string', description: 'worker-start: --retry-of <dispatch_id> retries a failed Dispatch; needs --task (help Notes).' },
-  note: { type: 'string', description: 'task-update: --note <text> passive worker progress note (≤500 chars, active workers only, omit --id; exclusive with --status).' },
+  step: { type: 'string', description: 'bot-google-setup-need-user: Google setup step to hand to the user (required).' },
+  note: { type: 'string', description: 'bot-google-setup-need-user: non-empty instruction for the setup step (required); task-update: --note <text> passive worker progress note (≤500 chars, active workers only, omit --id; exclusive with --status).' },
   chat: { type: 'string', description: 'send: --chat <id|new> — with --to bot:<name>; new starts a chat and needs --type handoff or question.' },
   onClient: { type: 'string', description: 'send: --on-client <computer> — mail a bot on a paired computer (exclusive with --on).' },
   for: { type: 'string', description: 'send: --for <message_id> — with --to dispatch:<id>, link the worker to a question it is answering (refuses --on/--on-client).' },

@@ -581,6 +581,12 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             ...remoteOf(args),
           }) }
         }
+        case 'bot-google-setup-need-user': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot-google-setup need-user hands a setup step to the user (writes setup state) — pass confirm:true to proceed')
+          const step = requiredString(args, 'step')
+          const note = requiredString(args, 'note')
+          return { ok: true, action, data: await deps.hub.botGoogleSetupNeedUser({ step, note }) }
+        }
         case 'terminal-set-pane-title':
           return { ok: true, action, data: await deps.hub.terminalSetPaneTitle({
             terminal: requiredString(args, 'terminal'),

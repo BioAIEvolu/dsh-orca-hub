@@ -574,7 +574,7 @@ export class OrcaAdapter extends OrcaAdapterCore {
     flags.push(...this.remoteTargetFlags(input))
     return this.call('host-name', flags)
   }
-
+  async botGoogleSetupNeedUser(input: { step: string; note: string }): Promise<OrcaCall> { if (typeof input.step !== 'string' || input.step.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-google-setup-need-user requires a non-empty step string'); if (typeof input.note !== 'string' || input.note.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-google-setup-need-user requires a non-empty note string'); return this.call('bot-google-setup-need-user', ['need-user', input.step, '--note', input.note]) }
   async tabProfileCreate(input: { label: string; scope?: 'isolated' | 'imported' }): Promise<OrcaCall> {
     if (typeof input.label !== 'string' || input.label.trim() === '') {
       throw new OrcaHubError('invalid-argument', 'tab-profile-create requires a non-empty label string')

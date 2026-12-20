@@ -360,4 +360,5 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'bot-import-sources': ['environment', 'pairingCode'],
   'bot-import-read': ['environment', 'pairingCode', 'path'],
   'bot-google-setup-show': ['environment', 'pairingCode'],
+  'bot-google-setup-need-user': ['confirm', 'note', 'step'],
 }
