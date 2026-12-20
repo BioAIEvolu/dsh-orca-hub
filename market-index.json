@@ -1,0 +1,67 @@
+{
+  "format": 1,
+  "title": {
+    "en": "BioAIEvolu DSH Plugins",
+    "zh": "BioAIEvolu 的 DSH 插件合集"
+  },
+  "description": {
+    "en": "BioAIEvolu's DSH plugin collection: Orca multi-agent orchestration hub and more.",
+    "zh": "BioAIEvolu 的 DSH 插件合集：Orca 多 Agent 编排中枢等。"
+  },
+  "metadata": {
+    "name": "BioAIEvolu DSH Plugins",
+    "categories": {
+      "workflow": {
+        "title": {
+          "en": "Workflow & Orchestration",
+          "zh": "工作流与编排"
+        }
+      }
+    },
+    "labels": {},
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "dsh-orca-hub",
+      "title": {
+        "en": "Orca Hub",
+        "zh": "Orca Hub"
+      },
+      "description": {
+        "en": "DS Bot hub plugin for Orca: coordinate Orca runs, tasks, workers, worktrees and multi-agent work through one dsh_orca_hub tool.",
+        "zh": "DS Bot 的 Orca 编排中枢插件：通过一个 dsh_orca_hub 工具协调 Run、任务、Worker、Worktree 与多 Agent 工作。"
+      },
+      "homepage": "https://github.com/BioAIEvolu/dsh-orca-hub#readme",
+      "repository": {
+        "url": "https://github.com/BioAIEvolu/dsh-orca-hub"
+      },
+      "metadata": {
+        "category": "workflow",
+        "keywords": [
+          "orca",
+          "multi-agent",
+          "orchestration",
+          "worktree",
+          "codex",
+          "claude-code",
+          "kimi",
+          "ds-bot"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.2",
+          "publishTimestamp": 1797784827,
+          "source": {
+            "type": "npm",
+            "registry": "https://registry.npmjs.org/"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.2 <0.4.0-0"
+          }
+        }
+      ]
+    }
+  ]
+}
