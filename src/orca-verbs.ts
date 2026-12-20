@@ -9,6 +9,7 @@ export const ORCA_VERBS = {
   open: { group: null, direct: true },
   'open-url': { group: null, direct: true },
   pdf: { group: null, direct: true },
+  reload: { group: null, direct: true },
   'terminal-list': { group: 'terminal', verb: 'list' },
   'terminal-create': { group: 'terminal', verb: 'create' },
   'terminal-read': { group: 'terminal', verb: 'read' },

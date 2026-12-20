@@ -433,6 +433,28 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           if (!isAllowedWriteRoot(args.dir)) return fail('policy-denied', 'plugin-types dir must be inside an authorized workspace root (Orca workspaces, the current workspace, the temp dir, or ORCA_ALLOWED_OUTPUT_ROOTS); got ' + args.dir)
           return { ok: true, action, data: await deps.hub.pluginTypes({ dir: args.dir }) }
         }
+        case 'reload': {
+          if (args.confirm !== true) return fail('invalid-argument', 'reload refreshes the active browser tab (may replay page scripts/requests) — pass confirm:true to proceed')
+          const worktree = args.worktree
+          const expectUrl = args.expectUrl
+          const page = args.page
+          for (const [key, value] of Object.entries({ worktree, expectUrl, page })) {
+            if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) return fail('invalid-argument', 'reload ' + key + ' must be a non-empty string')
+          }
+          if (expectUrl !== undefined) {
+            let validUrl = false
+            try {
+              const url = new URL(expectUrl as string)
+              validUrl = /^https?:\/\/[^/?#]+(?:[/?#]|$)/i.test(expectUrl as string) && (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== ''
+            } catch {}
+            if (!validUrl) return fail('invalid-argument', 'reload expectUrl must be an absolute http(s) URL')
+          }
+          return { ok: true, action, data: await deps.hub.reload({
+            worktree: worktree as string | undefined,
+            expectUrl: expectUrl as string | undefined,
+            page: page as string | undefined,
+          }) }
+        }
         case 'plugin-shot': {
           if (args.confirm !== true) return fail('invalid-argument', 'plugin-shot ... — pass confirm:true to proceed')
           const plugin = requiredString(args, 'plugin')

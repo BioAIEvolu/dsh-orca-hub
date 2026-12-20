@@ -30,7 +30,7 @@ export type HubExternalEvent = {
     | 'agent-launched' | 'agent-messaged' | 'worktree-created' | 'worktree-removed' | 'worker-kept-open' | 'worker-abandoned' | 'terminal-closed' | 'terminal-input'
     | 'file-diff-opened' | 'worker-stopped' | 'worker-released' | 'run-bound' | 'terminal-created'
     | 'prompt-approved' | 'project-imported' | 'repo-added'
-    | 'terminal-renamed' | 'chat-renamed' | 'host-name-set' | 'pane-renamed' | 'terminal-split' | 'terminal-switched' | 'reference-added' | 'reference-removed' | 'clipboard-written' | 'opened' | 'url-opened' | 'pdf-saved' | 'plugin-types-generated' | 'plugin-shot-captured'
+    | 'terminal-renamed' | 'chat-renamed' | 'host-name-set' | 'pane-renamed' | 'terminal-split' | 'terminal-switched' | 'reference-added' | 'reference-removed' | 'clipboard-written' | 'opened' | 'url-opened' | 'pdf-saved' | 'page-reloaded' | 'plugin-types-generated' | 'plugin-shot-captured'
     | 'worktree-activated' | 'worktree-metadata-set' | 'agent-hooks-enabled' | 'agent-hooks-disabled'
     | 'file-opened' | 'file-changed-opened'
     | 'project-setup-cloned' | 'project-setup-created' | 'project-setup-deleted' | 'project-setup-updated'

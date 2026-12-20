@@ -475,6 +475,27 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('pdf', flags)
   }
 
+  async reload(input: { worktree?: string; expectUrl?: string; page?: string }): Promise<OrcaCall> {
+    for (const [key, value] of Object.entries({ worktree: input.worktree, expectUrl: input.expectUrl, page: input.page })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'reload ' + key + ' must be a non-empty string')
+      }
+    }
+    if (input.expectUrl !== undefined) {
+      let validUrl = false
+      try {
+        const url = new URL(input.expectUrl)
+        validUrl = /^https?:\/\/[^/?#]+(?:[/?#]|$)/i.test(input.expectUrl) && (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== ''
+      } catch {}
+      if (!validUrl) throw new OrcaHubError('invalid-argument', 'reload expectUrl must be an absolute http(s) URL')
+    }
+    const flags: string[] = []
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    if (input.expectUrl !== undefined) flags.push('--expect-url', input.expectUrl)
+    if (input.page !== undefined) flags.push('--page', input.page)
+    return this.call('reload', flags)
+  }
+
   async pluginTypes(input: { dir: string }): Promise<OrcaCall> {
     if (typeof input.dir !== 'string' || input.dir.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-types requires <dir>')
     return this.call('plugin-types', [input.dir])
