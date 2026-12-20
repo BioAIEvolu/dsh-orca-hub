@@ -298,6 +298,15 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             sessionId: typedArg<string>(args, 'sessionId', 'string', action),
             ...remoteOf(args),
           }) }
+        case 'host-name': {
+          const hasName = args.name !== undefined
+          if (hasName && typeof args.name !== 'string') return fail('invalid-argument', 'host-name name must be a string (got ' + typeof args.name + ')')
+          if (hasName && args.confirm !== true) return fail('invalid-argument', 'host-name changes the host name (write) — pass confirm:true to proceed')
+          return { ok: true, action, data: await deps.hub.hostName({
+            name: hasName ? args.name as string : undefined,
+            ...remoteOf(args),
+          }) }
+        }
         case 'terminal-set-pane-title':
           return { ok: true, action, data: await deps.hub.terminalSetPaneTitle({
             terminal: requiredString(args, 'terminal'),

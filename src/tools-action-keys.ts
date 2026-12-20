@@ -320,6 +320,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'cookie-sources': ['environment', 'pairingCode'],
   'ports': ['all', 'environment', 'pairingCode', 'worktree'],
   'host-list': ['includeWsl'],
+  'host-name': ['confirm', 'environment', 'name', 'pairingCode'],
   'serve-service-status': [],
   'environment-list': [],
   'environment-show': ['environment'],

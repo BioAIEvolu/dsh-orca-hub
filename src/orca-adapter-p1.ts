@@ -403,6 +403,14 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('chat-rename', flags)
   }
 
+  async hostName(input: { name?: string; pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    if (input.name !== undefined && typeof input.name !== 'string') throw new OrcaHubError('invalid-argument', 'host-name name must be a string')
+    const flags: string[] = []
+    if (input.name !== undefined) flags.push('--name', input.name)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('host-name', flags)
+  }
+
   async terminalSetPaneTitle(input: { terminal?: string; title?: string }): Promise<OrcaCall> {
     if (!input.terminal || input.terminal.trim() === '') throw new OrcaHubError('invalid-argument', "terminal-set-pane-title requires --terminal")
     if (input.title === undefined || input.title === '') throw new OrcaHubError('invalid-argument', 'terminal-set-pane-title requires --title')

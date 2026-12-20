@@ -207,6 +207,11 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('chat-renamed', ledgerInput, () => this.adapter.chatRename(input))
   }
 
+  async hostName(input: { name?: string; pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    if (input.name === undefined) return (await this.adapter.hostName(input)).result
+    return this.mutating('host-name-set', { name: input.name }, () => this.adapter.hostName(input))
+  }
+
   async terminalSetPaneTitle(input: { terminal: string; title: string }): Promise<Record<string, unknown>> {
     return this.mutating('pane-renamed', { ...input }, () => this.adapter.terminalSetPaneTitle(input))
   }

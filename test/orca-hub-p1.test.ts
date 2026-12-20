@@ -376,6 +376,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'cookie-sources': {},
   'ports': {},
   'host-list': {},
+  'host-name': {},
   'serve-service-status': {},
   'environment-list': {},
   'environment-show': { environment: 'env1' },
@@ -1711,7 +1712,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 323, 'HUB_ACTIONS.length must be 323 after W2400 T2 (322 + chat-rename), got ' + actions.size)
+  assert.equal(actions.size, 324, 'HUB_ACTIONS.length must be 324 after W2400 T2 (323 + host-name), got ' + actions.size)
 })
 
 test('W2141 B3：28 个 Slack/emulator action smoke 全走通', async () => {
@@ -3275,7 +3276,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1394, 'total read pairs: ' + totalPairs + ' (1260 + 67 from W2283 Batch 1 + 19 from B2 T1 W2366 + 1 dir W2372 − 2 remote keys W2381 + 5 chat-rename keys W2400 T2; measured, not estimated)')
+  assert.equal(totalPairs, 1398, 'total read pairs: ' + totalPairs + ' (1394 before host-name + 4 host-name keys W2400 T2; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -3312,6 +3313,8 @@ test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必�
     'browser-mouse-up/x': { y: 2 },
     'browser-mouse-up/y': { x: 1 },
     'terminal-close/confirm': { all: true, worktree: 'wt' },
+    'host-name/confirm': { name: 'Office host' },
+    'host-name/name': { confirm: true },
   }
   // handler 本地键：不产生命令行也不改变 ok 状态（数据级过滤/等待控制）——逐条豁免与理由
   const EXEMPT: Record<string, string> = {
@@ -4488,4 +4491,45 @@ test('W2400 T2: failed chat-rename is marked failed in the ledger', async () => 
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'chat-renamed' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2400 T2: host-name passes exact argv for a confirmed reset and records success', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({
+    action: 'host-name',
+    name: '',
+    pairingCode: 'orca://pair?example',
+    environment: 'env1',
+    confirm: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'host', 'name', '--name', '', '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'host-name-set' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2400 T2: host-name write requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'host-name', name: 'Office host' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'host-name changes the host name (write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2400 T2: host-name rejects non-string names while preserving the read form', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalid = await handler({ action: 'host-name', name: 42, confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(invalid.ok, false)
+  assert.equal(invalid.error.code, 'invalid-argument')
+  assert.match(invalid.error.message, /host-name name must be a string/)
+  assert.equal(calls.length, 0)
+  const read = await handler({ action: 'host-name' }) as { ok: boolean }
+  assert.equal(read.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['host', 'name', '--json'])
 })
