@@ -192,6 +192,8 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             limit: typeof args.limit === 'number' ? args.limit : undefined,
           }) }
         case 'worktree-create':
+          if (args.noParent !== undefined && typeof args.noParent !== 'boolean') return fail('invalid-argument', 'worktree-create noParent must be a boolean, got ' + typeof args.noParent)
+          if (args.parentWorktree !== undefined && typeof args.parentWorktree !== 'string') return fail('invalid-argument', 'worktree-create parentWorktree must be a string, got ' + typeof args.parentWorktree)
           return { ok: true, action, data: await deps.hub.worktreeCreate({
             name: requiredString(args, 'name'),
             repo: typeof args.repo === 'string' ? args.repo : undefined,

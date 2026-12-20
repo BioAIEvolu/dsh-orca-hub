@@ -5409,6 +5409,18 @@ test('W2465 P3: worktree-create noParent/parentWorktree argv mapping, mutual exc
   assert.equal(r4.ok, false)
   assert.equal(r4.error.code, 'invalid-argument')
   assert.ok(calls.length === 2, 'refused calls spawn nothing')
+  // W2467 P2: wrong-typed values are refused, not silently dropped
+  for (const bad of [
+    { action: 'worktree-create', name: 'wt-e', repo: 'name:x', parentWorktree: 7 },
+    { action: 'worktree-create', name: 'wt-f', repo: 'name:x', parentWorktree: true },
+    { action: 'worktree-create', name: 'wt-g', repo: 'name:x', noParent: 'true' },
+  ]) {
+    const rec = await handler(bad) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(rec.ok, false, JSON.stringify(bad) + ' must be refused')
+    assert.equal(rec.error.code, 'invalid-argument')
+    assert.match(rec.error.message, /must be a (string|boolean)/)
+  }
+  assert.ok(calls.length === 2, 'wrong-typed calls spawn nothing')
 })
 
 
