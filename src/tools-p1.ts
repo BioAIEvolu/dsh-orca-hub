@@ -375,6 +375,14 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             ...remoteOf(args),
           }) }
         }
+        case 'clipboard-write': {
+          if (args.confirm !== true) return fail('invalid-argument', 'clipboard-write overwrites the local clipboard (reversible write) — pass confirm:true to proceed')
+          const text = typedArg<string>(args, 'text', 'string', action)
+          if (text === undefined) return fail('invalid-argument', 'clipboard-write requires a non-empty text string')
+          const worktree = typedArg<string>(args, 'worktree', 'string', action)
+          const page = typedArg<string>(args, 'page', 'string', action)
+          return { ok: true, action, data: await deps.hub.clipboardWrite({ text, worktree, page }) }
+        }
         case 'plugin-types': {
           if (args.confirm !== true) return fail('invalid-argument', 'plugin-types ... — pass confirm:true to proceed')
           if (typeof args.dir !== 'string' || args.dir.trim() === '') return fail('invalid-argument', 'plugin-types requires a non-empty dir string')

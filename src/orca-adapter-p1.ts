@@ -412,6 +412,21 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('reference-remove', flags)
   }
 
+  async clipboardWrite(input: { text: string; worktree?: string; page?: string }): Promise<OrcaCall> {
+    if (typeof input.text !== 'string' || input.text.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'clipboard-write requires a non-empty text string')
+    }
+    for (const [key, value] of Object.entries({ worktree: input.worktree, page: input.page })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `clipboard-write ${key} must be a non-empty string`)
+      }
+    }
+    const flags: string[] = ['--text', input.text]
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    if (input.page !== undefined) flags.push('--page', input.page)
+    return this.call('clipboard-write', flags)
+  }
+
   async pluginTypes(input: { dir: string }): Promise<OrcaCall> {
     if (typeof input.dir !== 'string' || input.dir.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-types requires <dir>')
     return this.call('plugin-types', [input.dir])

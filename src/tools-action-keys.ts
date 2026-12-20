@@ -337,6 +337,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'reference-list': ['environment', 'pairingCode', 'worktree'],
   'reference-add': ['confirm', 'environment', 'pairingCode', 'referenceSite', 'urls', 'worktree'],
   'reference-remove': ['confirm', 'environment', 'keys', 'pairingCode', 'urls', 'worktree'],
+  'clipboard-write': ['confirm', 'page', 'text', 'worktree'],
   'plugin-list': ['environment', 'pairingCode'],
   'plugin-inspect': ['path'],
   'plugin-validate': ['path'],

@@ -401,6 +401,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'plugin-release-entry': { dir: './plugin' },
   'plugin-types': { dir: './plugin', confirm: true },
   'plugin-shot': { plugin: 'example-plugin', confirm: true },
+  'clipboard-write': { text: 'hello clipboard', worktree: 'name:wt', page: 'page-1', confirm: true },
   'speech-openai-key-status': {},
   'bot-import-sources': {},
   'bot-import-read': { path: './import' },
@@ -1717,7 +1718,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 328, 'HUB_ACTIONS.length must be 328 after W2400 T2 plugin-shot, got ' + actions.size)
+  assert.equal(actions.size, 329, 'HUB_ACTIONS.length must be 329 after W2436 T2 clipboard-write, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3401,7 +3402,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1427, 'total read pairs: ' + totalPairs + ' (1412 before plugin-shot keys W2400 T2; measured, not estimated)')
+  assert.equal(totalPairs, 1431, 'total read pairs: ' + totalPairs + ' (1427 before clipboard-write keys W2436 T2; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -4928,5 +4929,66 @@ test('W2400 T2: failed plugin-shot is marked failed in the ledger', async () => 
   const receipt = await handler({ action: 'plugin-shot', plugin: 'example-plugin', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'plugin-shot-captured' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2: clipboard-write builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.clipboardWrite({ text: 'hello clipboard', worktree: 'name:wt', page: 'page-1' })
+  assert.deepEqual(result.args, [
+    'clipboard', 'write', '--text', 'hello clipboard', '--worktree', 'name:wt', '--page', 'page-1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2: clipboard-write requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'clipboard-write', text: 'hello clipboard' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'clipboard-write overwrites the local clipboard (reversible write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2: clipboard-write rejects missing and invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'clipboard-write', confirm: true },
+    { action: 'clipboard-write', text: 7, confirm: true },
+    { action: 'clipboard-write', text: ' ', confirm: true },
+    { action: 'clipboard-write', text: 'hello', worktree: ' ', confirm: true },
+    { action: 'clipboard-write', text: 'hello', page: 7, confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2: clipboard-write records a successful ledger entry', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'clipboard-write', text: 'hello clipboard', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'clipboard-written' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2: failed clipboard-write is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'clipboard_failed', message: 'clipboard write failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'clipboard-write', text: 'hello clipboard', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'clipboard-written' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })
