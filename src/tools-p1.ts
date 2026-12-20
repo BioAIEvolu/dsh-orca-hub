@@ -204,6 +204,8 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             setup: typeof args.setup === 'string' ? args.setup : undefined,
             baseBranch: typeof args.baseBranch === 'string' ? args.baseBranch : undefined,
             activate: args.activate === true,
+            noParent: args.noParent === true,
+            parentWorktree: typeof args.parentWorktree === 'string' ? args.parentWorktree : undefined,
           }) }
         case 'worktree-show':
           return { ok: true, action, data: await deps.hub.worktreeShow(requiredString(args, 'worktree')) }

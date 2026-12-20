@@ -61,7 +61,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'request-show': ['environment', 'pairingCode', 'requestId'],
   'reset': ['confirm', 'environment', 'pairingCode', 'scope'],
   'worktree-list': ['limit', 'repo'],
-  'worktree-create': ['activate', 'agent', 'baseBranch', 'effort', 'model', 'name', 'project', 'prompt', 'repo', 'setup', 'surface'],
+  'worktree-create': ['activate', 'agent', 'baseBranch', 'effort', 'model', 'name', 'noParent', 'parentWorktree', 'project', 'prompt', 'repo', 'setup', 'surface'],
   'worktree-show': ['worktree'],
   'worktree-rm': ['confirm', 'deleteBranch', 'force', 'runHooks', 'worktree'],
   'worktree-ps': ['agentWait', 'limit', 'since'],

@@ -177,20 +177,12 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('worktree-list', flags)
   }
 
-  async worktreeCreate(input: { name: string; repo?: string; project?: string; agent?: string; prompt?: string; model?: string; effort?: string; surface?: string; setup?: string; baseBranch?: string; activate?: boolean }): Promise<OrcaCall> {
+  async worktreeCreate(input: { name: string; repo?: string; project?: string; agent?: string; prompt?: string; model?: string; effort?: string; surface?: string; setup?: string; baseBranch?: string; activate?: boolean; noParent?: boolean; parentWorktree?: string }): Promise<OrcaCall> {
     if (!input.name || input.name.trim() === '') throw new OrcaHubError('invalid-argument', 'worktree-create requires --name')
     if (!input.repo && !input.project) throw new OrcaHubError('invalid-argument', 'worktree-create requires --repo or --project')
-    const flags: string[] = ['--name', input.name]
-    if (input.repo) flags.push('--repo', input.repo)
-    if (input.project) flags.push('--project', input.project)
-    if (input.agent) flags.push('--agent', input.agent)
-    if (input.prompt) flags.push('--prompt', input.prompt)
-    if (input.model) flags.push('--model', input.model)
-    if (input.effort) flags.push('--effort', input.effort)
-    if (input.surface) flags.push('--surface', input.surface)
-    if (input.setup) flags.push('--setup', input.setup)
-    if (input.baseBranch) flags.push('--base-branch', input.baseBranch)
-    if (input.activate === true) flags.push('--activate')
+    if (input.noParent === true && input.parentWorktree !== undefined) throw new OrcaHubError('invalid-argument', 'worktree-create: --no-parent and --parent-worktree are mutually exclusive — pick one lineage explicitly')
+    if (input.parentWorktree !== undefined && (typeof input.parentWorktree !== 'string' || input.parentWorktree.trim() === '')) throw new OrcaHubError('invalid-argument', 'worktree-create parent-worktree must be a non-empty string')
+    const flags: string[] = ['--name', input.name, ...(input.repo ? ['--repo', input.repo] : []), ...(input.project ? ['--project', input.project] : []), ...(input.agent ? ['--agent', input.agent] : []), ...(input.prompt ? ['--prompt', input.prompt] : []), ...(input.model ? ['--model', input.model] : []), ...(input.effort ? ['--effort', input.effort] : []), ...(input.surface ? ['--surface', input.surface] : []), ...(input.setup ? ['--setup', input.setup] : []), ...(input.baseBranch ? ['--base-branch', input.baseBranch] : []), ...(input.activate === true ? ['--activate'] : []), ...(input.noParent === true ? ['--no-parent'] : []), ...(input.parentWorktree ? ['--parent-worktree', input.parentWorktree] : [])]
     return this.call('worktree-create', flags)
   }
 

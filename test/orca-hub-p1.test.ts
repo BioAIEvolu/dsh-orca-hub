@@ -2657,6 +2657,8 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'dispatch', taskId: 't1', to: 'term_1', inject: true, dryRun: true, returnPreamble: true },
   { action: 'dispatch-show', taskId: 't1', preamble: true },
   { action: 'worktree-create', name: 'wt2', repo: 'name:x', surface: 'terminal', prompt: 'do it' },
+  { action: 'worktree-create', name: 'wt3', repo: 'name:x', noParent: true, activate: true },
+  { action: 'worktree-create', name: 'wt4', repo: 'name:x', parentWorktree: 'active' },
   { action: 'computer-launch-app', app: 'Safari', activate: true, confirm: true },
   { action: 'worktree-rm', worktree: 'name:wt', force: true, deleteBranch: true, runHooks: true, confirm: true },
   { action: 'worktree-ps', since: '1h', agentWait: true },
@@ -2797,10 +2799,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 327/327（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 327。
+test('W2169 建议2：参数键覆盖 329/329（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 329。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 327, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 329, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2818,7 +2820,7 @@ test('W2169 建议2：参数键覆盖 327/327（除 action；算法=运行时样
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
   // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 295 → 本测试红。
-  assert.equal(covered.size, 327, 'covered ' + covered.size + '/327 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  assert.equal(covered.size, 329, 'covered ' + covered.size + '/329 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3479,7 +3481,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1479, 'total read pairs: ' + totalPairs + ' (1475 before bot-chats-open keys W2436 T2 batch 2; measured, not estimated)')
+  assert.equal(totalPairs, 1481, 'total read pairs: ' + totalPairs + ' (1477 before bot-chats-open keys W2436 T2 batch 2; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -5384,6 +5386,31 @@ test('W2462 P2-1: open-url accepts uppercase protocol and still rejects javascri
   }
   assert.ok(calls.length >= 2, 'the two valid calls should have reached the adapter')
 })
+
+test('W2465 P3: worktree-create noParent/parentWorktree argv mapping, mutual exclusion, and validation', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  // --no-parent 映射
+  const r1 = await handler({ action: 'worktree-create', name: 'wt-a', repo: 'name:x', noParent: true }) as { ok: boolean }
+  assert.ok(r1.ok)
+  assert.deepEqual(calls[0]!.args.slice(1), ['worktree', 'create', '--name', 'wt-a', '--repo', 'name:x', '--no-parent', '--json'])
+  // --parent-worktree 映射
+  const r2 = await handler({ action: 'worktree-create', name: 'wt-b', repo: 'name:x', parentWorktree: 'active' }) as { ok: boolean }
+  assert.ok(r2.ok)
+  assert.ok(calls[1]!.args.includes('--parent-worktree'), 'argv carries --parent-worktree')
+  assert.equal(calls[1]!.args[calls[1]!.args.indexOf('--parent-worktree') + 1], 'active')
+  // 互斥
+  const r3 = await handler({ action: 'worktree-create', name: 'wt-c', repo: 'name:x', noParent: true, parentWorktree: 'active' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(r3.ok, false)
+  assert.equal(r3.error.code, 'invalid-argument')
+  assert.match(r3.error.message, /mutually exclusive/)
+  // 非空校验
+  const r4 = await handler({ action: 'worktree-create', name: 'wt-d', repo: 'name:x', parentWorktree: '  ' }) as { ok: boolean; error: { code: string } }
+  assert.equal(r4.ok, false)
+  assert.equal(r4.error.code, 'invalid-argument')
+  assert.ok(calls.length === 2, 'refused calls spawn nothing')
+})
+
 
 test('W2436 T2 batch 2: open-url requires confirmation before spawning', async () => {
   const { spawn, calls } = recordingSpawn()
