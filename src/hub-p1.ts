@@ -206,6 +206,10 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('clipboard-written', { ...input }, () => this.adapter.clipboardWrite(input))
   }
 
+  async open(input: Parameters<OrcaAdapter['open']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('opened', { ...input }, () => this.adapter.open(input))
+  }
+
   async pluginTypes(input: Parameters<OrcaAdapter['pluginTypes']>[0]): Promise<Record<string, unknown>> {
     return this.mutating('plugin-types-generated', { ...input }, () => this.adapter.pluginTypes(input))
   }

@@ -383,6 +383,26 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           const page = typedArg<string>(args, 'page', 'string', action)
           return { ok: true, action, data: await deps.hub.clipboardWrite({ text, worktree, page }) }
         }
+        case 'open': {
+          if (args.confirm !== true) return fail('invalid-argument', 'open launches Orca or opens a new window (GUI state change) — pass confirm:true to proceed')
+          const newWindow = args.newWindow
+          if (newWindow !== undefined && typeof newWindow !== 'boolean') return fail('invalid-argument', 'open newWindow must be a boolean')
+          const values = { target: args.target, project: args.project, worktree: args.worktree, bot: args.bot, host: args.host }
+          for (const [key, value] of Object.entries(values)) {
+            if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) return fail('invalid-argument', `open ${key} must be a non-empty string`)
+          }
+          if (newWindow !== true && [args.target, args.project, args.worktree, args.bot].some((value) => value !== undefined)) {
+            return fail('invalid-argument', 'open target, project, worktree, and bot require newWindow:true')
+          }
+          return { ok: true, action, data: await deps.hub.open({
+            newWindow: newWindow as boolean | undefined,
+            target: args.target as string | undefined,
+            project: args.project as string | undefined,
+            worktree: args.worktree as string | undefined,
+            bot: args.bot as string | undefined,
+            host: args.host as string | undefined,
+          }) }
+        }
         case 'plugin-types': {
           if (args.confirm !== true) return fail('invalid-argument', 'plugin-types ... — pass confirm:true to proceed')
           if (typeof args.dir !== 'string' || args.dir.trim() === '') return fail('invalid-argument', 'plugin-types requires a non-empty dir string')

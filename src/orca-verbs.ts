@@ -6,6 +6,7 @@
  */
 export const ORCA_VERBS = {
   status: { group: null, direct: true },
+  open: { group: null, direct: true },
   'terminal-list': { group: 'terminal', verb: 'list' },
   'terminal-create': { group: 'terminal', verb: 'create' },
   'terminal-read': { group: 'terminal', verb: 'read' },

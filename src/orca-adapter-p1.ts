@@ -427,6 +427,30 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('clipboard-write', flags)
   }
 
+  async open(input: { newWindow?: boolean; target?: string; project?: string; worktree?: string; bot?: string; host?: string }): Promise<OrcaCall> {
+    if (input.newWindow !== undefined && typeof input.newWindow !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'open newWindow must be a boolean')
+    }
+    for (const [key, value] of Object.entries({ target: input.target, project: input.project, worktree: input.worktree, bot: input.bot, host: input.host })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `open ${key} must be a non-empty string`)
+      }
+    }
+    if (input.newWindow !== true && [input.target, input.project, input.worktree, input.bot].some((value) => value !== undefined)) {
+      throw new OrcaHubError('invalid-argument', 'open target, project, worktree, and bot require newWindow:true')
+    }
+    const flags: string[] = []
+    if (input.newWindow === true) {
+      flags.push('--new-window')
+      if (input.target !== undefined) flags.push(input.target)
+    }
+    if (input.project !== undefined) flags.push('--project', input.project)
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    if (input.bot !== undefined) flags.push('--bot', input.bot)
+    if (input.host !== undefined) flags.push('--host', input.host)
+    return this.call('open', flags)
+  }
+
   async pluginTypes(input: { dir: string }): Promise<OrcaCall> {
     if (typeof input.dir !== 'string' || input.dir.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-types requires <dir>')
     return this.call('plugin-types', [input.dir])

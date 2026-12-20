@@ -139,6 +139,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'repo-show': { repo: 'id:r1' },
   'terminal-show': { terminal: 'term_1' },
   'terminal-rename': { terminal: 'term_1' },
+  'open': { newWindow: true, target: 'name:project', project: 'project-1', worktree: 'name:wt', bot: 'codex', host: 'host-1', confirm: true },
   'chat-rename': { name: 'Renamed chat', confirm: true },
   'terminal-set-pane-title': { terminal: 'term_1', title: 't' },
   'terminal-split': { terminal: 'term_1' },
@@ -1718,7 +1719,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 329, 'HUB_ACTIONS.length must be 329 after W2436 T2 clipboard-write, got ' + actions.size)
+  assert.equal(actions.size, 330, 'HUB_ACTIONS.length must be 330 after W2436 T2 open, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1733,7 +1734,7 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
-  for (const a of ['chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-shot']) {
+  for (const a of ['open', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-shot']) {
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   // 六条动作的 confirm 要求写明
@@ -3402,7 +3403,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1431, 'total read pairs: ' + totalPairs + ' (1427 before clipboard-write keys W2436 T2; measured, not estimated)')
+  assert.equal(totalPairs, 1438, 'total read pairs: ' + totalPairs + ' (1431 before open keys W2436 T2; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -4990,5 +4991,83 @@ test('W2436 T2: failed clipboard-write is marked failed in the ledger', async ()
   const receipt = await handler({ action: 'clipboard-write', text: 'hello clipboard', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'clipboard-written' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: open builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.open({
+    newWindow: true,
+    target: 'name:project',
+    project: 'project-1',
+    worktree: 'name:wt',
+    bot: 'codex',
+    host: 'host-1',
+  })
+  assert.deepEqual(result.args, [
+    'open', '--new-window', 'name:project', '--project', 'project-1', '--worktree', 'name:wt',
+    '--bot', 'codex', '--host', 'host-1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  const defaultResult = await adapter.open({})
+  assert.deepEqual(defaultResult.args, ['open', '--json'])
+  const hostedResult = await adapter.open({ host: 'host-1' })
+  assert.deepEqual(hostedResult.args, ['open', '--host', 'host-1', '--json'])
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: open requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'open', newWindow: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'open launches Orca or opens a new window (GUI state change) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: open rejects invalid selectors before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'open', confirm: true, target: 'name:project' },
+    { action: 'open', confirm: true, project: 'project-1' },
+    { action: 'open', confirm: true, worktree: 'name:wt' },
+    { action: 'open', confirm: true, bot: 'codex' },
+    { action: 'open', confirm: true, newWindow: 'true' },
+    { action: 'open', confirm: true, newWindow: true, target: ' ' },
+    { action: 'open', confirm: true, newWindow: true, project: 7 },
+    { action: 'open', confirm: true, newWindow: true, worktree: '' },
+    { action: 'open', confirm: true, newWindow: true, bot: ' ' },
+    { action: 'open', confirm: true, host: ' ' },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: open records a successful ledger entry', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'open', confirm: true, newWindow: true, target: 'name:project' }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'opened' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed open is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'open_failed', message: 'Orca did not open' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'open', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'opened' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })
