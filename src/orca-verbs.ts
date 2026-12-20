@@ -6,6 +6,10 @@
  */
 export const ORCA_VERBS = {
   status: { group: null, direct: true },
+  open: { group: null, direct: true },
+  'open-url': { group: null, direct: true },
+  pdf: { group: null, direct: true },
+  reload: { group: null, direct: true },
   'terminal-list': { group: 'terminal', verb: 'list' },
   'terminal-create': { group: 'terminal', verb: 'create' },
   'terminal-read': { group: 'terminal', verb: 'read' },
@@ -209,6 +213,7 @@ export const ORCA_VERBS = {
   'automations-trigger-options': { group: 'automations', verb: 'trigger-options' },
   'bot-asks': { group: 'bot', verb: 'asks' },
   'bot-chats': { group: 'bot', verb: 'chats' },
+  'bot-chats-open': { group: 'bot', verb: 'chats' },
   'bot-connectors': { group: 'bot', verb: 'connectors' },
   'bot-list': { group: 'bot', verb: 'list' },
   'bot-tools': { group: 'bot', verb: 'tools' },
@@ -329,6 +334,7 @@ export const ORCA_VERBS = {
   // status / profile state exports) emit group+verb with the third segment as the
   // adapter's first flag. 'terminal-daemon' is the CLI's own hyphenated group word.
   'window-list': { group: 'window', verb: 'list' },
+  'window-focus': { group: 'window', verb: 'focus' },
   'diagnostics-memory': { group: 'diagnostics', verb: 'memory' },
   'mcp-list': { group: 'mcp', verb: 'list' },
   'vm-recipe-doctor': { group: 'vm', verb: 'recipe' },
@@ -350,6 +356,9 @@ export const ORCA_VERBS = {
   'vm-env-doctor': { group: 'vm', verb: 'env' },
   'tab-profile-list': { group: 'tab', verb: 'profile' },
   'tab-profile-show': { group: 'tab', verb: 'profile' },
+  'tab-profile-create': { group: 'tab', verb: 'profile' },
+  'tab-profile-set': { group: 'tab', verb: 'profile' },
+  'tab-profile-use-default': { group: 'tab', verb: 'profile' },
   'pair-devices': { group: 'pair', verb: 'devices' },
   'search': { group: null, direct: true },
   'environment-status': { group: 'environment', verb: 'status' },
@@ -359,17 +368,22 @@ export const ORCA_VERBS = {
   'reference-list': { group: 'reference', verb: 'list' },
   'reference-add': { group: 'reference', verb: 'add' },
   'reference-remove': { group: 'reference', verb: 'remove' },
+  'clipboard-write': { group: 'clipboard', verb: 'write' },
   'plugin-list': { group: 'plugin', verb: 'list' },
   'plugin-inspect': { group: 'plugin', verb: 'inspect' },
   'plugin-validate': { group: 'plugin', verb: 'validate' },
   'plugin-catalog-list': { group: 'plugin', verb: 'catalog' },
   'plugin-release-entry': { group: 'plugin', verb: 'release-entry' },
   'plugin-types': { group: 'plugin', verb: 'types' },
+  'plugin-dev-inspect': { group: 'plugin', verb: 'dev' },
+  'plugin-open': { group: 'plugin', verb: 'open' },
   'plugin-shot': { group: 'plugin', verb: 'shot' },
+  'plugin-create': { group: 'plugin', verb: 'create' },
   'speech-openai-key-status': { group: 'speech', verb: 'openai-key' },
   'bot-import-sources': { group: 'bot', verb: 'import' },
   'bot-import-read': { group: 'bot', verb: 'import' },
   'bot-google-setup-show': { group: 'bot', verb: 'google-setup' },
+  'bot-google-setup-need-user': { group: 'bot', verb: 'google-setup' },
 } as const
 
 export type OrcaVerb = keyof typeof ORCA_VERBS

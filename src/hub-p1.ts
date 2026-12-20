@@ -202,8 +202,44 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('reference-removed', { ...input }, () => this.adapter.referenceRemove(input))
   }
 
+  async clipboardWrite(input: Parameters<OrcaAdapter['clipboardWrite']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('clipboard-written', { ...input }, () => this.adapter.clipboardWrite(input))
+  }
+
+  async open(input: Parameters<OrcaAdapter['open']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('opened', { ...input }, () => this.adapter.open(input))
+  }
+
+  async openUrl(input: Parameters<OrcaAdapter['openUrl']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('url-opened', { ...input }, () => this.adapter.openUrl(input))
+  }
+
+  async pdf(input: Parameters<OrcaAdapter['pdf']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('pdf-saved', { ...input }, () => this.adapter.pdf(input))
+  }
+
+  async reload(input: Parameters<OrcaAdapter['reload']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('page-reloaded', { ...input }, () => this.adapter.reload(input))
+  }
+
+  async windowFocus(input: Parameters<OrcaAdapter['windowFocus']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('window-focused', { ...input }, () => this.adapter.windowFocus(input))
+  }
+
   async pluginTypes(input: Parameters<OrcaAdapter['pluginTypes']>[0]): Promise<Record<string, unknown>> {
     return this.mutating('plugin-types-generated', { ...input }, () => this.adapter.pluginTypes(input))
+  }
+
+  async pluginDevInspect(input: Parameters<OrcaAdapter['pluginDevInspect']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('plugin-dev-inspected', { ...input }, () => this.adapter.pluginDevInspect(input))
+  }
+
+  async pluginOpen(input: Parameters<OrcaAdapter['pluginOpen']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('plugin-opened', { ...input }, () => this.adapter.pluginOpen(input))
+  }
+
+  async pluginCreate(input: Parameters<OrcaAdapter['pluginCreate']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('plugin-created', { ...input }, () => this.adapter.pluginCreate(input))
   }
 
   async pluginShot(input: Parameters<OrcaAdapter['pluginShot']>[0]): Promise<Record<string, unknown>> {
@@ -227,6 +263,28 @@ export class OrcaHubP1 extends OrcaHubCore {
   async hostName(input: { name?: string; pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
     if (input.name === undefined) return (await this.adapter.hostName(input)).result
     return this.mutating('host-name-set', { name: input.name }, () => this.adapter.hostName(input))
+  }
+
+  async botChatsOpen(input: Parameters<OrcaAdapter['botChatsOpen']>[0]): Promise<Record<string, unknown>> {
+    const ledgerInput = { chat: input.chat, ...(input.bot !== undefined ? { bot: input.bot } : {}), ...(input.focus !== undefined ? { focus: input.focus } : {}) }
+    return this.mutating('bot-chat-opened', ledgerInput, () => this.adapter.botChatsOpen(input))
+  }
+
+  async botGoogleSetupNeedUser(input: Parameters<OrcaAdapter['botGoogleSetupNeedUser']>[0]): Promise<Record<string, unknown>> {
+    const ledgerInput = { step: input.step, note: input.note }
+    return this.mutating('bot-google-setup-need-user', ledgerInput, () => this.adapter.botGoogleSetupNeedUser(input))
+  }
+
+  async tabProfileCreate(input: Parameters<OrcaAdapter['tabProfileCreate']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('tab-profile-created', { ...input }, () => this.adapter.tabProfileCreate(input))
+  }
+
+  async tabProfileSet(input: Parameters<OrcaAdapter['tabProfileSet']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('tab-profile-set', { ...input }, () => this.adapter.tabProfileSet(input))
+  }
+
+  async tabProfileUseDefault(input: Parameters<OrcaAdapter['tabProfileUseDefault']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('tab-profile-default', { ...input }, () => this.adapter.tabProfileUseDefault(input))
   }
 
   async terminalSetPaneTitle(input: { terminal: string; title: string }): Promise<Record<string, unknown>> {

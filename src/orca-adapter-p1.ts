@@ -1,5 +1,6 @@
 import { OrcaAdapterCore, type OrcaRemoteTarget, defaultSpawn, orcaFailure, resolveOrcaBinary } from './orca-adapter-core.ts'
 import { OrcaHubError } from './errors.ts'
+import { pluginCreateArgs, type PluginCreateInput } from './plugin-create-input.ts'
 import { parseOrcaJson } from './parse.ts'
 import type { OrcaAdapterOptions, OrcaCall, OrcaSpawnInput, OrcaSpawnOutput } from './orca-adapter-core.ts'
 
@@ -412,11 +413,103 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('reference-remove', flags)
   }
 
+  async clipboardWrite(input: { text: string; worktree?: string; page?: string }): Promise<OrcaCall> {
+    if (typeof input.text !== 'string' || input.text.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'clipboard-write requires a non-empty text string')
+    }
+    for (const [key, value] of Object.entries({ worktree: input.worktree, page: input.page })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `clipboard-write ${key} must be a non-empty string`)
+      }
+    }
+    const flags: string[] = ['--text', input.text]
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    if (input.page !== undefined) flags.push('--page', input.page)
+    return this.call('clipboard-write', flags)
+  }
+
+  async open(input: { newWindow?: boolean; target?: string; project?: string; worktree?: string; bot?: string; host?: string }): Promise<OrcaCall> {
+    if (input.newWindow !== undefined && typeof input.newWindow !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'open newWindow must be a boolean')
+    }
+    for (const [key, value] of Object.entries({ target: input.target, project: input.project, worktree: input.worktree, bot: input.bot, host: input.host })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `open ${key} must be a non-empty string`)
+      }
+    }
+    if (input.newWindow !== true && [input.target, input.project, input.worktree, input.bot].some((value) => value !== undefined)) {
+      throw new OrcaHubError('invalid-argument', 'open target, project, worktree, and bot require newWindow:true')
+    }
+    const flags: string[] = []
+    if (input.newWindow === true) {
+      flags.push('--new-window')
+      if (input.target !== undefined) flags.push(input.target)
+    }
+    if (input.project !== undefined) flags.push('--project', input.project)
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    if (input.bot !== undefined) flags.push('--bot', input.bot)
+    if (input.host !== undefined) flags.push('--host', input.host)
+    return this.call('open', flags)
+  }
+
+  async openUrl(input: { url: string; worktree?: string }): Promise<OrcaCall> {
+    if (typeof input.url !== 'string' || (!input.url.startsWith('http://') && !input.url.startsWith('https://'))) {
+      throw new OrcaHubError('invalid-argument', 'open-url url must start with http:// or https://')
+    }
+    if (input.worktree !== undefined && (typeof input.worktree !== 'string' || input.worktree.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'open-url worktree must be a non-empty string')
+    }
+    const flags: string[] = ['--url', input.url]
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    return this.call('open-url', flags)
+  }
+
+  async pdf(input: { worktree?: string; page?: string }): Promise<OrcaCall> {
+    for (const [key, value] of Object.entries({ worktree: input.worktree, page: input.page })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `pdf ${key} must be a non-empty string`)
+      }
+    }
+    const flags: string[] = []
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    if (input.page !== undefined) flags.push('--page', input.page)
+    return this.call('pdf', flags)
+  }
+
+  async reload(input: { worktree?: string; expectUrl?: string; page?: string }): Promise<OrcaCall> {
+    for (const [key, value] of Object.entries({ worktree: input.worktree, expectUrl: input.expectUrl, page: input.page })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'reload ' + key + ' must be a non-empty string')
+      }
+    }
+    if (input.expectUrl !== undefined) {
+      let validUrl = false
+      try {
+        const url = new URL(input.expectUrl)
+        validUrl = /^https?:\/\/[^/?#]+(?:[/?#]|$)/i.test(input.expectUrl) && (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== ''
+      } catch {}
+      if (!validUrl) throw new OrcaHubError('invalid-argument', 'reload expectUrl must be an absolute http(s) URL')
+    }
+    const flags: string[] = []
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    if (input.expectUrl !== undefined) flags.push('--expect-url', input.expectUrl)
+    if (input.page !== undefined) flags.push('--page', input.page)
+    return this.call('reload', flags)
+  }
+
+  async windowFocus(input: { window?: string }): Promise<OrcaCall> {
+    if (typeof input.window !== 'string' || input.window.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'window-focus requires a non-empty window string')
+    }
+    return this.call('window-focus', [input.window])
+  }
   async pluginTypes(input: { dir: string }): Promise<OrcaCall> {
     if (typeof input.dir !== 'string' || input.dir.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-types requires <dir>')
     return this.call('plugin-types', [input.dir])
   }
-
+  async pluginDevInspect(input: { plugin: string }): Promise<OrcaCall> { if (typeof input.plugin !== 'string' || input.plugin.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-dev-inspect requires <plugin-key>'); return this.call('plugin-dev-inspect', ['inspect', input.plugin]) }
+  async pluginOpen(input: { plugin: string; panel?: string; editor?: string }): Promise<OrcaCall> { if (typeof input.plugin !== 'string' || input.plugin.trim() === '' || (input.panel !== undefined && (typeof input.panel !== 'string' || input.panel.trim() === '')) || (input.editor !== undefined && (typeof input.editor !== 'string' || input.editor.trim() === ''))) throw new OrcaHubError('invalid-argument', 'plugin-open requires a non-empty plugin and optional non-empty selector'); if (input.panel !== undefined && input.editor !== undefined) throw new OrcaHubError('invalid-argument', 'plugin-open accepts only one of panel or editor'); return this.call('plugin-open', [input.plugin, ...(input.panel !== undefined ? ['--panel', input.panel] : []), ...(input.editor !== undefined ? ['--editor', input.editor] : [])]) }
+  async pluginCreate(input: PluginCreateInput): Promise<OrcaCall> { return this.call('plugin-create', pluginCreateArgs(input)) }
   async pluginShot(input: { plugin: string; panel?: string; editor?: string; statusBar?: boolean; window?: boolean; theme?: 'light' | 'dark'; width?: number; height?: number; act?: string; inPlace?: boolean; scenario?: string; out?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     if (typeof input.plugin !== 'string' || input.plugin.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-shot requires <plugin-key|dir>')
     for (const [key, value] of Object.entries({ panel: input.panel, editor: input.editor, scenario: input.scenario, out: input.out })) {
@@ -449,7 +542,6 @@ export class OrcaAdapter extends OrcaAdapterCore {
     flags.push(...this.remoteTargetFlags(input))
     return this.call('plugin-shot', flags)
   }
-
   // ---- W2127 B2 typed surface (flags verified against the archived 1.4.312 help) ----
 
   async terminalShow(input: { terminal?: string } = {}): Promise<OrcaCall> {
@@ -474,13 +566,42 @@ export class OrcaAdapter extends OrcaAdapterCore {
     flags.push(...this.remoteTargetFlags(input))
     return this.call('chat-rename', flags)
   }
-
   async hostName(input: { name?: string; pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
     if (input.name !== undefined && typeof input.name !== 'string') throw new OrcaHubError('invalid-argument', 'host-name name must be a string')
     const flags: string[] = []
     if (input.name !== undefined) flags.push('--name', input.name)
     flags.push(...this.remoteTargetFlags(input))
     return this.call('host-name', flags)
+  }
+  async botChatsOpen(input: { chat: string; bot?: string; focus?: boolean }): Promise<OrcaCall> { if (typeof input.chat !== 'string' || input.chat.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-chats-open requires a non-empty chat id string'); if (input.bot !== undefined && (typeof input.bot !== 'string' || input.bot.trim() === '')) throw new OrcaHubError('invalid-argument', 'bot-chats-open bot must be a non-empty string'); if (input.focus !== undefined && typeof input.focus !== 'boolean') throw new OrcaHubError('invalid-argument', 'bot-chats-open focus must be a boolean'); const flags: string[] = ['open', input.chat]; if (input.bot !== undefined) flags.push('--bot', input.bot); if (input.focus === true) flags.push('--focus'); return this.call('bot-chats-open', flags) }
+  async botGoogleSetupNeedUser(input: { step: string; note: string }): Promise<OrcaCall> { if (typeof input.step !== 'string' || input.step.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-google-setup-need-user requires a non-empty step string'); if (typeof input.note !== 'string' || input.note.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-google-setup-need-user requires a non-empty note string'); return this.call('bot-google-setup-need-user', ['need-user', input.step, '--note', input.note]) }
+  async tabProfileCreate(input: { label: string; scope?: 'isolated' | 'imported' }): Promise<OrcaCall> {
+    if (typeof input.label !== 'string' || input.label.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'tab-profile-create requires a non-empty label string')
+    }
+    if (input.scope !== undefined && input.scope !== 'isolated' && input.scope !== 'imported') {
+      throw new OrcaHubError('invalid-argument', 'tab-profile-create scope must be isolated or imported')
+    }
+    const flags: string[] = ['create', '--label', input.label]
+    if (input.scope !== undefined) flags.push('--scope', input.scope)
+    return this.call('tab-profile-create', flags)
+  }
+
+  async tabProfileSet(input: { page?: string; worktree?: string; profile: string }): Promise<OrcaCall> {
+    const hasPage = input.page !== undefined
+    const hasWorktree = input.worktree !== undefined
+    if (hasPage === hasWorktree) throw new OrcaHubError('invalid-argument', 'tab-profile-set requires exactly one of --page or --worktree')
+    if (hasPage && (typeof input.page !== 'string' || input.page.trim() === '')) throw new OrcaHubError('invalid-argument', 'tab-profile-set --page must be a non-empty string')
+    if (hasWorktree && (typeof input.worktree !== 'string' || input.worktree.trim() === '')) throw new OrcaHubError('invalid-argument', 'tab-profile-set --worktree must be a non-empty string')
+    if (typeof input.profile !== 'string' || input.profile.trim() === '') throw new OrcaHubError('invalid-argument', 'tab-profile-set requires a non-empty profile string')
+    const flags: string[] = ['set', ...(hasPage ? ['--page', input.page!] : []), ...(hasWorktree ? ['--worktree', input.worktree!] : []), '--profile', input.profile]
+    return this.call('tab-profile-set', flags)
+  }
+
+  async tabProfileUseDefault(input: { page: string; worktree?: string }): Promise<OrcaCall> {
+    if (typeof input.page !== 'string' || input.page.trim() === '') throw new OrcaHubError('invalid-argument', 'tab-profile-use-default --page must be a non-empty string')
+    if (input.worktree !== undefined && (typeof input.worktree !== 'string' || input.worktree.trim() === '')) throw new OrcaHubError('invalid-argument', 'tab-profile-use-default --worktree must be a non-empty string')
+    return this.call('tab-profile-use-default', ['use-default', '--page', input.page, ...(input.worktree !== undefined ? ['--worktree', input.worktree] : [])])
   }
 
   async terminalSetPaneTitle(input: { terminal?: string; title?: string }): Promise<OrcaCall> {

@@ -139,6 +139,9 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'repo-show': { repo: 'id:r1' },
   'terminal-show': { terminal: 'term_1' },
   'terminal-rename': { terminal: 'term_1' },
+  'open': { newWindow: true, target: 'name:project', project: 'project-1', worktree: 'name:wt', bot: 'codex', host: 'host-1', confirm: true },
+  'open-url': { url: 'https://example.com', worktree: 'name:wt', confirm: true },
+  'pdf': { worktree: 'name:wt', page: 'page-1', confirm: true },
   'chat-rename': { name: 'Renamed chat', confirm: true },
   'terminal-set-pane-title': { terminal: 'term_1', title: 't' },
   'terminal-split': { terminal: 'term_1' },
@@ -369,6 +372,10 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'computer-scroll': { app: 'Finder', elementIndex: 2, direction: 'down', pages: 2, confirm: true },
   // W2260 B1: local pure reads (12)
   'window-list': {},
+  'window-focus': { window: 'main', confirm: true },
+  'tab-profile-create': { label: 'Work profile', scope: 'isolated', confirm: true },
+  'tab-profile-set': { page: 'page-1', profile: 'Work profile', confirm: true },
+  'tab-profile-use-default': { page: 'page-1', confirm: true },
   'diagnostics-memory': {},
   'mcp-list': {},
   'vm-recipe-doctor': { recipeId: 'r1' },
@@ -400,11 +407,18 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'plugin-catalog-list': {},
   'plugin-release-entry': { dir: './plugin' },
   'plugin-types': { dir: './plugin', confirm: true },
+  'plugin-dev-inspect': { plugin: 'example-plugin', confirm: true },
+  'plugin-open': { plugin: 'example-plugin', confirm: true },
+  'plugin-create': { dir: 'C:/Users/Admin/orca/workspaces/dsh-orca-hub/w2436-t2b/plugin', template: 'theme', publisher: 'acme', id: 'sample', name: 'Sample plugin', confirm: true },
   'plugin-shot': { plugin: 'example-plugin', confirm: true },
+  reload: { confirm: true },
+  'clipboard-write': { text: 'hello clipboard', worktree: 'name:wt', page: 'page-1', confirm: true },
   'speech-openai-key-status': {},
   'bot-import-sources': {},
   'bot-import-read': { path: './import' },
   'bot-google-setup-show': {},
+  'bot-google-setup-need-user': { step: 'oauth', note: 'Complete browser sign-in', confirm: true },
+  'bot-chats-open': { chat: 'chat-123', bot: 'assistant', focus: true, confirm: true },
 }
 
 test('W2105：全 33 个 P1 action smoke——每个都能走通 handler 并返回 ok:true（不落 unknown action）', async () => {
@@ -1733,7 +1747,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 328, 'HUB_ACTIONS.length must be 328 after W2400 T2 plugin-shot, got ' + actions.size)
+  assert.equal(actions.size, 342, 'HUB_ACTIONS.length must be 342 after W2436 T2 batch 2 bot-chats-open, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1748,7 +1762,7 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
-  for (const a of ['chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-shot']) {
+  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-chats-open', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-use-default']) {
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   // 六条动作的 confirm 要求写明
@@ -2573,6 +2587,7 @@ const ENUM_ALT: Record<string, Record<string, unknown>> = {
   'browser-mouse-down': { button: 'right' },
   'browser-mouse-up': { button: 'right' },
   'browser-tab-profile-create': { profileScope: 'imported' },
+  'tab-profile-create': { scope: 'imported' },
   'drive-share': { role: 'commenter' },
   'emulator-rotate': { orientation: 'portrait' },
   'account-list': { agent: 'codex' },
@@ -2782,10 +2797,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 322/322（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 322。
+test('W2169 建议2：参数键覆盖 327/327（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 327。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 322, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 327, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2803,7 +2818,7 @@ test('W2169 建议2：参数键覆盖 322/322（除 action；算法=运行时样
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
   // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 295 → 本测试红。
-  assert.equal(covered.size, 322, 'covered ' + covered.size + '/322 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  assert.equal(covered.size, 327, 'covered ' + covered.size + '/327 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3464,7 +3479,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1427, 'total read pairs: ' + totalPairs + ' (1412 before plugin-shot keys W2400 T2; measured, not estimated)')
+  assert.equal(totalPairs, 1479, 'total read pairs: ' + totalPairs + ' (1475 before bot-chats-open keys W2436 T2 batch 2; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -3503,6 +3518,7 @@ test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必�
     'terminal-close/confirm': { all: true, worktree: 'wt' },
     'host-name/confirm': { name: 'Office host' },
     'host-name/name': { confirm: true },
+    'tab-profile-set/worktree': { page: undefined, worktree: 'name:wt' },
   }
   // handler 本地键：不产生命令行也不改变 ok 状态（数据级过滤/等待控制）——逐条豁免与理由
   const EXEMPT: Record<string, string> = {
@@ -4912,6 +4928,93 @@ test('W2400 T2: failed plugin-types is marked failed in the ledger', async () =>
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })
 
+test('W2436 T2 batch 2: plugin-create builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.pluginCreate({
+    dir: 'C:/plugins/example',
+    template: 'components',
+    publisher: 'acme',
+    id: 'hello-panel',
+    name: 'Hello panel',
+  })
+  assert.deepEqual(result.args, [
+    'plugin', 'create', 'C:/plugins/example', '--template', 'components',
+    '--publisher', 'acme', '--id', 'hello-panel', '--name', 'Hello panel', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: plugin-create requires confirmation and records success', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({
+    action: 'plugin-create',
+    dir: 'C:/Users/Admin/orca/workspaces/dsh-orca-hub/w2436-t2b/plugin',
+    template: 'theme',
+    confirm: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'plugin-created' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: plugin-create refuses to spawn without confirmation', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-create' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'plugin-create scaffolds a new plugin directory (writes files into a new or empty folder) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: plugin-create rejects invalid args before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const rootDir = 'C:/Users/Admin/orca/workspaces/dsh-orca-hub/w2436-t2b/plugin'
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'plugin-create', template: 'theme', confirm: true },
+    { action: 'plugin-create', dir: 7, template: 'theme', confirm: true },
+    { action: 'plugin-create', dir: ' ', template: 'theme', confirm: true },
+    { action: 'plugin-create', dir: rootDir, confirm: true },
+    { action: 'plugin-create', dir: rootDir, template: 'unknown', confirm: true },
+    { action: 'plugin-create', dir: rootDir, template: 'theme', publisher: 7, confirm: true },
+    { action: 'plugin-create', dir: rootDir, template: 'theme', id: ' ', confirm: true },
+    { action: 'plugin-create', dir: rootDir, template: 'theme', name: '', confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  const denied = await handler({ action: 'plugin-create', dir: 'C:/plugins/example', template: 'theme', confirm: true }) as { ok: boolean; error: { code: string } }
+  assert.equal(denied.ok, false)
+  assert.equal(denied.error.code, 'policy-denied')
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(adapter.pluginCreate({ dir: rootDir, template: 'unknown' as never }), /plugin-create template must be one of/)
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: failed plugin-create is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'plugin_create_failed', message: 'scaffold failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({
+    action: 'plugin-create',
+    dir: 'C:/Users/Admin/orca/workspaces/dsh-orca-hub/w2436-t2b/plugin',
+    template: 'panel',
+    confirm: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'plugin-created' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
 test('W2400 T2: plugin-shot builds exact argv in dry-run mode', async () => {
   const { spawn, calls } = recordingSpawn()
   const adapter = createOrcaAdapter({ spawn, dryRun: true })
@@ -4991,5 +5094,841 @@ test('W2400 T2: failed plugin-shot is marked failed in the ledger', async () => 
   const receipt = await handler({ action: 'plugin-shot', plugin: 'example-plugin', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'plugin-shot-captured' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: plugin-dev-inspect builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.pluginDevInspect({ plugin: 'example-plugin' })
+  assert.deepEqual(result.args, ['plugin', 'dev', 'inspect', 'example-plugin', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: plugin-open builds exact argv for each selector in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const base = await adapter.pluginOpen({ plugin: 'example-plugin' })
+  const panel = await adapter.pluginOpen({ plugin: 'example-plugin', panel: 'settings' })
+  const editor = await adapter.pluginOpen({ plugin: 'example-plugin', editor: 'src/main.ts' })
+  assert.deepEqual(base.args, ['plugin', 'open', 'example-plugin', '--json'])
+  assert.deepEqual(panel.args, ['plugin', 'open', 'example-plugin', '--panel', 'settings', '--json'])
+  assert.deepEqual(editor.args, ['plugin', 'open', 'example-plugin', '--editor', 'src/main.ts', '--json'])
+  assert.deepEqual(base.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: plugin-open requires confirmation and records success', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-open', plugin: 'example-plugin', panel: 'settings', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'plugin-opened' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: plugin-open refuses to spawn without confirmation', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-open', plugin: 'example-plugin' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'plugin-open shows a plugin panel or opens a file in its editor (GUI state change) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: plugin-open rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'plugin-open', confirm: true },
+    { action: 'plugin-open', plugin: 7, confirm: true },
+    { action: 'plugin-open', plugin: ' ', confirm: true },
+    { action: 'plugin-open', plugin: 'example-plugin', panel: ' ', confirm: true },
+    { action: 'plugin-open', plugin: 'example-plugin', editor: '', confirm: true },
+    { action: 'plugin-open', plugin: 'example-plugin', panel: 'settings', editor: 'src/main.ts', confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(adapter.pluginOpen({ plugin: 'example-plugin', panel: 'settings', editor: 'src/main.ts' }), /plugin-open accepts only one of panel or editor/)
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: failed plugin-open is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'plugin_open_failed', message: 'plugin open failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-open', plugin: 'example-plugin', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'plugin-opened' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: plugin-dev-inspect requires confirmation and records success', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-dev-inspect', plugin: 'example-plugin', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'plugin-dev-inspected' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: plugin-dev-inspect refuses to spawn without confirmation', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-dev-inspect', plugin: 'example-plugin' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'plugin-dev-inspect opens a DevTools window for a plugin (GUI state change) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: plugin-dev-inspect rejects invalid args before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'plugin-dev-inspect', confirm: true },
+    { action: 'plugin-dev-inspect', plugin: 7, confirm: true },
+    { action: 'plugin-dev-inspect', plugin: ' ', confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(adapter.pluginDevInspect({ plugin: ' ' }), /plugin-dev-inspect requires <plugin-key>/)
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: failed plugin-dev-inspect is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'plugin_dev_inspect_failed', message: 'DevTools inspection failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-dev-inspect', plugin: 'example-plugin', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'plugin-dev-inspected' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2: clipboard-write builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.clipboardWrite({ text: 'hello clipboard', worktree: 'name:wt', page: 'page-1' })
+  assert.deepEqual(result.args, [
+    'clipboard', 'write', '--text', 'hello clipboard', '--worktree', 'name:wt', '--page', 'page-1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2: clipboard-write requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'clipboard-write', text: 'hello clipboard' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'clipboard-write overwrites the local clipboard (reversible write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2: clipboard-write rejects missing and invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'clipboard-write', confirm: true },
+    { action: 'clipboard-write', text: 7, confirm: true },
+    { action: 'clipboard-write', text: ' ', confirm: true },
+    { action: 'clipboard-write', text: 'hello', worktree: ' ', confirm: true },
+    { action: 'clipboard-write', text: 'hello', page: 7, confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2: clipboard-write records a successful ledger entry', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'clipboard-write', text: 'hello clipboard', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'clipboard-written' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2: failed clipboard-write is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'clipboard_failed', message: 'clipboard write failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'clipboard-write', text: 'hello clipboard', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'clipboard-written' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: open builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.open({
+    newWindow: true,
+    target: 'name:project',
+    project: 'project-1',
+    worktree: 'name:wt',
+    bot: 'codex',
+    host: 'host-1',
+  })
+  assert.deepEqual(result.args, [
+    'open', '--new-window', 'name:project', '--project', 'project-1', '--worktree', 'name:wt',
+    '--bot', 'codex', '--host', 'host-1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  const defaultResult = await adapter.open({})
+  assert.deepEqual(defaultResult.args, ['open', '--json'])
+  const hostedResult = await adapter.open({ host: 'host-1' })
+  assert.deepEqual(hostedResult.args, ['open', '--host', 'host-1', '--json'])
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: open requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'open', newWindow: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'open launches Orca or opens a new window (GUI state change) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: open rejects invalid selectors before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'open', confirm: true, target: 'name:project' },
+    { action: 'open', confirm: true, project: 'project-1' },
+    { action: 'open', confirm: true, worktree: 'name:wt' },
+    { action: 'open', confirm: true, bot: 'codex' },
+    { action: 'open', confirm: true, newWindow: 'true' },
+    { action: 'open', confirm: true, newWindow: true, target: ' ' },
+    { action: 'open', confirm: true, newWindow: true, project: 7 },
+    { action: 'open', confirm: true, newWindow: true, worktree: '' },
+    { action: 'open', confirm: true, newWindow: true, bot: ' ' },
+    { action: 'open', confirm: true, host: ' ' },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: open records a successful ledger entry', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'open', confirm: true, newWindow: true, target: 'name:project' }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'opened' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed open is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'open_failed', message: 'Orca did not open' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'open', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'opened' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: open-url builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.openUrl({ url: 'https://example.com/docs?q=orca', worktree: 'name:wt' })
+  assert.deepEqual(result.args, ['open-url', '--url', 'https://example.com/docs?q=orca', '--worktree', 'name:wt', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: open-url requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'open-url', url: 'https://example.com' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'open-url opens a URL in the paired client (http/https only) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: open-url rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'open-url', confirm: true },
+    { action: 'open-url', url: 7, confirm: true },
+    { action: 'open-url', url: '/relative/path', confirm: true },
+    { action: 'open-url', url: 'ftp://example.com', confirm: true },
+    { action: 'open-url', url: 'https://example.com', worktree: ' ', confirm: true },
+    { action: 'open-url', url: 'http://example.com', worktree: 7, confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: open-url records a successful ledger entry', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'open-url', url: 'https://example.com', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'url-opened' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed open-url is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'open_url_failed', message: 'URL did not open' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'open-url', url: 'https://example.com', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'url-opened' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: pdf builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.pdf({ worktree: 'name:wt', page: 'page-1' })
+  assert.deepEqual(result.args, ['pdf', '--worktree', 'name:wt', '--page', 'page-1', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: pdf requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'pdf', worktree: 'name:wt', page: 'page-1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'pdf saves the active browser tab as a PDF file (write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: pdf rejects invalid optional arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'pdf', worktree: ' ', confirm: true },
+    { action: 'pdf', worktree: 7, confirm: true },
+    { action: 'pdf', page: '', confirm: true },
+    { action: 'pdf', page: 7, confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  await assert.rejects(() => adapter.pdf({ worktree: ' ' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.pdf({ page: 7 as unknown as string }), { code: 'invalid-argument' })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: pdf records a successful ledger entry', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'pdf', page: 'page-1', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'pdf-saved' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed pdf is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'pdf_failed', message: 'PDF could not be saved' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'pdf', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'pdf-saved' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: reload builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.reload({ worktree: 'name:wt', expectUrl: 'https://example.com/orders?id=7', page: 'page-1' })
+  assert.deepEqual(result.args, ['reload', '--worktree', 'name:wt', '--expect-url', 'https://example.com/orders?id=7', '--page', 'page-1', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: reload requires confirmation before validation or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'reload', expectUrl: 'not a URL' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'reload refreshes the active browser tab (may replay page scripts/requests) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: reload rejects invalid selectors and URLs before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'reload', worktree: ' ', confirm: true },
+    { action: 'reload', worktree: 7, confirm: true },
+    { action: 'reload', page: '', confirm: true },
+    { action: 'reload', page: 7, confirm: true },
+    { action: 'reload', expectUrl: '/relative/path', confirm: true },
+    { action: 'reload', expectUrl: 'https:///missing-host', confirm: true },
+    { action: 'reload', expectUrl: 'javascript:alert(1)', confirm: true },
+    { action: 'reload', expectUrl: 42, confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  await assert.rejects(() => adapter.reload({ expectUrl: '/relative/path' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.reload({ page: 7 as unknown as string }), { code: 'invalid-argument' })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: reload records a successful ledger entry', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'reload', page: 'page-1', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'page-reloaded' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed reload is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'reload_failed', message: 'page did not reload' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'reload', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'page-reloaded' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: window-focus builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.windowFocus({ window: 'main' })
+  assert.deepEqual(result.args, ['window', 'focus', 'main', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: window-focus requires confirmation before validation or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'window-focus', window: '', confirm: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'window-focus activates an Orca desktop window (may interrupt the user) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: window-focus rejects invalid windows before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'window-focus', confirm: true },
+    { action: 'window-focus', window: '', confirm: true },
+    { action: 'window-focus', window: '   ', confirm: true },
+    { action: 'window-focus', window: 7, confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  await assert.rejects(() => adapter.windowFocus({ window: ' ' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.windowFocus({ window: 7 as unknown as string }), { code: 'invalid-argument' })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: window-focus records a successful ledger entry', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'window-focus', window: 'main', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'window-focused' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed window-focus is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'window_focus_failed', message: 'window did not focus' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'window-focus', window: 'main', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'window-focused' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: tab-profile-create builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const scoped = await adapter.tabProfileCreate({ label: 'Work profile', scope: 'imported' })
+  assert.deepEqual(scoped.args, ['tab', 'profile', 'create', '--label', 'Work profile', '--scope', 'imported', '--json'])
+  assert.deepEqual(scoped.result, { dryRun: true })
+  const defaultScope = await adapter.tabProfileCreate({ label: 'Personal profile' })
+  assert.deepEqual(defaultScope.args, ['tab', 'profile', 'create', '--label', 'Personal profile', '--json'])
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: tab-profile-create confirmation is required before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'tab-profile-create', label: 'Work profile' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'tab-profile-create creates a browser session profile (write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: tab-profile-create rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(() => adapter.tabProfileCreate({ label: ' ' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.tabProfileCreate({ label: 'Work profile', scope: 'shared' as 'isolated' | 'imported' }), { code: 'invalid-argument' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'tab-profile-create', confirm: true },
+    { action: 'tab-profile-create', label: 7, confirm: true },
+    { action: 'tab-profile-create', label: ' ', confirm: true },
+    { action: 'tab-profile-create', label: 'Work profile', scope: 'shared', confirm: true },
+    { action: 'tab-profile-create', label: 'Work profile', scope: 7, confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: tab-profile-create records success in the ledger', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'tab-profile-create', label: 'Work profile', scope: 'isolated', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'tab-profile-created' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed tab-profile-create is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'tab_profile_create_failed', message: 'profile creation failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'tab-profile-create', label: 'Work profile', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'tab-profile-created' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: tab-profile-set builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const pageResult = await adapter.tabProfileSet({ page: 'page-1', profile: 'work-profile' })
+  assert.deepEqual(pageResult.args, ['tab', 'profile', 'set', '--page', 'page-1', '--profile', 'work-profile', '--json'])
+  assert.deepEqual(pageResult.result, { dryRun: true })
+  const worktreeResult = await adapter.tabProfileSet({ worktree: 'name:wt', profile: 'work-profile' })
+  assert.deepEqual(worktreeResult.args, ['tab', 'profile', 'set', '--worktree', 'name:wt', '--profile', 'work-profile', '--json'])
+  assert.deepEqual(worktreeResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: tab-profile-set requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'tab-profile-set', page: 'page-1', profile: 'work-profile' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'tab-profile-set switches a browser tab to another profile (reversible) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: tab-profile-set rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(() => adapter.tabProfileSet({ profile: 'work-profile' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.tabProfileSet({ page: 'page-1', worktree: 'name:wt', profile: 'work-profile' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.tabProfileSet({ page: ' ', profile: 'work-profile' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.tabProfileSet({ worktree: 'name:wt', profile: ' ' }), { code: 'invalid-argument' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'tab-profile-set', confirm: true, profile: 'work-profile' },
+    { action: 'tab-profile-set', confirm: true, page: 'page-1', worktree: 'name:wt', profile: 'work-profile' },
+    { action: 'tab-profile-set', confirm: true, page: ' ', profile: 'work-profile' },
+    { action: 'tab-profile-set', confirm: true, worktree: 'name:wt', profile: ' ' },
+    { action: 'tab-profile-set', confirm: true, page: 7, profile: 'work-profile' },
+    { action: 'tab-profile-set', confirm: true, page: 'page-1', profile: 7 },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: tab-profile-set records success in the ledger', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'tab-profile-set', page: 'page-1', profile: 'work-profile', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'tab-profile-set' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed tab-profile-set is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'tab_profile_set_failed', message: 'profile switch failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'tab-profile-set', page: 'page-1', profile: 'work-profile', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'tab-profile-set' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: tab-profile-use-default builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const pageResult = await adapter.tabProfileUseDefault({ page: 'page-1' })
+  assert.deepEqual(pageResult.args, ['tab', 'profile', 'use-default', '--page', 'page-1', '--json'])
+  assert.deepEqual(pageResult.result, { dryRun: true })
+  const worktreeResult = await adapter.tabProfileUseDefault({ page: 'page-1', worktree: 'name:wt' })
+  assert.deepEqual(worktreeResult.args, ['tab', 'profile', 'use-default', '--page', 'page-1', '--worktree', 'name:wt', '--json'])
+  assert.deepEqual(worktreeResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: tab-profile-use-default requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'tab-profile-use-default', page: 'page-1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'tab-profile-use-default switches a browser tab back to the default profile — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: tab-profile-use-default rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(() => adapter.tabProfileUseDefault({ page: '' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.tabProfileUseDefault({ page: ' ' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.tabProfileUseDefault({ page: 'page-1', worktree: ' ' }), { code: 'invalid-argument' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'tab-profile-use-default', confirm: true },
+    { action: 'tab-profile-use-default', page: 7, confirm: true },
+    { action: 'tab-profile-use-default', page: ' ', confirm: true },
+    { action: 'tab-profile-use-default', page: 'page-1', worktree: 7, confirm: true },
+    { action: 'tab-profile-use-default', page: 'page-1', worktree: ' ', confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: tab-profile-use-default records success in the ledger', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'tab-profile-use-default', page: 'page-1', worktree: 'name:wt', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'tab-profile-default' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed tab-profile-use-default is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'tab_profile_use_default_failed', message: 'default profile restore failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'tab-profile-use-default', page: 'page-1', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'tab-profile-default' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: bot-google-setup-need-user builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.botGoogleSetupNeedUser({ step: 'oauth', note: 'Complete browser sign-in' })
+  assert.deepEqual(result.args, ['bot', 'google-setup', 'need-user', 'oauth', '--note', 'Complete browser sign-in', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: bot-google-setup-need-user requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-need-user', step: 'oauth', note: 'Complete browser sign-in' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'bot-google-setup need-user hands a setup step to the user (writes setup state) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: bot-google-setup-need-user rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(() => adapter.botGoogleSetupNeedUser({ step: '', note: 'Complete browser sign-in' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.botGoogleSetupNeedUser({ step: 'oauth', note: ' ' }), { code: 'invalid-argument' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'bot-google-setup-need-user', confirm: true },
+    { action: 'bot-google-setup-need-user', step: 7, note: 'Complete browser sign-in', confirm: true },
+    { action: 'bot-google-setup-need-user', step: ' ', note: 'Complete browser sign-in', confirm: true },
+    { action: 'bot-google-setup-need-user', step: 'oauth', note: 7, confirm: true },
+    { action: 'bot-google-setup-need-user', step: 'oauth', note: ' ', confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: bot-google-setup-need-user records success in the ledger', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-need-user', step: 'oauth', note: 'Complete browser sign-in', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-need-user' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed bot-google-setup-need-user is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'google_setup_need_user_failed', message: 'setup state write failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-need-user', step: 'oauth', note: 'Complete browser sign-in', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-need-user' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: bot-chats-open builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.botChatsOpen({ chat: 'chat-123', bot: 'assistant', focus: true })
+  assert.deepEqual(result.args, ['bot', 'chats', 'open', 'chat-123', '--bot', 'assistant', '--focus', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  const basic = await adapter.botChatsOpen({ chat: 'chat-456' })
+  assert.deepEqual(basic.args, ['bot', 'chats', 'open', 'chat-456', '--json'])
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: bot-chats-open requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-chats-open', chat: 'chat-123' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'bot-chats-open opens a bot chat tab in its tab bar (GUI state change) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: bot-chats-open rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(() => adapter.botChatsOpen({ chat: '' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.botChatsOpen({ chat: 'chat-123', bot: ' ' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.botChatsOpen({ chat: 'chat-123', focus: 'true' as unknown as boolean }), { code: 'invalid-argument' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'bot-chats-open', confirm: true },
+    { action: 'bot-chats-open', chat: 7, confirm: true },
+    { action: 'bot-chats-open', chat: ' ', confirm: true },
+    { action: 'bot-chats-open', chat: 'chat-123', bot: ' ', confirm: true },
+    { action: 'bot-chats-open', chat: 'chat-123', focus: 1, confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: bot-chats-open records success in the ledger', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-chats-open', chat: 'chat-123', bot: 'assistant', focus: true, confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-chat-opened' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: failed bot-chats-open is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_chat_open_failed', message: 'chat could not be opened' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-chats-open', chat: 'chat-123', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-chat-opened' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

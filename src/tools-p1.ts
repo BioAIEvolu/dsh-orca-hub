@@ -2,6 +2,7 @@ import { type HubToolDeps, fail, requiredString, typedArg, remoteOf } from './to
 import { isAbsolute as pathIsAbsolute, relative as pathRelative, resolve as pathResolve, join as pathJoin, dirname as pathDirname } from 'node:path'
 import { homedir as osHomedir, tmpdir as osTmpdir } from 'node:os'
 import { realpathSync as fsRealpathSync } from 'node:fs'
+import { PLUGIN_CREATE_TEMPLATES } from './plugin-create-input.ts'
 
 // W2409 P1-2 (161-orca-tier-plan: plugin shot "限授权输出目录" / plugin types "插件工作区"):
 // a write target (screenshot --out, types dir) is allowed only under an authorized
@@ -393,11 +394,153 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             ...remoteOf(args),
           }) }
         }
+        case 'clipboard-write': {
+          if (args.confirm !== true) return fail('invalid-argument', 'clipboard-write overwrites the local clipboard (reversible write) — pass confirm:true to proceed')
+          const text = typedArg<string>(args, 'text', 'string', action)
+          if (text === undefined) return fail('invalid-argument', 'clipboard-write requires a non-empty text string')
+          const worktree = typedArg<string>(args, 'worktree', 'string', action)
+          const page = typedArg<string>(args, 'page', 'string', action)
+          return { ok: true, action, data: await deps.hub.clipboardWrite({ text, worktree, page }) }
+        }
+        case 'open': {
+          if (args.confirm !== true) return fail('invalid-argument', 'open launches Orca or opens a new window (GUI state change) — pass confirm:true to proceed')
+          const newWindow = args.newWindow
+          if (newWindow !== undefined && typeof newWindow !== 'boolean') return fail('invalid-argument', 'open newWindow must be a boolean')
+          const values = { target: args.target, project: args.project, worktree: args.worktree, bot: args.bot, host: args.host }
+          for (const [key, value] of Object.entries(values)) {
+            if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) return fail('invalid-argument', `open ${key} must be a non-empty string`)
+          }
+          if (newWindow !== true && [args.target, args.project, args.worktree, args.bot].some((value) => value !== undefined)) {
+            return fail('invalid-argument', 'open target, project, worktree, and bot require newWindow:true')
+          }
+          return { ok: true, action, data: await deps.hub.open({
+            newWindow: newWindow as boolean | undefined,
+            target: args.target as string | undefined,
+            project: args.project as string | undefined,
+            worktree: args.worktree as string | undefined,
+            bot: args.bot as string | undefined,
+            host: args.host as string | undefined,
+          }) }
+        }
+        case 'open-url': {
+          if (args.confirm !== true) return fail('invalid-argument', 'open-url opens a URL in the paired client (http/https only) — pass confirm:true to proceed')
+          const url = args.url
+          if (typeof url !== 'string' || (!url.startsWith('http://') && !url.startsWith('https://'))) {
+            return fail('invalid-argument', 'open-url url must start with http:// or https://')
+          }
+          const worktree = args.worktree
+          if (worktree !== undefined && (typeof worktree !== 'string' || worktree.trim() === '')) {
+            return fail('invalid-argument', 'open-url worktree must be a non-empty string')
+          }
+          return { ok: true, action, data: await deps.hub.openUrl({ url, worktree: worktree as string | undefined }) }
+        }
+        case 'pdf': {
+          if (args.confirm !== true) return fail('invalid-argument', 'pdf saves the active browser tab as a PDF file (write) — pass confirm:true to proceed')
+          const worktree = args.worktree
+          const page = args.page
+          if (worktree !== undefined && (typeof worktree !== 'string' || worktree.trim() === '')) {
+            return fail('invalid-argument', 'pdf worktree must be a non-empty string')
+          }
+          if (page !== undefined && (typeof page !== 'string' || page.trim() === '')) {
+            return fail('invalid-argument', 'pdf page must be a non-empty string')
+          }
+          return { ok: true, action, data: await deps.hub.pdf({ worktree: worktree as string | undefined, page: page as string | undefined }) }
+        }
         case 'plugin-types': {
           if (args.confirm !== true) return fail('invalid-argument', 'plugin-types ... — pass confirm:true to proceed')
           if (typeof args.dir !== 'string' || args.dir.trim() === '') return fail('invalid-argument', 'plugin-types requires a non-empty dir string')
           if (!isAllowedWriteRoot(args.dir)) return fail('policy-denied', 'plugin-types dir must be inside an authorized workspace root (Orca workspaces, the current workspace, the temp dir, or ORCA_ALLOWED_OUTPUT_ROOTS); got ' + args.dir)
           return { ok: true, action, data: await deps.hub.pluginTypes({ dir: args.dir }) }
+        }
+        case 'plugin-dev-inspect': {
+          if (args.confirm !== true) return fail('invalid-argument', 'plugin-dev-inspect opens a DevTools window for a plugin (GUI state change) — pass confirm:true to proceed')
+          if (typeof args.plugin !== 'string' || args.plugin.trim() === '') return fail('invalid-argument', 'plugin-dev-inspect requires a non-empty plugin string')
+          return { ok: true, action, data: await deps.hub.pluginDevInspect({ plugin: args.plugin }) }
+        }
+        case 'plugin-create': {
+          if (args.confirm !== true) return fail('invalid-argument', 'plugin-create scaffolds a new plugin directory (writes files into a new or empty folder) — pass confirm:true to proceed')
+          const dir = args.dir
+          if (typeof dir !== 'string' || dir.trim() === '') return fail('invalid-argument', 'plugin-create requires a non-empty dir string')
+          if (!isAllowedWriteRoot(dir)) return fail('policy-denied', 'plugin-create dir must be inside an authorized workspace root (Orca workspaces, the current workspace, the temp dir, or ORCA_ALLOWED_OUTPUT_ROOTS); got ' + dir)
+          if (typeof args.template !== 'string' || !PLUGIN_CREATE_TEMPLATES.includes(args.template as (typeof PLUGIN_CREATE_TEMPLATES)[number])) {
+            return fail('invalid-argument', 'plugin-create template must be one of: ' + PLUGIN_CREATE_TEMPLATES.join(', '))
+          }
+          for (const key of ['publisher', 'id', 'name'] as const) {
+            const value = args[key]
+            if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+              return fail('invalid-argument', `plugin-create ${key} must be a non-empty string when supplied`)
+            }
+          }
+          return { ok: true, action, data: await deps.hub.pluginCreate({
+            dir, template: args.template as (typeof PLUGIN_CREATE_TEMPLATES)[number],
+            publisher: args.publisher as string | undefined, id: args.id as string | undefined, name: args.name as string | undefined,
+          }) }
+        }
+        case 'tab-profile-create': {
+          if (args.confirm !== true) return fail('invalid-argument', 'tab-profile-create creates a browser session profile (write) — pass confirm:true to proceed')
+          if (typeof args.label !== 'string' || args.label.trim() === '') return fail('invalid-argument', 'tab-profile-create requires a non-empty label string')
+          if (args.scope !== undefined && args.scope !== 'isolated' && args.scope !== 'imported') return fail('invalid-argument', 'tab-profile-create scope must be isolated or imported')
+          return { ok: true, action, data: await deps.hub.tabProfileCreate({ label: args.label, scope: args.scope as 'isolated' | 'imported' | undefined }) }
+        }
+        case 'tab-profile-set': {
+          if (args.confirm !== true) return fail('invalid-argument', 'tab-profile-set switches a browser tab to another profile (reversible) — pass confirm:true to proceed')
+          const page = args.page
+          const worktree = args.worktree
+          const profile = args.profile
+          const hasPage = page !== undefined
+          const hasWorktree = worktree !== undefined
+          if (hasPage === hasWorktree) return fail('invalid-argument', 'tab-profile-set requires exactly one of page or worktree')
+          if (typeof profile !== 'string' || profile.trim() === '') return fail('invalid-argument', 'tab-profile-set requires a non-empty profile string')
+          if (hasPage && (typeof page !== 'string' || page.trim() === '')) return fail('invalid-argument', 'tab-profile-set page must be a non-empty string')
+          if (hasWorktree && (typeof worktree !== 'string' || worktree.trim() === '')) return fail('invalid-argument', 'tab-profile-set worktree must be a non-empty string')
+          return { ok: true, action, data: await deps.hub.tabProfileSet({ page: page as string | undefined, worktree: worktree as string | undefined, profile }) }
+        }
+        case 'tab-profile-use-default': {
+          if (args.confirm !== true) return fail('invalid-argument', 'tab-profile-use-default switches a browser tab back to the default profile — pass confirm:true to proceed')
+          const page = args.page
+          const worktree = args.worktree
+          if (typeof page !== 'string' || page.trim() === '') return fail('invalid-argument', 'tab-profile-use-default page must be a non-empty string')
+          if (worktree !== undefined && (typeof worktree !== 'string' || worktree.trim() === '')) return fail('invalid-argument', 'tab-profile-use-default worktree must be a non-empty string')
+          return { ok: true, action, data: await deps.hub.tabProfileUseDefault({ page, worktree: worktree as string | undefined }) }
+        }
+        case 'reload': {
+          if (args.confirm !== true) return fail('invalid-argument', 'reload refreshes the active browser tab (may replay page scripts/requests) — pass confirm:true to proceed')
+          const worktree = args.worktree
+          const expectUrl = args.expectUrl
+          const page = args.page
+          for (const [key, value] of Object.entries({ worktree, expectUrl, page })) {
+            if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) return fail('invalid-argument', 'reload ' + key + ' must be a non-empty string')
+          }
+          if (expectUrl !== undefined) {
+            let validUrl = false
+            try {
+              const url = new URL(expectUrl as string)
+              validUrl = /^https?:\/\/[^/?#]+(?:[/?#]|$)/i.test(expectUrl as string) && (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== ''
+            } catch {}
+            if (!validUrl) return fail('invalid-argument', 'reload expectUrl must be an absolute http(s) URL')
+          }
+          return { ok: true, action, data: await deps.hub.reload({
+            worktree: worktree as string | undefined,
+            expectUrl: expectUrl as string | undefined,
+            page: page as string | undefined,
+          }) }
+        }
+        case 'window-focus': {
+          if (args.confirm !== true) return fail('invalid-argument', 'window-focus activates an Orca desktop window (may interrupt the user) — pass confirm:true to proceed')
+          const window = args.window
+          if (typeof window !== 'string' || window.trim() === '') return fail('invalid-argument', 'window-focus requires a non-empty window string')
+          return { ok: true, action, data: await deps.hub.windowFocus({ window }) }
+        }
+        case 'plugin-open': {
+          if (args.confirm !== true) return fail('invalid-argument', 'plugin-open shows a plugin panel or opens a file in its editor (GUI state change) — pass confirm:true to proceed')
+          const plugin = args.plugin
+          const panel = args.panel
+          const editor = args.editor
+          if (typeof plugin !== 'string' || plugin.trim() === '') return fail('invalid-argument', 'plugin-open requires a non-empty plugin string')
+          if (panel !== undefined && (typeof panel !== 'string' || panel.trim() === '')) return fail('invalid-argument', 'plugin-open panel must be a non-empty string')
+          if (editor !== undefined && (typeof editor !== 'string' || editor.trim() === '')) return fail('invalid-argument', 'plugin-open editor must be a non-empty string')
+          if (panel !== undefined && editor !== undefined) return fail('invalid-argument', 'plugin-open accepts only one of panel or editor')
+          return { ok: true, action, data: await deps.hub.pluginOpen({ plugin, panel: panel as string | undefined, editor: editor as string | undefined }) }
         }
         case 'plugin-shot': {
           if (args.confirm !== true) return fail('invalid-argument', 'plugin-shot ... — pass confirm:true to proceed')
@@ -455,6 +598,22 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             name: hasName ? args.name as string : undefined,
             ...remoteOf(args),
           }) }
+        }
+        case 'bot-google-setup-need-user': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot-google-setup need-user hands a setup step to the user (writes setup state) — pass confirm:true to proceed')
+          const step = requiredString(args, 'step')
+          const note = requiredString(args, 'note')
+          return { ok: true, action, data: await deps.hub.botGoogleSetupNeedUser({ step, note }) }
+        }
+        case 'bot-chats-open': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot-chats-open opens a bot chat tab in its tab bar (GUI state change) — pass confirm:true to proceed')
+          const chat = args.chat
+          const bot = args.bot
+          const focus = args.focus
+          if (typeof chat !== 'string' || chat.trim() === '') return fail('invalid-argument', 'bot-chats-open requires a non-empty chat id string')
+          if (bot !== undefined && (typeof bot !== 'string' || bot.trim() === '')) return fail('invalid-argument', 'bot-chats-open bot must be a non-empty string')
+          if (focus !== undefined && typeof focus !== 'boolean') return fail('invalid-argument', 'bot-chats-open focus must be a boolean')
+          return { ok: true, action, data: await deps.hub.botChatsOpen({ chat, bot: bot as string | undefined, focus: focus as boolean | undefined }) }
         }
         case 'terminal-set-pane-title':
           return { ok: true, action, data: await deps.hub.terminalSetPaneTitle({
