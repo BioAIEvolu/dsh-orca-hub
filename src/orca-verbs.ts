@@ -358,6 +358,7 @@ export const ORCA_VERBS = {
   'reference-find': { group: 'reference', verb: 'find' },
   'reference-list': { group: 'reference', verb: 'list' },
   'reference-add': { group: 'reference', verb: 'add' },
+  'reference-remove': { group: 'reference', verb: 'remove' },
   'plugin-list': { group: 'plugin', verb: 'list' },
   'plugin-inspect': { group: 'plugin', verb: 'inspect' },
   'plugin-validate': { group: 'plugin', verb: 'validate' },

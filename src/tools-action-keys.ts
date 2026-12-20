@@ -336,6 +336,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'reference-find': ['environment', 'includeArchived', 'limit', 'pairingCode', 'query', 'repo', 'worktree'],
   'reference-list': ['environment', 'pairingCode', 'worktree'],
   'reference-add': ['confirm', 'environment', 'pairingCode', 'referenceSite', 'urls', 'worktree'],
+  'reference-remove': ['confirm', 'environment', 'keys', 'pairingCode', 'urls', 'worktree'],
   'plugin-list': ['environment', 'pairingCode'],
   'plugin-inspect': ['path'],
   'plugin-validate': ['path'],

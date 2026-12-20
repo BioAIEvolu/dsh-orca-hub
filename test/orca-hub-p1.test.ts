@@ -6,7 +6,7 @@ import { createOrcaHubHandler, ORCA_HUB_PARAMETERS, HUB_ACTIONS, ORCA_HUB_PARAME
 import { createReturnLedger } from '../src/return-ledger.ts'
 import { PER_ACTION_KEYS } from '../src/tools-action-keys.ts'
 import { buildActionKeys } from '../scripts/gen-action-keys.mjs'
-import type { OrcaSpawnInput, OrcaSpawnOutput } from '../src/orca-adapter.ts'
+import { createOrcaAdapter, type OrcaSpawnInput, type OrcaSpawnOutput } from '../src/orca-adapter.ts'
 import { OrcaAdapterCore } from '../src/orca-adapter-core.ts'
 
 const ok = (result: unknown) => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result }), stderr: '' })
@@ -393,6 +393,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'reference-find': { query: 'ENG-1' },
   'reference-list': { worktree: 'name:wt' },
   'reference-add': { urls: ['https://example.com', 'ENG-1'], worktree: 'name:wt', referenceSite: 'jira-main', confirm: true },
+  'reference-remove': { urls: ['https://example.com/spec'], keys: ['ENG-1'], worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'plugin-list': {},
   'plugin-inspect': { path: './plugin' },
   'plugin-validate': { path: './plugin' },
@@ -1714,7 +1715,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 325, 'HUB_ACTIONS.length must be 325 after W2400 T2 reference-add, got ' + actions.size)
+  assert.equal(actions.size, 326, 'HUB_ACTIONS.length must be 326 after W2400 T2 reference-remove, got ' + actions.size)
 })
 
 test('W2141 B3：28 个 Slack/emulator action smoke 全走通', async () => {
@@ -2599,7 +2600,7 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
 test('W2169 建议2：参数键覆盖 312/312（除 action；W2372 起 313−1：+plugin-release-entry dir；算法=运行时样本对象并集，非按名字扫）', async () => {
   // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 301。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 313, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 314, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2617,7 +2618,7 @@ test('W2169 建议2：参数键覆盖 312/312（除 action；W2372 起 313−1�
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
   // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 295 → 本测试红。
-  assert.equal(covered.size, 313, 'covered ' + covered.size + '/313 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  assert.equal(covered.size, 314, 'covered ' + covered.size + '/314 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3278,7 +3279,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1404, 'total read pairs: ' + totalPairs + ' (1398 before reference-add + 6 reference-add keys W2400 T2; measured, not estimated)')
+  assert.equal(totalPairs, 1410, 'total read pairs: ' + totalPairs + ' (1404 before reference-remove + 6 reference-remove keys W2400 T2; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -4595,5 +4596,74 @@ test('W2400 T2: failed reference-add is marked failed in the ledger', async () =
   const receipt = await handler({ action: 'reference-add', urls: 'ENG-123', worktree: 'name:wt', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'reference-added' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2400 T2: reference-remove builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.referenceRemove({
+    urls: ['https://example.com/spec'],
+    keys: ['ENG-123', 'ENG-456'],
+    worktree: 'name:wt',
+    pairingCode: 'orca://pair?example',
+    environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'reference', 'remove', 'https://example.com/spec', '--key', 'ENG-123', '--key', 'ENG-456',
+    '--worktree', 'name:wt', '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2400 T2: reference-remove is confirmed and records a successful ledger entry', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'reference-remove', keys: ['ENG-123'], worktree: 'name:wt', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'reference-removed' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2400 T2: reference-remove requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'reference-remove', urls: 'ENG-123', worktree: 'name:wt' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.match(receipt.error.message, /reference-remove.*confirm:true/)
+  assert.equal(calls.length, 0)
+})
+
+test('W2400 T2: reference-remove rejects missing and invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'reference-remove', confirm: true, worktree: 'name:wt' },
+    { action: 'reference-remove', urls: [], confirm: true, worktree: 'name:wt' },
+    { action: 'reference-remove', keys: ['ENG-123', 7], confirm: true, worktree: 'name:wt' },
+    { action: 'reference-remove', keys: ' ', confirm: true, worktree: 'name:wt' },
+    { action: 'reference-remove', urls: 'ENG-123', confirm: true },
+    { action: 'reference-remove', urls: 'ENG-123', confirm: true, worktree: ' ' },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2400 T2: failed reference-remove is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'reference_invalid', message: 'reference rejected' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'reference-remove', keys: 'ENG-123', worktree: 'name:wt', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'reference-removed' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

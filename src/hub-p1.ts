@@ -198,6 +198,10 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('reference-added', { ...input }, () => this.adapter.referenceAdd(input))
   }
 
+  async referenceRemove(input: Parameters<OrcaAdapter['referenceRemove']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('reference-removed', { ...input }, () => this.adapter.referenceRemove(input))
+  }
+
   async terminalShow(input: { terminal?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.terminalShow(input)).result
   }

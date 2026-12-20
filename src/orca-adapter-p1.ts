@@ -392,6 +392,26 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('reference-add', flags)
   }
 
+  async referenceRemove(input: { urls?: string[] | string; keys?: string[] | string; worktree: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    const urls = input.urls === undefined ? [] : Array.isArray(input.urls) ? input.urls : [input.urls]
+    const keys = input.keys === undefined ? [] : Array.isArray(input.keys) ? input.keys : [input.keys]
+    if (urls.some((url) => typeof url !== 'string' || url.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'reference-remove urls must contain non-empty strings')
+    }
+    if (keys.some((key) => typeof key !== 'string' || key.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'reference-remove keys must contain non-empty strings')
+    }
+    if (urls.length === 0 && keys.length === 0) {
+      throw new OrcaHubError('invalid-argument', 'reference-remove requires at least one URL or Jira key')
+    }
+    if (!input.worktree || input.worktree.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'reference-remove requires --worktree')
+    }
+    const flags: string[] = [...urls, ...keys.flatMap((key) => ['--key', key]), '--worktree', input.worktree]
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('reference-remove', flags)
+  }
+
   // ---- W2127 B2 typed surface (flags verified against the archived 1.4.312 help) ----
 
   async terminalShow(input: { terminal?: string } = {}): Promise<OrcaCall> {
