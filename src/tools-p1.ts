@@ -1,6 +1,7 @@
 import { type HubToolDeps, fail, requiredString, typedArg, remoteOf } from './tools-shared.ts'
-import { isAbsolute as pathIsAbsolute, relative as pathRelative, resolve as pathResolve, join as pathJoin } from 'node:path'
+import { isAbsolute as pathIsAbsolute, relative as pathRelative, resolve as pathResolve, join as pathJoin, dirname as pathDirname } from 'node:path'
 import { homedir as osHomedir, tmpdir as osTmpdir } from 'node:os'
+import { realpathSync as fsRealpathSync } from 'node:fs'
 
 // W2409 P1-2 (161-orca-tier-plan: plugin shot "限授权输出目录" / plugin types "插件工作区"):
 // a write target (screenshot --out, types dir) is allowed only under an authorized
@@ -9,13 +10,37 @@ import { homedir as osHomedir, tmpdir as osTmpdir } from 'node:os'
 // roots from ORCA_ALLOWED_OUTPUT_ROOTS (semicolon-separated). Relative paths resolve
 // against cwd first, so "shot.png" lands in the workspace.
 function isAllowedWriteRoot(candidate: string): boolean {
-  const normalized = pathIsAbsolute(candidate) ? candidate : pathResolve(candidate)
+  // W2430 P1-2 (W2427 review): a lexical check passes paths that TRAVEL through a
+  // symlink/junction pointing outside the root (a junction inside an authorized
+  // root is creatable by a normal account). Resolve the REAL location of the
+  // candidate (and of each root) before the containment check: a link that
+  // points outside resolves to an outside path and is refused.
+  const real = (p: string): string | null => {
+    try { return fsRealpathSync(p) } catch {
+      // not-yet-existing candidate: resolve the deepest EXISTING ancestor and re-join
+      // the tail. path.dirname walks up safely; a drive-relative prefix like "C:"
+      // alone is skipped (realpathSync("C:") silently resolves against the cwd).
+      let cur = pathResolve(p)
+      for (;;) {
+        const parent = pathDirname(cur)
+        if (parent === cur) return null // reached the drive root with nothing resolvable
+        cur = parent
+        let rp: string
+        try { rp = fsRealpathSync(cur) } catch { continue }
+        const tail = pathRelative(cur, pathResolve(p))
+        return pathJoin(rp, tail)
+      }
+    }
+  }
+  const normalizedRaw = pathIsAbsolute(candidate) ? candidate : pathResolve(candidate)
+  const normalized = real(normalizedRaw) ?? normalizedRaw
   const roots: string[] = []
-  roots.push(process.cwd())
-  roots.push(pathJoin(osHomedir(), 'orca', 'workspaces'))
-  if (process.env.ORCA_WORKSPACES_ROOT) roots.push(process.env.ORCA_WORKSPACES_ROOT)
-  roots.push(osTmpdir())
-  for (const extra of (process.env.ORCA_ALLOWED_OUTPUT_ROOTS ?? '').split(/[;:]/).map((x) => x.trim()).filter(Boolean)) roots.push(extra)
+  const pushReal = (r: string) => { const rr = real(r); if (rr) roots.push(rr) }
+  pushReal(process.cwd())
+  pushReal(pathJoin(osHomedir(), 'orca', 'workspaces'))
+  if (process.env.ORCA_WORKSPACES_ROOT) pushReal(process.env.ORCA_WORKSPACES_ROOT)
+  pushReal(osTmpdir())
+  for (const extra of (process.env.ORCA_ALLOWED_OUTPUT_ROOTS ?? '').split(/[;:]/).map((x) => x.trim()).filter(Boolean)) pushReal(extra)
   for (const root of roots) {
     const rel = pathRelative(root, normalized)
     if (rel === '' || (!rel.startsWith('..') && !pathIsAbsolute(rel))) return true

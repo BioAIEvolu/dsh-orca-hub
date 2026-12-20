@@ -1727,8 +1727,9 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   const desc = descMatch[1]
   // 关键约定逐条断言（W2419 P1-1 点名的四项）
   assert.ok(desc.includes('status | run-create | run-show | run-list'), 'the full action list line must be back (run-create|run-show|run-list chain)')
-  assert.ok(desc.includes('confirm:true required and ledgered'), 'the browser-writes confirm convention must be back')
-  assert.ok(desc.includes('Let coordinators approve'), 'the approve gating convention must be back')
+  // W2430 P1-1: the weak phrase check was bypassable — the same phrase occurs elsewhere in the description. Assert the FULL sentences instead.
+  assert.ok(desc.includes('Browser writes act on the live embedded browser: confirm:true required and ledgered; eval/exec, cookie read/write, storage read/write/clear, network/intercept and wait --fn are not offered (security-sensitive).'), 'the browser-writes convention sentence must be back VERBATIM (W2427: rewording it left the test green)')
+  assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
   for (const a of ['chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-shot']) {
@@ -1773,6 +1774,63 @@ test('W2409 P1-2：plugin-shot --out 与 plugin-types dir 限授权输出根（S
   assert.equal(posTypes.ok, true, 'a workspace dir passes')
   const posOut = await handler({ action: 'plugin-shot', plugin: 'p', panel: 'a', confirm: true, out: 'C:/Users/Admin/orca/workspaces/dsh-orca-hub/shot.png' }) as { ok: boolean }
   assert.equal(posOut.ok, true, 'a workspace --out passes')
+
+})
+
+test('W2430 P1-2：授权根内的 junction/symlink 解析真实路径——指向授权根外即拒（junction 不可建时 SKIP）', async () => {
+  const { mkdirSync, mkdtempSync, symlinkSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { spawn } = universalSpawn()
+  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  const authRoot = mkdtempSync(join(tmpdir(), 'w2430-junc-test-'))
+  try {
+    const insideWs = join(authRoot, 'ws')
+    mkdirSync(insideWs, { recursive: true })
+    // 外部靶：APPDATA 下的目录（不在任何授权根内）
+    const outside = join(process.env.APPDATA!, 'w2430-junc-test-outside')
+    let linked = false
+    try {
+      mkdirSync(outside, { recursive: true })
+      symlinkSync(outside, join(insideWs, 'escape-link'), 'junction')
+      linked = true
+    } catch { console.log('SKIP: junction creation unavailable on this account') }
+    if (linked) {
+      const r = await handler({ action: 'plugin-shot', plugin: 'p', panel: 'a', confirm: true, out: join(insideWs, 'escape-link', 'shot.png') }) as { ok: boolean; error?: { code: string } }
+      assert.equal(r.ok, false, 'an --out traveling through a junction pointing outside the roots must be refused (W2427 P1-2: the lexical check passed it)')
+      assert.equal((r.error as { code: string }).code, 'policy-denied')
+      const r2 = await handler({ action: 'plugin-types', dir: join(insideWs, 'escape-link'), confirm: true }) as { ok: boolean; error?: { code: string } }
+      assert.equal(r2.ok, false, 'a types dir that IS an outside-pointing junction must be refused')
+      assert.equal((r2.error as { code: string }).code, 'policy-denied')
+      try { rmSync(outside, { recursive: true, force: true }) } catch { /* best effort */ }
+    }
+    // 对照：junction 指向授权根内的目录仍放行（realpath 后确实在根内）
+    const innerTarget = join(authRoot, 'inner-target')
+    mkdirSync(innerTarget, { recursive: true })
+    symlinkSync(innerTarget, join(insideWs, 'inner-link'), 'junction')
+    const ok = await handler({ action: 'plugin-types', dir: join(insideWs, 'inner-link'), confirm: true }) as { ok: boolean }
+    assert.equal(ok.ok, true, 'a junction resolving back inside the roots still passes')
+  } finally {
+    try { rmSync(authRoot, { recursive: true, force: true }) } catch { /* best effort */ }
+  }
+})
+
+test('W2430 P2：OS 临时目录是有意的授权根——tmpdir 下的写目标放行（有意为之＋钉住；去根即红）', async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { spawn } = universalSpawn()
+  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  // 造一个只在临时目录授权根下的路径（不在 cwd / ~/orca/workspaces 下）——临时目录去掉后必拒
+  const tmpTarget = mkdtempSync(join(tmpdir(), 'w2430-tmp-root-test-'))
+  try {
+    const r = await handler({ action: 'plugin-shot', plugin: 'p', panel: 'a', confirm: true, out: join(tmpTarget, 'shot.png') }) as { ok: boolean }
+    assert.equal(r.ok, true, 'a write target under the OS temp dir is allowed BY DESIGN (documented intent; removing the temp root turns this red)')
+  } finally {
+    try { rmSync(tmpTarget, { recursive: true, force: true }) } catch { /* best effort */ }
+  }
 })
 
 test('W2141 B3：28 个 Slack/emulator action smoke 全走通', async () => {
