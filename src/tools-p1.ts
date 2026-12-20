@@ -40,7 +40,25 @@ function isAllowedWriteRoot(candidate: string): boolean {
   pushReal(pathJoin(osHomedir(), 'orca', 'workspaces'))
   if (process.env.ORCA_WORKSPACES_ROOT) pushReal(process.env.ORCA_WORKSPACES_ROOT)
   pushReal(osTmpdir())
-  for (const extra of (process.env.ORCA_ALLOWED_OUTPUT_ROOTS ?? '').split(/[;:]/).map((x) => x.trim()).filter(Boolean)) pushReal(extra)
+  // W2437 (W2432 P2): the extra-roots list must not split drive-qualified Windows paths.
+  // ';' is the documented separator; a bare ':' split tore "C:\root" into "C" +
+  // "\root" (the letter lost, the tail resolved drive-relatively against the cwd's
+  // drive) so registered roots silently vanished. Keep POSIX multi-root compat by
+  // re-joining a lone letter with the segment that follows it.
+  const extraRoots: string[] = []
+  for (const part of (process.env.ORCA_ALLOWED_OUTPUT_ROOTS ?? '').split(';')) {
+    const segs = part.split(':').map((x) => x.trim()).filter(Boolean)
+    for (let i = 0; i < segs.length; i++) {
+      const seg = segs[i]
+      if (seg.length === 1 && i + 1 < segs.length && /^[\\/]/.test(segs[i + 1] ?? '')) {
+        extraRoots.push(seg + ':' + segs[i + 1])
+        i += 1
+      } else {
+        extraRoots.push(seg)
+      }
+    }
+  }
+  for (const extra of extraRoots.map((x) => x.trim()).filter(Boolean)) pushReal(extra)
   for (const root of roots) {
     const rel = pathRelative(root, normalized)
     if (rel === '' || (!rel.startsWith('..') && !pathIsAbsolute(rel))) return true

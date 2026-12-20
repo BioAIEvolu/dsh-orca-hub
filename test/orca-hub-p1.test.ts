@@ -1835,6 +1835,53 @@ test('W2430 P2：OS 临时目录是有意的授权根——tmpdir 下的写目�
   }
 })
 
+test('W2437 P2：授权根一侧同样按真实路径解析——ORCA_ALLOWED_OUTPUT_ROOTS 登记为联接入口时，按联接背后的真实位置判权（回退字面判断即红）', async () => {
+  const { mkdirSync, mkdtempSync, symlinkSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { spawn } = universalSpawn()
+  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  // 真实根必须在所有内置授权根之外（盘根目录——不在 cwd / tmpdir / ~/orca/workspaces 下），
+  // 否则候选经候选侧解析后落进 tmpdir 根，测试就失去对「授权根侧是否解析」的鉴别力（W2432 复审场景）。
+  const drive = tmpdir().slice(0, 3) // e.g. "C:\"
+  const realWs = join(drive, 'w2437-real-ws')
+  const escapeTarget = join(drive, 'w2437-escape-out')
+  const entryBase = mkdtempSync(join(tmpdir(), 'w2437-entry-'))
+  const saved = process.env.ORCA_ALLOWED_OUTPUT_ROOTS
+  let linked = false
+  try {
+    const entryLink = join(entryBase, 'ws-entry')
+    mkdirSync(realWs, { recursive: true })
+    try { symlinkSync(realWs, entryLink, 'junction'); linked = true } catch { console.log('SKIP: junction/drive-root creation unavailable on this account') }
+    if (linked) {
+      // 授权根以联接入口路径（字面）登记
+      process.env.ORCA_ALLOWED_OUTPUT_ROOTS = entryLink
+      // ① 候选 = 真实根内的子路径（字面上不在联接入口下）：授权根侧解析后 roots 含 realWs → 放行；
+      //    若授权根侧不解析（W2432 复审场景），roots 只有联接字面 → 候选真实路径不在其中 → 被拒 → 本断言红。
+      const viaReal = await handler({ action: 'plugin-types', dir: join(realWs, 'types-out'), confirm: true }) as { ok: boolean }
+      assert.equal(viaReal.ok, true, 'a candidate inside the REAL directory behind the registered junction root passes (the root side is resolved too)')
+      // ② 候选经联接入口写入：与 ① 同一真实根 → 放行。
+      const viaLink = await handler({ action: 'plugin-types', dir: join(entryLink, 'types-out2'), confirm: true }) as { ok: boolean }
+      assert.equal(viaLink.ok, true, 'a candidate written through the junction entry itself passes (same real root)')
+      // ③ 候选经真实根内的第二个联接逃逸到根外 → 候选侧解析仍然拒绝（授权根放行不豁免逃逸）。
+      mkdirSync(escapeTarget, { recursive: true })
+      let escapeLinked = false
+      try { symlinkSync(escapeTarget, join(realWs, 'escape-link'), 'junction'); escapeLinked = true } catch { /* best effort */ }
+      if (escapeLinked) {
+        const escape = await handler({ action: 'plugin-types', dir: join(realWs, 'escape-link'), confirm: true }) as { ok: boolean; error?: { code: string } }
+        assert.equal(escape.ok, false, 'a candidate escaping through a second junction is refused even though the root itself was registered via a junction')
+        assert.equal((escape.error as { code: string }).code, 'policy-denied')
+      }
+    }
+  } finally {
+    if (saved === undefined) delete process.env.ORCA_ALLOWED_OUTPUT_ROOTS; else process.env.ORCA_ALLOWED_OUTPUT_ROOTS = saved
+    try { rmSync(realWs, { recursive: true, force: true }) } catch { /* best effort */ }
+    try { rmSync(escapeTarget, { recursive: true, force: true }) } catch { /* best effort */ }
+    try { rmSync(entryBase, { recursive: true, force: true }) } catch { /* best effort */ }
+  }
+})
+
 test('W2141 B3：28 个 Slack/emulator action smoke 全走通', async () => {
   const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
   const emu28 = W2105_ACTIONS.filter((a) => /^(slack|emulator)-/.test(a))
