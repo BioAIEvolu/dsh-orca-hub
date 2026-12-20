@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createOrcaHub } from '../src/hub.ts'
-import { clampWorkerWait } from '../src/hub-core.ts'
+import { clampWorkerWait, OrcaHubCore } from '../src/hub-core.ts'
 import { createOrcaHubHandler, ORCA_HUB_PARAMETERS, HUB_ACTIONS, ORCA_HUB_PARAMETER_SCHEMA } from '../src/tools.ts'
 import { createReturnLedger } from '../src/return-ledger.ts'
 import { PER_ACTION_KEYS } from '../src/tools-action-keys.ts'
@@ -741,7 +741,9 @@ test('W2108：超长 payload 走 stdin（--body-file - / --spec-file -），无�
   assert.equal(calls[0]!.stdin, longBody, 'long body must be delivered over stdin')
   await handler({ action: 'task-create', spec: longBody })
   assert.ok(calls[1]!.args.slice(1).includes('--spec-file'), 'long spec must switch to --spec-file -')
-  assert.equal(calls[1]!.stdin, longBody)
+  // W2428: the task spec carries the env-hygiene suffix (createTask enrichment) — stdin delivers the ENRICHED spec
+  const expectedStdin = longBody + OrcaHubCore.WORKER_ENV_HYGIENE_SUFFIX
+  assert.equal(calls[1]!.stdin, expectedStdin)
   // 无 stdin 替代的 verb：argv 预检提前拒绝（正确归类 invalid-argument，不再是 spawn 崩溃）
   const refused = await handler({ action: 'worker-start', agent: 'codex', spec: longBody }) as { ok: boolean; error: { code: string; message: string } }
   assert.equal(refused.ok, false)
@@ -2406,6 +2408,11 @@ function universalSpawn() {
   const calls: OrcaSpawnInput[] = []
   const spawn = async (input: OrcaSpawnInput): Promise<OrcaSpawnOutput> => {
     calls.push(input)
+    // W2428: vm-env-doctor is a no-envelope verb — answer with the FLAT doctor report
+    const argv = input.args.join(' ')
+    if (argv.includes('vm') && argv.includes('env') && argv.includes('doctor')) {
+      return { exitCode: 0, stdout: JSON.stringify({ worktreePath: 'C:/tmp', ok: true, checks: [{ id: 'probe', status: 'pass' }] }), stderr: '' }
+    }
     return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: UNIVERSAL_RESULT }), stderr: '' }
   }
   return { spawn, calls }
@@ -2611,6 +2618,8 @@ test('W2169 建议2：参数键覆盖 312/312（除 action；W2372 起 313−1�
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
   const loopStarted = Date.now()
+  // W2428: vm-env-doctor uses the no-envelope path — the generic {ok,result} default would be refused.
+  const doctorSpawn = (base: () => { spawn: (input: OrcaSpawnInput) => Promise<OrcaSpawnOutput>, calls: OrcaSpawnInput[] }) => base
   const { spawn, calls } = universalSpawn()
   const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
   hub.returnLedger = createReturnLedger({ filePath: undefined })

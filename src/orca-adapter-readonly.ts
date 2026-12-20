@@ -212,7 +212,20 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       throw new OrcaHubError('unparseable', 'vm-env-doctor JSON must be an object with worktreePath/ok/checks')
     }
-    return { verb: 'vm-env-doctor', args, result: parsed as Record<string, unknown> }
+    const doc = parsed as Record<string, unknown>
+    // W2428 (W2426 P2-3): an ERROR ENVELOPE ({ok:false, error:{...}} — e.g. runtime
+    // unavailable) is NOT a doctor report; returning it would mask the failure as a
+    // successful check. Fail closed with the CLI's own code/message.
+    if (Array.isArray(doc.checks) === false) {
+      const err = (doc.error && typeof doc.error === 'object' && !Array.isArray(doc.error)) ? (doc.error as Record<string, unknown>) : undefined
+      if (err) {
+        const code = typeof err.code === 'string' ? err.code : 'runtime-error'
+        const message = typeof err.message === 'string' ? err.message : 'vm-env-doctor failed'
+        throw new OrcaHubError('runtime-error', `${code}: ${message}`, { verb: 'vm-env-doctor', exitCode: output.exitCode })
+      }
+      throw new OrcaHubError('unparseable', 'vm-env-doctor JSON must be an object with worktreePath/ok/checks')
+    }
+    return { verb: 'vm-env-doctor', args, result: doc }
   }
 
   async tabProfileList(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {

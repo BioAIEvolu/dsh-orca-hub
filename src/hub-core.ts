@@ -226,15 +226,28 @@ export class OrcaHubCore {
     return result
   }
 
+  /** W2428 (W2426 P1-2): the worker shell inherits the coordinator's env —
+   * ORCA_TERMINAL_HANDLE in the worker made unrelated sender tests fail (W2402
+   * T2-2/T2-4). The hygiene line is appended to BOTH task content (task-based
+   * starts read it from the task) and direct specs (W2420 defect 3). Idempotent:
+   * skipped when the text already mentions the variable. */
+  static WORKER_ENV_HYGIENE_SUFFIX = '\n\n[环境卫生（固定追加）] 运行任何测试或脚本前先执行：unset ORCA_TERMINAL_HANDLE（PowerShell：Remove-Item Env:ORCA_TERMINAL_HANDLE -ErrorAction SilentlyContinue）。worker 壳会继承协调者的该变量，不清空会让与您无关的 sender 测试失败。'
+  static withWorkerEnvHygiene(text: string | undefined): string | undefined {
+    if (typeof text !== 'string' || text.trim() === '') return text
+    if (text.includes('ORCA_TERMINAL_HANDLE')) return text
+    return text + OrcaHubCore.WORKER_ENV_HYGIENE_SUFFIX
+  }
+
   async createTask(input: { runId?: string; spec: string; title?: string; displayName?: string; deps?: string | string[]; parent?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     if (!input.spec || input.spec.trim() === '') throw new OrcaHubError('invalid-argument', 'createTask requires spec')
+    const specWithHygiene = OrcaHubCore.withWorkerEnvHygiene(input.spec) as string
     const deps = Array.isArray(input.deps) ? JSON.stringify(input.deps) : input.deps
     this.emitPlan('task-created', { runId: input.runId, title: input.title, deps })
     let call: OrcaCall
     let task: Record<string, unknown> | undefined
     let taskId: string | undefined
     try {
-      call = await this.adapter.taskCreate({ spec: input.spec, taskTitle: input.title, displayName: input.displayName, deps, parent: input.parent, run: input.runId, pairingCode: input.pairingCode, environment: input.environment })
+      call = await this.adapter.taskCreate({ spec: specWithHygiene, taskTitle: input.title, displayName: input.displayName, deps, parent: input.parent, run: input.runId, pairingCode: input.pairingCode, environment: input.environment })
       task = normalizeTask(call.result)
       taskId = stringField(call.result, 'taskId', 'id', 'task_id') ?? (task ? stringField(task, 'id') : undefined)
       if (!taskId) throw new OrcaHubError('unparseable', 'Orca task-create returned no task id', { verb: 'task-create', result: call.result })
@@ -290,14 +303,10 @@ export class OrcaHubCore {
   }): Promise<Record<string, unknown>> {
     if (!input.agent || input.agent.trim() === '') throw new OrcaHubError('no-agent', 'startWorker requires agent')
     if (!input.taskId && !input.spec) throw new OrcaHubError('invalid-argument', 'startWorker requires taskId or spec')
-    // W2420 (W2402 finding 2): the worker shell inherits the coordinator's env —
-    // ORCA_TERMINAL_HANDLE in the worker made unrelated sender tests fail (T2-2/T2-4).
-    // Append a fixed hygiene line to the spec unless the caller already handles it;
-    // idempotent (skipped when the spec already mentions the variable).
-    let spec = input.spec
-    if (typeof spec === 'string' && spec.trim() !== '' && !spec.includes('ORCA_TERMINAL_HANDLE')) {
-      spec = spec + '\n\n[环境卫生（固定追加）] 运行任何测试或脚本前先执行：unset ORCA_TERMINAL_HANDLE（PowerShell：Remove-Item Env:ORCA_TERMINAL_HANDLE -ErrorAction SilentlyContinue）。worker 壳会继承协调者的该变量，不清空会让与您无关的 sender 测试失败。'
-    }
+    // W2420 defect 3 + W2428 P1-2: the hygiene line (shared with createTask via
+    // withWorkerEnvHygiene) covers BOTH direct-spec starts and task-based starts
+    // (the task content carries the same line, so task-based workers see it too).
+    const spec = OrcaHubCore.withWorkerEnvHygiene(input.spec)
     const deps = Array.isArray(input.deps) ? JSON.stringify(input.deps) : input.deps
     this.emitPlan('worker-started', { runId: input.runId, taskId: input.taskId, agent: input.agent, name: input.name })
     let call: OrcaCall

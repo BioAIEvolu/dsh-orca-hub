@@ -23,6 +23,7 @@ import {
   requestIdOf,
 } from '../src/message-return-watcher.ts'
 import { createReturnLedger } from '../src/return-ledger.ts'
+import { createOrcaHub } from '../src/hub.ts'
 
 /** Fake child shaped like a Node ChildProcess surface the watcher uses. */
 class FakeChild {
@@ -632,35 +633,40 @@ test('W2335: ledger preserves content fields (fromHandle/subject/body/payload)',
 
 
 
-test('W2420 defect 1: reload reconciliation — watchers restart for every run the ledger recorded (config.runs empty)', async () => {
+test('W2420 defect 1 + W2428 P2-1/P2-2: reload reconciliation — pending-ledger runs AND persisted bindings get watchers; delivered-only runs do not', async () => {
   const { attach } = await import('../src/index.ts')
   const spawned: Array<{ binary: string; args: string[]; child: any }> = []
-  const dir = mkdtempSync(join(tmpdir(), 'w2420-reconcile-'))
+  const dir = mkdtempSync(join(tmpdir(), 'w2428-reconcile-'))
   try {
-    // seed the PERSISTED ledger with records from a previous host lifetime (any status counts)
+    // persisted ledger: one PENDING run (mail lost if unwatched) + one DELIVERED-only run (finished — must NOT accumulate a watcher)
     const ledgerPath = join(dir, 'return-pending.jsonl')
     const rec = (runId: string, id: string, status: string) => JSON.stringify({ requestId: runId + '/' + id, runtimeId: null, runId, deliveryId: id, type: 'worker_done', status, observedAt: new Date().toISOString() })
-    fsWriteFileSync(ledgerPath, [rec('run_survived_1', 'm-1', 'pending'), rec('run_survived_1', 'm-2', 'delivered'), rec('run_survived_2', 'm-3', 'delivered')].join('\n') + '\n', 'utf8')
+    fsWriteFileSync(ledgerPath, [rec('run_pending_1', 'm-1', 'pending'), rec('run_delivered_1', 'm-2', 'delivered')].join('\n') + '\n', 'utf8')
+    // persisted run bindings (statePath file): a run created BEFORE the reload whose first mail has NOT arrived yet
+    const statePath = join(dir, 'orca-hub-state.json')
     const ctx = { tools: { register: (tool: any) => { return () => {} } } }
     const config = {
       env: { PATH: '', ORCA_CLI_PATH: 'D:/fake/orca.exe' },
       from: 'term_x',
-      statePath: null,
+      statePath,
       spawn: async () => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: {} }), stderr: '' }),
       messageReturn: {
         enabled: true,
-        // NO config runs — the reload scenario (runs list is static and empty)
+        // config runs empty — the reload scenario
         ledgerFilePath: ledgerPath,
         watcher: { binary: 'orca-fake', minReopenMs: 0, spawnFn: (binary: string, args: string[]) => { const c = new FakeChild(); spawned.push({ binary, args, child: c }); return c } },
       },
     }
+    // FIRST lifetime: create a run through the hub so its binding persists in statePath
+    { const d1 = await attach(ctx as never, config as never); d1.dispose() }
+    const hub = createOrcaHub({ env: { PATH: '', ORCA_CLI_PATH: 'D:/fake/orca.exe' }, from: 'term_x', spawn: async () => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: { runId: 'run_bound_1', objective: 'o' } }), stderr: '' }), statePath })
+    await hub.createRun('objective before reload')
+    // RELOAD: attach again with the same persisted state — bindings and ledger survive
     const { dispose } = await attach(ctx as never, config as never)
-    // W2402 defect 1 verification: watchers exist for BOTH ledger runs
     const runIds = spawned.map((s) => { const i = s.args.indexOf('--run'); return s.args[i + 1] })
-    assert.ok(runIds.includes('run_survived_1'), 'watcher restarted for run_survived_1')
-    assert.ok(runIds.includes('run_survived_2'), 'watcher restarted for run_survived_2')
-    // and the argv carries the W2393 handle form
-    assert.ok(spawned[0].args.includes('--terminal') && spawned[0].args.includes('term_x'), 'handle form (W2393)')
+    assert.ok(runIds.includes('run_pending_1'), 'pending-ledger run re-watched (mail would be lost otherwise)')
+    assert.ok(runIds.includes('run_bound_1'), 'binding-only run re-watched (W2426 P2-1 / F1c: created pre-reload, no mail yet)')
+    assert.equal(runIds.includes('run_delivered_1'), false, 'delivered-only run does NOT accumulate a permanent watcher (W2426 P2-2)')
     dispose()
   } finally {
     rmSync(dir, { recursive: true, force: true })

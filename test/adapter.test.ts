@@ -1,4 +1,7 @@
 import test from 'node:test'
+import fs, { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import type { OrcaSpawnInput, OrcaSpawnOutput } from '../src/orca-adapter.ts'
 import { OrcaAdapter, createOrcaAdapter, type OrcaAdapterOptions } from '../src/orca-adapter.ts'
@@ -174,24 +177,113 @@ test('W2401: probe failure counts as dead (dispatch rule) → cache cleared', as
 
 
 // ---------- W2420: pilot defects (base branch, vm-env-doctor no-envelope) ----------
-
-test('W2420 defect 2: worker-start new-top-level defaults --base-branch to the cwd\'s CURRENT branch (real git probe)', async () => {
-  const { spawn, calls } = fakeSpawn([])
-  // workerBaseBranchAuto defaults ON; cwd = this repo checkout (a real git repo, branch main).
-  // The probe spawns REAL git, so keep a working PATH and pin the cwd to this checkout.
-  const adapter = new OrcaAdapter({ env: { ...envWith(), PATH: process.env.PATH }, cwd: 'D:/Project/DSH/dsh-orca-hub', from: 'term_a', spawn })
-  await adapter.workerStart({ task: 'task_1', agent: 'codex', worktree: 'new-top-level', name: 'w1' })
-  const ws = calls.find((c) => c.args.join(' ').includes('worker-start'))!
-  const bi = ws.args.indexOf('--base-branch')
-  assert.ok(bi >= 0, 'W2420: --base-branch is defaulted for new-top-level (was repo default branch master in W2402)')
-  assert.equal(ws.args[bi + 1], 'main', 'the base is the cwd CURRENT branch (this repo checks out main)')
-  // pinned base wins over the probe
-  await adapter.workerStart({ task: 'task_2', agent: 'codex', worktree: 'new-top-level', name: 'w2', baseBranch: 'release/1' })
-  const ws2 = calls.filter((c) => c.args.join(' ').includes('worker-start')).pop()!
-  const bi2 = ws2.args.indexOf('--base-branch')
-  assert.equal(ws2.args[bi2 + 1], 'release/1', 'explicit --base-branch wins')
+test('W2428 P1-1: base branch resolves from the ORCA REGISTRY (worktree-list branch of the --repo main checkout), not the plugin cwd', async () => {
+  const repoDir = mkdtempSync(join(tmpdir(), 'w2428-reg-'))
+  try {
+    const repoId = '11111111-2222-3333-4444-555555555555'
+    const calls: OrcaSpawnInput[] = []
+    const spawn = async (input: OrcaSpawnInput): Promise<OrcaSpawnOutput> => {
+      calls.push(input)
+      const argv = input.args.join(' ')
+      if (argv.includes('worktree-list') || argv.includes('worktree list')) return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: { worktrees: [
+        { repoId: 'other-repo', path: 'C:/elsewhere', branch: 'refs/heads/other', isMainWorktree: true },
+        { repoId, path: repoDir, branch: 'refs/heads/pilot-branch', head: 'abc123', isMainWorktree: true },
+        { repoId, path: repoDir + '/wt-child', branch: 'refs/heads/child', isMainWorktree: false },
+      ] } }), stderr: '' }
+      return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: {} }), stderr: '' }
+    }
+    // cwd = a plain temp dir (not a git checkout) — the cwd probe finds nothing,
+    // so the ONLY way to get a base branch is the repo registry.
+    const adapter = new OrcaAdapter({ env: envWith(), cwd: repoDir, from: 'term_a', spawn })
+    await adapter.workerStart({ task: 't1', agent: 'codex', worktree: 'new-top-level', repo: 'id:' + repoId })
+    const ws = calls.find((c) => c.args.join(' ').includes('worker-start'))!
+    const bi = ws.args.indexOf('--base-branch')
+    assert.ok(bi >= 0, 'registry branch found even though cwd is not a git checkout (W2426 P1-1)')
+    assert.equal(ws.args[bi + 1], 'pilot-branch', 'branch from the registry row (refs/heads/ stripped), main worktree preferred')
+    // no repo selector → registry cannot resolve; falls back to the cwd probe (which also fails here)
+    await adapter.workerStart({ task: 't2', agent: 'codex', worktree: 'new-top-level' })
+    const ws2 = calls.filter((c) => c.args.join(' ').includes('worker-start')).pop()!
+    assert.equal(ws2.args.includes('--base-branch'), false, 'no repo selector and cwd not a checkout → CLI default (documented fallback)')
+  } finally {
+    rmSync(repoDir, { recursive: true, force: true })
+  }
 })
 
+test('W2428 P2-3: vm-env-doctor REFUSES an error envelope (runtime unavailable is not a report)', async () => {
+  const { spawn } = fakeSpawn([{ exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'runtime_unavailable', message: 'APPDATA is not set' } }) }])
+  const adapter = createOrcaAdapter({ env: envWith(), from: 'term_a', spawn })
+  await assert.rejects(() => adapter.vmEnvDoctor({}), (e: unknown) => {
+    const err = e as { code?: string; message?: string }
+    assert.equal(err.code, 'runtime-error')
+    assert.match(err.message ?? '', /runtime_unavailable: APPDATA is not set/)
+    return true
+  })
+})
+
+test('W2428 M6/M7 guards: workerBaseBranchAuto=false is honoured; invalid registry branches are rejected', async () => {
+  const repoDir = mkdtempSync(join(tmpdir(), 'w2428-guard-'))
+  try {
+    const repoId = 'aaaa1111-2222-3333-4444-555555555555'
+    const calls: OrcaSpawnInput[] = []
+    const spawn = async (input: OrcaSpawnInput): Promise<OrcaSpawnOutput> => {
+      calls.push(input)
+      const argv = input.args.join(' ')
+      if (argv.includes('worktree-list') || argv.includes('worktree list')) return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: { worktrees: [{ repoId, path: repoDir, branch: 'HEAD', isMainWorktree: true }] } }), stderr: '' }
+      return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: {} }), stderr: '' }
+    }
+    // M6: auto=false → no probe at all, no --base-branch
+    const a1 = new OrcaAdapter({ env: envWith(), cwd: repoDir, from: 'term_a', spawn, workerBaseBranchAuto: false })
+    await a1.workerStart({ task: 't1', agent: 'codex', worktree: 'new-top-level', repo: 'id:' + repoId })
+    const w1 = calls.filter((c) => c.args.join(' ').includes('worker-start')).pop()!
+    assert.equal(w1.args.includes('--base-branch'), false, 'workerBaseBranchAuto=false honoured')
+    assert.equal(calls.length, 1, 'only the worker-start call — no registry/probe CLI calls when the feature is off')
+    // M7: branch 'HEAD' (invalid) → rejected, no --base-branch
+    calls.length = 0
+    const a2 = new OrcaAdapter({ env: envWith(), cwd: repoDir, from: 'term_a', spawn })
+    await a2.workerStart({ task: 't2', agent: 'codex', worktree: 'new-top-level', repo: 'id:' + repoId })
+    const w2 = calls.filter((c) => c.args.join(' ').includes('worker-start')).pop()!
+    assert.equal(w2.args.includes('--base-branch'), false, 'HEAD is not a branch — rejected')
+  } finally {
+    rmSync(repoDir, { recursive: true, force: true })
+  }
+})
+
+test('W2420 defect 2: worker-start new-top-level defaults --base-branch to the checkout\'s CURRENT branch (temp git repo; env-independent)', async () => {
+  // W2428 (W2426 P2-4): no hardcoded repo path, no PATH dependence — the test
+  // creates its own git repo (deterministic branch) and injects the absolute
+  // git binary; skips cleanly when git is absent on the machine.
+  let gitAbs = ''
+  try { gitAbs = (await import('node:child_process')).execSync('where git 2>nul || which git', { encoding: 'utf8' }).split('\n')[0].trim() } catch {}
+  if (gitAbs === '') return // skip: git unavailable on this machine
+  const { mkdtempSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const repoDir = mkdtempSync(join(tmpdir(), 'w2420-base-'))
+  try {
+    const { execFileSync } = await import('node:child_process')
+    const g = (args: string[]) => execFileSync(gitAbs, args, { cwd: repoDir, env: { ...process.env, HOME: repoDir, USERPROFILE: repoDir }, encoding: 'utf8' })
+    g(['init', '-b', 'w2420-branch'])
+    g(['config', 'user.email', 'w2420@test'])
+    g(['config', 'user.name', 'w2420'])
+    fs.writeFileSync(join(repoDir, 'seed.txt'), 'seed', 'utf8')
+    g(['add', '.'])
+    g(['commit', '-m', 'seed'])
+    const { spawn, calls } = fakeSpawn([])
+    // cwd = the temp checkout (a REAL git repo whose branch is w2420-branch)
+    const adapter = new OrcaAdapter({ env: envWith(), cwd: repoDir, from: 'term_a', spawn, gitBinary: gitAbs })
+    await adapter.workerStart({ task: 'task_1', agent: 'codex', worktree: 'new-top-level', name: 'w1' })
+    const ws = calls.find((c) => c.args.join(' ').includes('worker-start'))!
+    const bi = ws.args.indexOf('--base-branch')
+    assert.ok(bi >= 0, 'W2420: --base-branch defaulted for new-top-level')
+    assert.equal(ws.args[bi + 1], 'w2420-branch', 'the base is the checkout CURRENT branch (deterministic temp repo)')
+    // pinned base wins
+    await adapter.workerStart({ task: 'task_2', agent: 'codex', worktree: 'new-top-level', name: 'w2', baseBranch: 'release/1' })
+    const ws2 = calls.filter((c) => c.args.join(' ').includes('worker-start')).pop()!
+    const bi2 = ws2.args.indexOf('--base-branch')
+    assert.equal(ws2.args[bi2 + 1], 'release/1', 'explicit --base-branch wins')
+  } finally {
+    rmSync(repoDir, { recursive: true, force: true })
+  }
+})
 test('W2420 defect 2b: existing-worktree starts never carry --base-branch (creation flags are rejected there)', async () => {
   const { spawn, calls } = fakeSpawn([])
   const adapter = new OrcaAdapter({ env: envWith(), from: 'term_a', spawn })

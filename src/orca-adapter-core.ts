@@ -30,6 +30,9 @@ export interface OrcaAdapterOptions {
    * new-child/new-top-level worktrees (W2402: new worktrees defaulted to the repo's
    * default branch). Default true; set false to keep the CLI default. */
   workerBaseBranchAuto?: boolean
+  /** W2428 (W2426 P2-4): git binary for the base-branch probe (default 'git'; tests
+   * inject an absolute path so the probe does not depend on PATH). */
+  gitBinary?: string
   /** Explicit Orca CLI path. Resolution falls back to source/orca, PATH and the Windows default install. */
   binary?: string
   /** Test injection; production uses node:child_process.spawn with shell:false. */
@@ -335,6 +338,56 @@ export class OrcaAdapterCore {
     this.autoFromCheckedAt = 0
   }
 
+  /** W2428 (W2426 P1-1): the live branch of a REGISTERED repo's main checkout,
+   * straight from Orca's worktree registry (rows carry repoId/path/branch —
+   * verified on 1.4.315: "refs/heads/main"). Resolution:
+   *   id:<id>   → that repo's main worktree row
+   *   name:<n>  → repo-list row by displayName, then its main worktree row
+   *   path:<p>  → repo-list row by path, then its main worktree row
+   *   bare path/anything else → undefined (caller falls back to the cwd probe)
+   * The branch is stripped of refs/heads/; empty branch fields are skipped. */
+  protected async resolveRepoBaseBranch(repoSelector?: string): Promise<string | undefined> {
+    if (!repoSelector || typeof repoSelector !== 'string') return undefined
+    try {
+      const selector = repoSelector.trim()
+      let repoId: string | undefined
+      let repoPath: string | undefined
+      if (/^id:/i.test(selector)) {
+        repoId = selector.slice(3).trim()
+      } else {
+        const listed = await this.call('repo-list')
+        const repos = Array.isArray(listed.result.repos) ? (listed.result.repos as Array<Record<string, unknown>>) : []
+        const wanted = selector.replace(/^(name|path):/i, '').trim().toLowerCase()
+        const row = repos.find((r) => {
+          const p = typeof r.path === 'string' ? r.path.toLowerCase().replace(/[\/]+$/, '') : ''
+          const n = typeof r.displayName === 'string' ? r.displayName.toLowerCase() : ''
+          return p === wanted.toLowerCase() || n === wanted
+        })
+        if (!row || typeof row.id !== 'string') return undefined
+        repoId = row.id
+        repoPath = typeof row.path === 'string' ? row.path : undefined
+      }
+      if (!repoId) return undefined
+      const listed = await this.call('worktree-list')
+      const rows = Array.isArray(listed.result.worktrees) ? (listed.result.worktrees as Array<Record<string, unknown>>) : []
+      const mine = rows.filter((r) => r.repoId === repoId)
+      const main = mine.find((r) => r.isMainWorktree === true) ?? mine[0]
+      const raw = main ? main.branch : undefined
+      if (typeof raw !== 'string' || raw.trim() === '') return undefined
+      const branch = raw.trim().replace(/^refs\/heads\//i, '')
+      if (branch === '' || branch === 'HEAD' || !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(branch)) return undefined
+      // sanity: the registry branch must belong to a checkout that still exists on disk
+      const path = typeof main?.path === 'string' ? main.path : undefined
+      const probePath = repoPath ?? path
+      if (probePath) {
+        try { if (!existsSync(probePath)) return undefined } catch { return undefined }
+      }
+      return branch
+    } catch {
+      return undefined
+    }
+  }
+
   /** W2420 (W2402 finding 1): the CURRENT branch of the git checkout at the cwd —
    * used to default worker-start --base-branch for new worktrees. Best-effort:
    * any failure (no git, not a checkout, timeout) returns undefined and the CLI
@@ -345,8 +398,9 @@ export class OrcaAdapterCore {
     if (this.options.workerBaseBranchAuto === false) return undefined
     const cwd = this.options.cwd ?? (this.options.env?.ORCA_CWD?.trim() || process.cwd())
     const env = { ...process.env, ...this.options.env }
+    const git = this.options.gitBinary?.trim() || 'git'
     try {
-      const output = await defaultSpawn({ args: ['git', '-C', cwd, 'rev-parse', '--abbrev-ref', 'HEAD'], cwd, env, timeoutMs: 5_000 })
+      const output = await defaultSpawn({ args: [git, '-C', cwd, 'rev-parse', '--abbrev-ref', 'HEAD'], cwd, env, timeoutMs: 5_000 })
       if (output.exitCode !== 0) return undefined
       const branch = output.stdout.trim()
       // a git branch/ref name: letters/digits start, then word chars . / - _; 'HEAD' is not a branch
@@ -574,8 +628,15 @@ export class OrcaAdapterCore {
     // branch (one best-effort git call; any failure falls back to the CLI default).
     const createsWorktree = input.worktree === 'new-child' || input.worktree === 'new-top-level'
     let baseBranch = input.baseBranch
-    if (createsWorktree && !baseBranch) {
-      baseBranch = await this.currentGitBranch()
+    if (createsWorktree && !baseBranch && this.options.workerBaseBranchAuto !== false) {
+      // W2428 (W2426 P1-1): the plugin cwd is usually NOT the code checkout — the
+      // W2402 pilot's coordinator cwd was D:/Project/DSH and the cwd git probe
+      // came up empty, so the CLI fell back to the repo default branch again.
+      // Resolution order for the base branch: repo-registry FIRST (Orca's own
+      // worktree rows carry the registered checkout's live branch, keyed by the
+      // --repo selector), then the cwd git probe (kept for repo-cwd callers).
+      baseBranch = await this.resolveRepoBaseBranch(input.repo)
+      if (!baseBranch) baseBranch = await this.currentGitBranch()
     }
     const flags: string[] = []
     if (input.task) flags.push('--task', input.task)

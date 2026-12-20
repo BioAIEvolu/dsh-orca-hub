@@ -178,15 +178,24 @@ export async function attach(host: HostCtx, config: DshOrcaHubConfig = {}): Prom
         log('return.start.failed', { runId: run.runId, error: String((error as Error).message) })
       }
     }
-    // W2420 (W2402 defect 1): a plugin content change reloads the bundle — the new
-    // hub instance only knows config.messageReturn.runs (static; often empty), so
-    // IN-PROGRESS runs lost their watcher and their mail went unwatched (W2402:
-    // 7/8 mails returned, the last was lost). Reconcile from the PERSISTED ledger:
-    // every run the ledger has ever recorded gets its watcher back. Stale run ids
-    // are harmless (peek windows return run_not_found and back off, bounded).
+    // W2420 (W2402 defect 1) + W2428 (W2426 P2-1/P2-2): a plugin content change
+    // reloads the bundle — the new hub instance only knows config.messageReturn.runs
+    // (static; often empty), so IN-PROGRESS runs lost their watcher. Reconcile from
+    // TWO persisted sources: runs with UNDELIVERED ledger records (their mail would
+    // otherwise be lost) and persisted RUN BINDINGS (covers runs created before the
+    // reload whose first mail has not arrived yet — W2426 F1c). Delivered-only runs
+    // are deliberately NOT re-watched: a permanent watcher per finished run would
+    // accumulate CLI processes forever (W2426 P2-2). A stale binding (deleted run)
+    // backs off in bounded windows and is harmless.
     try {
-      for (const runId of ledger.knownRunIds()) {
-        if ((mrConfig.runs ?? []).some((r) => r.runId === runId)) continue
+      const configured = new Set((mrConfig.runs ?? []).map((r) => r.runId))
+      const reconcileIds = new Set<string>()
+      for (const runId of ledger.knownPendingRunIds()) reconcileIds.add(runId)
+      try { for (const binding of hub.listBindings()) { if (typeof binding.runId === 'string' && binding.runId.trim() !== '') reconcileIds.add(binding.runId) } } catch (error) {
+        log('return.reconcile.bindings.failed', { error: String((error as Error).message).slice(0, 200) })
+      }
+      for (const runId of reconcileIds) {
+        if (configured.has(runId)) continue
         try { watcher.start({ runId }); log('return.reconciled.watcher', { runId }) } catch (error) {
           log('return.reconcile.failed', { runId, error: String((error as Error).message) })
         }

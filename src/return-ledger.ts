@@ -219,6 +219,16 @@ export function createReturnLedger(options: ReturnLedgerOptions) {
     return [...out]
   }
 
-  return { recordPending, markDelivered, markFailed, markSeen, isDelivered, listPending, snapshot, requestKey, knownRunIds }
+  /** W2428 (W2426 P2-2): distinct runIds that still have UNDELIVERED records — the
+   * reconciliation source that does NOT accumulate finished runs forever. */
+  function knownPendingRunIds(): string[] {
+    const out = new Set<string>()
+    for (const rec of byId.values()) {
+      if (rec.status === RETURN_STATUS.PENDING && typeof rec.runId === 'string' && rec.runId.trim() !== '') out.add(rec.runId)
+    }
+    return [...out]
+  }
+
+  return { recordPending, markDelivered, markFailed, markSeen, isDelivered, listPending, snapshot, requestKey, knownRunIds, knownPendingRunIds }
 }
 

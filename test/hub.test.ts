@@ -128,3 +128,24 @@ test('W2420 defect 3: worker spec carries the ORCA_TERMINAL_HANDLE hygiene line 
   const spec2 = calls.find((c) => c.args.join(' ').includes('task_h2'))!.args[spec2Idx + 1]
   assert.equal(spec2.includes('环境卫生（固定追加）'), false, 'no duplicate hygiene line when the caller already handles it')
 })
+
+test('W2428 P1-2: TASK creation carries the hygiene line too — task-based worker starts are covered', async () => {
+  const { spawn, calls } = scriptSpawn({
+    'task-create': { stdout: '{"ok":true,"result":{"taskId":"task_hyg","status":"ready"}}' },
+  })
+  const hub = createOrcaHub({ env: baseEnv, from: 'term_x', spawn })
+  const task = await hub.createTask({ spec: '实现某功能并跑测试', runId: 'run_hyg' })
+  assert.equal(task.taskId, 'task_hyg')
+  const tc = calls.find((c) => c.args.join(' ').includes('task-create'))!
+  const specIdx = tc.args.indexOf('--spec')
+  const taskSpec = tc.args[specIdx + 1]
+  assert.ok(taskSpec.includes('unset ORCA_TERMINAL_HANDLE'), 'W2428: the TASK content carries the hygiene line (task-based starts read it from the task)')
+  // a worker started against this task then needs no extra spec — the task already carries it
+  const { spawn: spawn2, calls: calls2 } = scriptSpawn({
+    'worker-start': { stdout: '{"ok":true,"result":{"dispatchId":"ctx_hyg","taskId":"task_hyg","state":"ready","agent":"codex"}}' },
+  })
+  const hub2 = createOrcaHub({ env: baseEnv, from: 'term_x', spawn: spawn2 })
+  await hub2.startWorker({ taskId: 'task_hyg', agent: 'codex' })
+  const ws = calls2.find((c) => c.args.join(' ').includes('worker-start'))!
+  assert.equal(ws.args.includes('--spec'), false, 'task-based start has no --spec — hygiene came from the task content')
+})
