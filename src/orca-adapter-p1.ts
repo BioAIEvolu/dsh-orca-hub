@@ -496,6 +496,13 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('reload', flags)
   }
 
+  async windowFocus(input: { window?: string }): Promise<OrcaCall> {
+    if (typeof input.window !== 'string' || input.window.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'window-focus requires a non-empty window string')
+    }
+    return this.call('window-focus', [input.window])
+  }
+
   async pluginTypes(input: { dir: string }): Promise<OrcaCall> {
     if (typeof input.dir !== 'string' || input.dir.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-types requires <dir>')
     return this.call('plugin-types', [input.dir])

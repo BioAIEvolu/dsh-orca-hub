@@ -317,6 +317,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'computer-drag': ['app', 'confirm', 'fromElementIndex', 'fromX', 'fromY', 'fullTree', 'noScreenshot', 'restoreWindow', 'screenshotFormat', 'screenshotMaxEdge', 'screenshotScale', 'sessionId', 'toElementIndex', 'toX', 'toY', 'windowId', 'windowIndex', 'worktreeSel'],
   'computer-scroll': ['app', 'confirm', 'direction', 'elementIndex', 'fullTree', 'noScreenshot', 'pages', 'restoreWindow', 'screenshotFormat', 'screenshotMaxEdge', 'screenshotScale', 'sessionId', 'windowId', 'windowIndex', 'worktreeSel', 'x', 'y'],
   'window-list': [],
+  'window-focus': ['confirm', 'window'],
   'diagnostics-memory': ['environment', 'pairingCode'],
   'mcp-list': ['environment', 'pairingCode'],
   'vm-recipe-doctor': ['recipeId', 'repoPath'],

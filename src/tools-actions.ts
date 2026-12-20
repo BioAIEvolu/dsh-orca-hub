@@ -268,7 +268,10 @@ export const HUB_ACTIONS = [  'status',
   // vm-recipe-doctor 禁 --provision/--connect（不声明键，守卫显式拒绝）；cookie-sources 只列
   // 浏览器/profile 来源；environment-list 的 CLI 自身拒 --environment/--pairing-code（无其他
   // 宿主可答），本侧同样不声明、guard 拒绝=与 CLI fail-closed 对齐。
-  'window-list', 'diagnostics-memory', 'mcp-list', 'vm-recipe-doctor', 'terminal-daemon-status',
+  'window-list',
+  // W2436 T2 batch 2: confirmed GUI action, adjacent to the window selector.
+  'window-focus',
+  'diagnostics-memory', 'mcp-list', 'vm-recipe-doctor', 'terminal-daemon-status',
   'cookie-sources', 'ports', 'host-list', 'host-name', 'serve-service-status', 'environment-list',
   'environment-show', 'profile-state-exports',
   'vm-env-doctor',
@@ -303,7 +306,9 @@ export const DESCRIPTION = [
   'W2436 T2: open-url opens an http:// or https:// URL in the paired client; pass confirm:true for this ledgered GUI state change.',
   'W2436 T2: pdf saves the active browser tab as a PDF file; pass confirm:true for this ledgered write, with optional --worktree and --page selectors.',
   'W2436 T2 batch 2: reload refreshes the active browser tab and may replay page scripts or requests; pass confirm:true for this ledgered action, with optional --worktree, --expect-url, and --page selectors.',
+  'W2436 T2 batch 2: window-focus activates an Orca desktop window and may interrupt the user; pass confirm:true for this ledgered GUI action.',
   'Full ledger set addendum: page-reloaded.',
+  'Full ledger set addendum: window-focused.',
   'W2400 T2: chat-rename renames a chat tab as a reversible write; host-name reads the detected host name without confirmation, or writes a supplied name (including empty string to reset) with confirm:true; pass sessionId when using environment for chat-rename.',
   'W2400 T2 pilot: reference-add adds one or more URLs or Jira keys to a selected worktree; it is a confirmed, ledgered write and accepts remote targeting flags.',
   'W2400 T2 pilot: reference-remove removes URLs or Jira keys from a selected worktree; pass confirm:true for this ledgered reversible write, with optional remote targeting flags.',

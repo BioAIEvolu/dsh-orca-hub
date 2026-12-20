@@ -222,6 +222,10 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('page-reloaded', { ...input }, () => this.adapter.reload(input))
   }
 
+  async windowFocus(input: Parameters<OrcaAdapter['windowFocus']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('window-focused', { ...input }, () => this.adapter.windowFocus(input))
+  }
+
   async pluginTypes(input: Parameters<OrcaAdapter['pluginTypes']>[0]): Promise<Record<string, unknown>> {
     return this.mutating('plugin-types-generated', { ...input }, () => this.adapter.pluginTypes(input))
   }

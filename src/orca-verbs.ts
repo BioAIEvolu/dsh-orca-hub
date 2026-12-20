@@ -333,6 +333,7 @@ export const ORCA_VERBS = {
   // status / profile state exports) emit group+verb with the third segment as the
   // adapter's first flag. 'terminal-daemon' is the CLI's own hyphenated group word.
   'window-list': { group: 'window', verb: 'list' },
+  'window-focus': { group: 'window', verb: 'focus' },
   'diagnostics-memory': { group: 'diagnostics', verb: 'memory' },
   'mcp-list': { group: 'mcp', verb: 'list' },
   'vm-recipe-doctor': { group: 'vm', verb: 'recipe' },

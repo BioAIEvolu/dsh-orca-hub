@@ -455,6 +455,12 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             page: page as string | undefined,
           }) }
         }
+        case 'window-focus': {
+          if (args.confirm !== true) return fail('invalid-argument', 'window-focus activates an Orca desktop window (may interrupt the user) — pass confirm:true to proceed')
+          const window = args.window
+          if (typeof window !== 'string' || window.trim() === '') return fail('invalid-argument', 'window-focus requires a non-empty window string')
+          return { ok: true, action, data: await deps.hub.windowFocus({ window }) }
+        }
         case 'plugin-shot': {
           if (args.confirm !== true) return fail('invalid-argument', 'plugin-shot ... — pass confirm:true to proceed')
           const plugin = requiredString(args, 'plugin')
