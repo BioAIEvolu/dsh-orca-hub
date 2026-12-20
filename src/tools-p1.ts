@@ -434,6 +434,11 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           if (!isAllowedWriteRoot(args.dir)) return fail('policy-denied', 'plugin-types dir must be inside an authorized workspace root (Orca workspaces, the current workspace, the temp dir, or ORCA_ALLOWED_OUTPUT_ROOTS); got ' + args.dir)
           return { ok: true, action, data: await deps.hub.pluginTypes({ dir: args.dir }) }
         }
+        case 'plugin-dev-inspect': {
+          if (args.confirm !== true) return fail('invalid-argument', 'plugin-dev-inspect opens a DevTools window for a plugin (GUI state change) — pass confirm:true to proceed')
+          if (typeof args.plugin !== 'string' || args.plugin.trim() === '') return fail('invalid-argument', 'plugin-dev-inspect requires a non-empty plugin string')
+          return { ok: true, action, data: await deps.hub.pluginDevInspect({ plugin: args.plugin }) }
+        }
         case 'plugin-create': {
           if (args.confirm !== true) return fail('invalid-argument', 'plugin-create scaffolds a new plugin directory (writes files into a new or empty folder) — pass confirm:true to proceed')
           const dir = args.dir

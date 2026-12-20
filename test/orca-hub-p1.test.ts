@@ -407,6 +407,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'plugin-catalog-list': {},
   'plugin-release-entry': { dir: './plugin' },
   'plugin-types': { dir: './plugin', confirm: true },
+  'plugin-dev-inspect': { plugin: 'example-plugin', confirm: true },
   'plugin-create': { dir: 'C:/Users/Admin/orca/workspaces/dsh-orca-hub/w2436-t2b/plugin', template: 'theme', publisher: 'acme', id: 'sample', name: 'Sample plugin', confirm: true },
   'plugin-shot': { plugin: 'example-plugin', confirm: true },
   reload: { confirm: true },
@@ -1727,7 +1728,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 338, 'HUB_ACTIONS.length must be 338 after W2436 T2 batch 2 plugin-create, got ' + actions.size)
+  assert.equal(actions.size, 339, 'HUB_ACTIONS.length must be 339 after W2436 T2 batch 2 plugin-dev-inspect, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1742,7 +1743,7 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
-  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-shot', 'plugin-create', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-use-default']) {
+  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-use-default']) {
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   // 六条动作的 confirm 要求写明
@@ -3412,7 +3413,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1466, 'total read pairs: ' + totalPairs + ' (1460 before plugin-create keys W2436 T2 batch 2; measured, not estimated)')
+  assert.equal(totalPairs, 1468, 'total read pairs: ' + totalPairs + ' (1466 before plugin-dev-inspect keys W2436 T2 batch 2; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -5027,6 +5028,65 @@ test('W2400 T2: failed plugin-shot is marked failed in the ledger', async () => 
   const receipt = await handler({ action: 'plugin-shot', plugin: 'example-plugin', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'plugin-shot-captured' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2436 T2 batch 2: plugin-dev-inspect builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.pluginDevInspect({ plugin: 'example-plugin' })
+  assert.deepEqual(result.args, ['plugin', 'dev', 'inspect', 'example-plugin', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: plugin-dev-inspect requires confirmation and records success', async () => {
+  const { spawn } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-dev-inspect', plugin: 'example-plugin', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'plugin-dev-inspected' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2436 T2 batch 2: plugin-dev-inspect refuses to spawn without confirmation', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-dev-inspect', plugin: 'example-plugin' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'plugin-dev-inspect opens a DevTools window for a plugin (GUI state change) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: plugin-dev-inspect rejects invalid args before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'plugin-dev-inspect', confirm: true },
+    { action: 'plugin-dev-inspect', plugin: 7, confirm: true },
+    { action: 'plugin-dev-inspect', plugin: ' ', confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(adapter.pluginDevInspect({ plugin: ' ' }), /plugin-dev-inspect requires <plugin-key>/)
+  assert.equal(calls.length, 0)
+})
+
+test('W2436 T2 batch 2: failed plugin-dev-inspect is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'plugin_dev_inspect_failed', message: 'DevTools inspection failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'plugin-dev-inspect', plugin: 'example-plugin', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'plugin-dev-inspected' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })
 

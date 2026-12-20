@@ -503,11 +503,11 @@ export class OrcaAdapter extends OrcaAdapterCore {
     }
     return this.call('window-focus', [input.window])
   }
-
   async pluginTypes(input: { dir: string }): Promise<OrcaCall> {
     if (typeof input.dir !== 'string' || input.dir.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-types requires <dir>')
     return this.call('plugin-types', [input.dir])
   }
+  async pluginDevInspect(input: { plugin: string }): Promise<OrcaCall> { if (typeof input.plugin !== 'string' || input.plugin.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-dev-inspect requires <plugin-key>'); return this.call('plugin-dev-inspect', ['inspect', input.plugin]) }
   async pluginCreate(input: PluginCreateInput): Promise<OrcaCall> { return this.call('plugin-create', pluginCreateArgs(input)) }
   async pluginShot(input: { plugin: string; panel?: string; editor?: string; statusBar?: boolean; window?: boolean; theme?: 'light' | 'dark'; width?: number; height?: number; act?: string; inPlace?: boolean; scenario?: string; out?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     if (typeof input.plugin !== 'string' || input.plugin.trim() === '') throw new OrcaHubError('invalid-argument', 'plugin-shot requires <plugin-key|dir>')
