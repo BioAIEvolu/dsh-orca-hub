@@ -25,7 +25,7 @@ export const DSBOT_PLUGIN_ID = 'dsh-orca-hub'
 export const DSBOT_PLUGIN_NAME = 'Orca Hub'
 /** W2319：不再经 index.apply 走 DS Bot 原生插件注册（单一插件条目）；本文件保留为可选桥，
  * 供直接调用方使用，编排约定已并入工具描述。 */
-export const DSBOT_PLUGIN_VERSION = '0.1.3'
+export const DSBOT_PLUGIN_VERSION = '0.1.4'
 
 export const DSBOT_SYSTEM_PROMPT = [
   'You coordinate multi-agent development through Orca. You are the single orchestrator: Orca is the execution hub, never a second bot brain.',
