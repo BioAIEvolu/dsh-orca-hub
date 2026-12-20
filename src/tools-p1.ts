@@ -1,4 +1,27 @@
 import { type HubToolDeps, fail, requiredString, typedArg, remoteOf } from './tools-shared.ts'
+import { isAbsolute as pathIsAbsolute, relative as pathRelative, resolve as pathResolve, join as pathJoin } from 'node:path'
+import { homedir as osHomedir, tmpdir as osTmpdir } from 'node:os'
+
+// W2409 P1-2 (161-orca-tier-plan: plugin shot "限授权输出目录" / plugin types "插件工作区"):
+// a write target (screenshot --out, types dir) is allowed only under an authorized
+// root — the Orca workspaces root (~/orca/workspaces, overridable via ORCA_WORKSPACES_ROOT),
+// the process cwd (the Orca workspace the CLI runs in), the OS temp dir, and extra
+// roots from ORCA_ALLOWED_OUTPUT_ROOTS (semicolon-separated). Relative paths resolve
+// against cwd first, so "shot.png" lands in the workspace.
+function isAllowedWriteRoot(candidate: string): boolean {
+  const normalized = pathIsAbsolute(candidate) ? candidate : pathResolve(candidate)
+  const roots: string[] = []
+  roots.push(process.cwd())
+  roots.push(pathJoin(osHomedir(), 'orca', 'workspaces'))
+  if (process.env.ORCA_WORKSPACES_ROOT) roots.push(process.env.ORCA_WORKSPACES_ROOT)
+  roots.push(osTmpdir())
+  for (const extra of (process.env.ORCA_ALLOWED_OUTPUT_ROOTS ?? '').split(/[;:]/).map((x) => x.trim()).filter(Boolean)) roots.push(extra)
+  for (const root of roots) {
+    const rel = pathRelative(root, normalized)
+    if (rel === '' || (!rel.startsWith('..') && !pathIsAbsolute(rel))) return true
+  }
+  return false
+}
 
 /**
  * W2105/W2125/W2127 P1 branch table (verbs verified against Orca 1.4.312 help).
@@ -330,6 +353,7 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
         case 'plugin-types': {
           if (args.confirm !== true) return fail('invalid-argument', 'plugin-types ... — pass confirm:true to proceed')
           if (typeof args.dir !== 'string' || args.dir.trim() === '') return fail('invalid-argument', 'plugin-types requires a non-empty dir string')
+          if (!isAllowedWriteRoot(args.dir)) return fail('policy-denied', 'plugin-types dir must be inside an authorized workspace root (Orca workspaces, the current workspace, the temp dir, or ORCA_ALLOWED_OUTPUT_ROOTS); got ' + args.dir)
           return { ok: true, action, data: await deps.hub.pluginTypes({ dir: args.dir }) }
         }
         case 'plugin-shot': {
@@ -359,6 +383,7 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           if (act !== undefined) {
             try { JSON.parse(act) } catch { return fail('invalid-argument', 'plugin-shot act must be valid JSON') }
           }
+          if (out !== undefined && !isAllowedWriteRoot(out)) return fail('policy-denied', 'plugin-shot --out must be inside an authorized output root (Orca workspaces, the current workspace, the temp dir, or ORCA_ALLOWED_OUTPUT_ROOTS); got ' + out)
           return { ok: true, action, data: await deps.hub.pluginShot({
             plugin, panel, editor, statusBar, window, theme: theme as 'light' | 'dark' | undefined,
             width: width as number | undefined, height: height as number | undefined, act, inPlace, scenario, out, ...remoteOf(args),

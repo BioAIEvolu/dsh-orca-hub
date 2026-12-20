@@ -1720,6 +1720,61 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   assert.equal(actions.size, 328, 'HUB_ACTIONS.length must be 328 after W2400 T2 plugin-shot, got ' + actions.size)
 })
 
+test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
+  const { readFileSync } = await import('node:fs')
+  const toolsSrc = readFileSync(new URL('../src/tools-actions.ts', import.meta.url), 'utf8')
+  const descMatch = toolsSrc.match(/export const DESCRIPTION = \[([\s\S]*?)\]\.join\(' '\)/)!
+  const desc = descMatch[1]
+  // 关键约定逐条断言（W2419 P1-1 点名的四项）
+  assert.ok(desc.includes('status | run-create | run-show | run-list'), 'the full action list line must be back (run-create|run-show|run-list chain)')
+  assert.ok(desc.includes('confirm:true required and ledgered'), 'the browser-writes confirm convention must be back')
+  assert.ok(desc.includes('Let coordinators approve'), 'the approve gating convention must be back')
+  assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
+  // 六条 T2 新动作逐条在动作清单里
+  for (const a of ['chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-shot']) {
+    assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
+  }
+  // 六条动作的 confirm 要求写明
+  assert.ok(desc.includes('6 new confirmed writes') && desc.includes('requires confirm:true'), 'the six T2 writes must state their confirm requirement')
+
+})
+
+test('W2409 P2：host-name 写形态的 confirm 严格布尔（有值即放行的放宽必红）＋读形态无 confirm 照常', async () => {
+  const { spawn, calls } = universalSpawn()
+  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  // 写形态（带 name）：confirm 只认严格布尔 true
+  for (const bad of ['true', 1, { yes: true }]) {
+    const r = await handler({ action: 'host-name', name: 'Office host', confirm: bad }) as { ok: boolean; error?: { code: string } }
+    assert.equal(r.ok, false, 'confirm ' + JSON.stringify(bad) + ' must be refused')
+    assert.equal((r.error as { code: string }).code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0, 'refused forms never spawn the CLI')
+  const ok = await handler({ action: 'host-name', name: 'Office host', confirm: true }) as { ok: boolean }
+  assert.equal(ok.ok, true, 'strict boolean true passes')
+  // 读形态（不带 name）：不要求 confirm
+  const read = await handler({ action: 'host-name' }) as { ok: boolean }
+  assert.equal(read.ok, true, 'read form needs no confirm')
+
+})
+test('W2409 P1-2：plugin-shot --out 与 plugin-types dir 限授权输出根（System32/任意外部目录拒，工作区放行）', async () => {
+  const { spawn } = universalSpawn()
+  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  // 拒：工作区/临时目录/cwd 之外
+  const negOut = await handler({ action: 'plugin-shot', plugin: 'p', panel: 'a', confirm: true, out: 'C:/Windows/System32/shot.png' }) as { ok: boolean; error?: { code: string } }
+  assert.equal(negOut.ok, false, 'an --out outside any authorized root must be refused (W2419 probe C3: C:/Windows/System32/shot.png used to pass)')
+  assert.equal((negOut.error as { code: string }).code, 'policy-denied')
+  const negTypes = await handler({ action: 'plugin-types', dir: 'C:/some/plugin', confirm: true }) as { ok: boolean; error?: { code: string } }
+  assert.equal(negTypes.ok, false, 'a types dir outside any authorized root must be refused')
+  assert.equal((negTypes.error as { code: string }).code, 'policy-denied')
+  // 过：家目录 orca workspaces 下的路径放行（写入插件工作区）
+  const posTypes = await handler({ action: 'plugin-types', dir: 'C:/Users/Admin/orca/workspaces/dsh-orca-hub/w2400-t2', confirm: true }) as { ok: boolean }
+  assert.equal(posTypes.ok, true, 'a workspace dir passes')
+  const posOut = await handler({ action: 'plugin-shot', plugin: 'p', panel: 'a', confirm: true, out: 'C:/Users/Admin/orca/workspaces/dsh-orca-hub/shot.png' }) as { ok: boolean }
+  assert.equal(posOut.ok, true, 'a workspace --out passes')
+})
+
 test('W2141 B3：28 个 Slack/emulator action smoke 全走通', async () => {
   const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
   const emu28 = W2105_ACTIONS.filter((a) => /^(slack|emulator)-/.test(a))
@@ -4687,7 +4742,7 @@ test('W2400 T2: plugin-types builds exact local argv in dry-run mode', async () 
 test('W2400 T2: plugin-types requires confirmation and records success', async () => {
   const { spawn } = recordingSpawn()
   const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
-  const receipt = await handler({ action: 'plugin-types', dir: 'C:/plugins/example', confirm: true }) as { ok: boolean }
+  const receipt = await handler({ action: 'plugin-types', dir: 'C:/Users/Admin/orca/workspaces/dsh-orca-hub/w2400-t2', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, true)
   const ledger = await handler({ action: 'ledger-list', kind: 'plugin-types-generated' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
@@ -4728,7 +4783,7 @@ test('W2400 T2: failed plugin-types is marked failed in the ledger', async () =>
     stderr: '',
   }])
   const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
-  const receipt = await handler({ action: 'plugin-types', dir: 'C:/plugins/example', confirm: true }) as { ok: boolean }
+  const receipt = await handler({ action: 'plugin-types', dir: 'C:/Users/Admin/orca/workspaces/dsh-orca-hub/w2400-t2', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'plugin-types-generated' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
