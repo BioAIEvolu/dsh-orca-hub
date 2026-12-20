@@ -56,6 +56,7 @@ export const ORCA_VERBS = {
   // W2127 B2: remaining terminal/worktree/agent-hooks/file/project-setup/repo verbs
   'terminal-show': { group: 'terminal', verb: 'show' },
   'terminal-rename': { group: 'terminal', verb: 'rename' },
+  'chat-rename': { group: 'chat', verb: 'rename' },
   'terminal-set-pane-title': { group: 'terminal', verb: 'set-pane-title' },
   'terminal-split': { group: 'terminal', verb: 'split' },
   'terminal-switch': { group: 'terminal', verb: 'switch' },

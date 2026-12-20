@@ -393,6 +393,16 @@ export class OrcaAdapter extends OrcaAdapterCore {
     return this.call('terminal-rename', flags)
   }
 
+  async chatRename(input: { name?: string; sessionId?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (!input.name || input.name.trim() === '') throw new OrcaHubError('invalid-argument', 'chat-rename requires --name')
+    if (input.sessionId !== undefined && input.sessionId.trim() === '') throw new OrcaHubError('invalid-argument', 'chat-rename --session must be a non-empty session id')
+    if (input.environment !== undefined && input.sessionId === undefined) throw new OrcaHubError('invalid-argument', 'chat-rename requires --session with --environment')
+    const flags: string[] = ['--name', input.name]
+    if (input.sessionId !== undefined) flags.push('--session', input.sessionId)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('chat-rename', flags)
+  }
+
   async terminalSetPaneTitle(input: { terminal?: string; title?: string }): Promise<OrcaCall> {
     if (!input.terminal || input.terminal.trim() === '') throw new OrcaHubError('invalid-argument', "terminal-set-pane-title requires --terminal")
     if (input.title === undefined || input.title === '') throw new OrcaHubError('invalid-argument', 'terminal-set-pane-title requires --title')

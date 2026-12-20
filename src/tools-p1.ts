@@ -291,6 +291,13 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             terminal: requiredString(args, 'terminal'),
             title: typeof args.title === 'string' ? args.title : undefined,
           }) }
+        case 'chat-rename':
+          if (args.confirm !== true) return fail('invalid-argument', 'chat-rename renames a chat tab (reversible write) — pass confirm:true to proceed')
+          return { ok: true, action, data: await deps.hub.chatRename({
+            name: requiredString(args, 'name'),
+            sessionId: typedArg<string>(args, 'sessionId', 'string', action),
+            ...remoteOf(args),
+          }) }
         case 'terminal-set-pane-title':
           return { ok: true, action, data: await deps.hub.terminalSetPaneTitle({
             terminal: requiredString(args, 'terminal'),

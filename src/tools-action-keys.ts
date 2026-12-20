@@ -85,6 +85,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'repo-show': ['repo'],
   'terminal-show': ['terminal'],
   'terminal-rename': ['terminal', 'title'],
+  'chat-rename': ['confirm', 'environment', 'name', 'pairingCode', 'sessionId'],
   'terminal-set-pane-title': ['terminal', 'title'],
   'terminal-split': ['command', 'confirm', 'direction', 'keepOpen', 'terminal'],
   'terminal-switch': ['terminal'],

@@ -30,7 +30,7 @@ const W2105_ACTIONS = [
   'agent-installed', 'agent-models', 'agent-launch', 'agent-list', 'agent-show', 'agent-read', 'agent-send', 'agent-wait',
   'file-diff', 'agent-context',
   'approve', 'project-list', 'project-setups', 'project-setup-existing-folder', 'repo-add', 'repo-list', 'repo-show',
-  'terminal-show', 'terminal-rename', 'terminal-set-pane-title', 'terminal-split', 'terminal-switch',
+  'terminal-show', 'terminal-rename', 'chat-rename', 'terminal-set-pane-title', 'terminal-split', 'terminal-switch',
   'worktree-activate', 'worktree-current', 'worktree-set',
   'agent-hooks-on', 'agent-hooks-off', 'agent-hooks-prepare-codex', 'agent-hooks-status',
   'file-open', 'file-open-changed',
@@ -139,6 +139,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'repo-show': { repo: 'id:r1' },
   'terminal-show': { terminal: 'term_1' },
   'terminal-rename': { terminal: 'term_1' },
+  'chat-rename': { name: 'Renamed chat', confirm: true },
   'terminal-set-pane-title': { terminal: 'term_1', title: 't' },
   'terminal-split': { terminal: 'term_1' },
   'terminal-split-with-command': { terminal: 'term_1', command: 'npm test', confirm: true },
@@ -1710,7 +1711,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 322, 'HUB_ACTIONS.length must be 322 after W2335 B2 (303 + 19 B2 T1), got ' + actions.size)
+  assert.equal(actions.size, 323, 'HUB_ACTIONS.length must be 323 after W2400 T2 (322 + chat-rename), got ' + actions.size)
 })
 
 test('W2141 B3：28 个 Slack/emulator action smoke 全走通', async () => {
@@ -3274,7 +3275,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1389, 'total read pairs: ' + totalPairs + ' (1260 + 67 from W2283 Batch 1 + 19 from B2 T1 W2366 + 1 dir W2372 − 2 remote keys W2381: plugin-release-entry is local-files, CLI refuses environment/pairingCode; measured, not estimated)')
+  assert.equal(totalPairs, 1394, 'total read pairs: ' + totalPairs + ' (1260 + 67 from W2283 Batch 1 + 19 from B2 T1 W2366 + 1 dir W2372 − 2 remote keys W2381 + 5 chat-rename keys W2400 T2; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -4426,4 +4427,65 @@ test('W2327 阶段 1：check --retry-request 上命令行（help Usage 实测对
   assert.ok(argv.includes('--retry-request') && argv.includes('req-42'), 'check --retry-request rides argv (help Usage)')
   await handler({ action: 'check' })
   assert.ok(!calls[1]!.args.slice(1).includes('--retry-request'), 'absent key emits no flag')
+})
+
+test('W2400 T2: chat-rename passes the exact CLI argv and records success', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({
+    action: 'chat-rename',
+    name: 'Daily review',
+    sessionId: 'orca_session_id:abc',
+    pairingCode: 'orca://pair?example',
+    environment: 'env1',
+    confirm: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'chat', 'rename', '--name', 'Daily review', '--session', 'orca_session_id:abc',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'chat-renamed' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2400 T2: chat-rename requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'chat-rename', name: 'Daily review' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'chat-rename renames a chat tab (reversible write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2400 T2: chat-rename validates its name and remote session requirement', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const missingName = await handler({ action: 'chat-rename', confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(missingName.ok, false)
+  assert.equal(missingName.error.code, 'invalid-argument')
+  assert.match(missingName.error.message, /requires name/)
+  const remoteWithoutSession = await handler({ action: 'chat-rename', name: 'Daily review', environment: 'env1', confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(remoteWithoutSession.ok, false)
+  assert.equal(remoteWithoutSession.error.code, 'invalid-argument')
+  assert.match(remoteWithoutSession.error.message, /requires --session with --environment/)
+  const blankSession = await handler({ action: 'chat-rename', name: 'Daily review', sessionId: ' ', confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(blankSession.ok, false)
+  assert.equal(blankSession.error.code, 'invalid-argument')
+  assert.match(blankSession.error.message, /sessionId must be a non-empty/)
+  assert.equal(calls.length, 0)
+})
+
+test('W2400 T2: failed chat-rename is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'chat_missing', message: 'chat was not found' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'chat-rename', name: 'Daily review', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'chat-renamed' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })
