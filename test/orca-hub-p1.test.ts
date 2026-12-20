@@ -5370,6 +5370,21 @@ test('W2436 T2 batch 2: open-url builds exact argv in dry-run mode', async () =>
   assert.equal(calls.length, 0)
 })
 
+test('W2462 P2-1: open-url accepts uppercase protocol and still rejects javascript:/ftp:', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const ok = await handler({ action: 'open-url', url: 'HTTP://example.com', confirm: true }) as { ok: boolean }
+  assert.ok(ok.ok, 'uppercase HTTP:// must pass')
+  const ok2 = await handler({ action: 'open-url', url: 'HTTPS://example.com', confirm: true }) as { ok: boolean }
+  assert.ok(ok2.ok, 'uppercase HTTPS:// must pass')
+  for (const bad of ['javascript:alert(1)', 'FTP://example.com', 'data:text/html,x']) {
+    const rec = await handler({ action: 'open-url', url: bad, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(rec.ok, false, bad + ' must be rejected')
+    assert.equal(rec.error.code, 'invalid-argument')
+  }
+  assert.ok(calls.length >= 2, 'the two valid calls should have reached the adapter')
+})
+
 test('W2436 T2 batch 2: open-url requires confirmation before spawning', async () => {
   const { spawn, calls } = recordingSpawn()
   const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })

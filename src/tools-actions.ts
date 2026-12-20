@@ -312,7 +312,7 @@ export const HUB_ACTIONS = [  'status',
 export const DESCRIPTION = [
   'W2436 T2: open starts Orca only when none is open unless newWindow:true opens another window; without --new-window it never takes the foreground. Pass confirm:true for this GUI state change.',
   'W2436 T2: open-url opens an http:// or https:// URL in the paired client; pass confirm:true for this ledgered GUI state change.',
-  'W2436 T2: pdf saves the active browser tab as a PDF file; pass confirm:true for this ledgered write, with optional --worktree and --page selectors.',
+  'W2436 T2: pdf saves the active browser tab as a PDF file; without --worktree it saves the current tab; pass confirm:true for this ledgered write, with optional --worktree and --page selectors.',
   'W2436 T2 batch 2: reload refreshes the active browser tab and may replay page scripts or requests; pass confirm:true for this ledgered action, with optional --worktree, --expect-url, and --page selectors.',
   'W2436 T2 batch 2: window-focus activates an Orca desktop window and may interrupt the user; pass confirm:true for this ledgered GUI action.',
   'Full ledger set addendum: page-reloaded.',

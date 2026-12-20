@@ -453,7 +453,7 @@ export class OrcaAdapter extends OrcaAdapterCore {
   }
 
   async openUrl(input: { url: string; worktree?: string }): Promise<OrcaCall> {
-    if (typeof input.url !== 'string' || (!input.url.startsWith('http://') && !input.url.startsWith('https://'))) {
+    if (typeof input.url !== 'string' || (!/^https?:\/\//i.test(input.url))) {
       throw new OrcaHubError('invalid-argument', 'open-url url must start with http:// or https://')
     }
     if (input.worktree !== undefined && (typeof input.worktree !== 'string' || input.worktree.trim() === '')) {

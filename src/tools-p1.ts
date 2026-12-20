@@ -425,7 +425,7 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
         case 'open-url': {
           if (args.confirm !== true) return fail('invalid-argument', 'open-url opens a URL in the paired client (http/https only) — pass confirm:true to proceed')
           const url = args.url
-          if (typeof url !== 'string' || (!url.startsWith('http://') && !url.startsWith('https://'))) {
+          if (typeof url !== 'string' || (!/^https?:\/\//i.test(url))) {
             return fail('invalid-argument', 'open-url url must start with http:// or https://')
           }
           const worktree = args.worktree
