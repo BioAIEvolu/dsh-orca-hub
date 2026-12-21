@@ -644,6 +644,8 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           typedArg<boolean>(args, 'confirm', 'boolean', action); return { ok: true, action, data: await deps.hub.botImportDone({ file: requiredString(args, 'file') }) } }
         case 'artifacts-share':
           { if (args.confirm !== true) return fail('invalid-argument', 'artifacts-share uploads and shares an HTML/Markdown artifact (external publish) — pass confirm:true to proceed'); return { ok: true, action, data: await deps.hub.artifactsShare({ file: requiredString(args, 'file'), apiUrl: typedArg<string>(args, 'apiUrl', 'string', action) }) } }
+        case 'artifacts-update':
+          { if (args.confirm !== true) return fail('invalid-argument', 'artifacts-update overwrites an already-shared artifact (external write) — pass confirm:true to proceed'); return { ok: true, action, data: await deps.hub.artifactsUpdate({ file: requiredString(args, 'file'), apiUrl: typedArg<string>(args, 'apiUrl', 'string', action) }) } }
         case 'bot-chats-open': {
           if (args.confirm !== true) return fail('invalid-argument', 'bot-chats-open opens a bot chat tab in its tab bar (GUI state change) — pass confirm:true to proceed')
           const chat = args.chat, bot = args.bot, focus = args.focus

@@ -404,6 +404,7 @@ export class OrcaAdapter extends OrcaAdapterCore {
   }
 
   async artifactsShare(input: { file: string; apiUrl?: string }): Promise<OrcaCall> { if (typeof input.file !== 'string' || input.file.trim() === '') throw new OrcaHubError('invalid-argument', 'artifacts-share requires a non-empty file string'); if (input.apiUrl !== undefined && (typeof input.apiUrl !== 'string' || input.apiUrl.trim() === '')) throw new OrcaHubError('invalid-argument', 'artifacts-share apiUrl must be a non-empty string'); return this.call('artifacts-share', [input.file, ...(input.apiUrl ? ['--api-url', input.apiUrl] : [])]) }
+  async artifactsUpdate(input: { file: string; apiUrl?: string }): Promise<OrcaCall> { if (typeof input.file !== 'string' || input.file.trim() === '') throw new OrcaHubError('invalid-argument', 'artifacts-update requires a non-empty file string'); if (input.apiUrl !== undefined && (typeof input.apiUrl !== 'string' || input.apiUrl.trim() === '')) throw new OrcaHubError('invalid-argument', 'artifacts-update apiUrl must be a non-empty string'); return this.call('artifacts-update', [input.file, ...(input.apiUrl ? ['--api-url', input.apiUrl] : [])]) }
 
   async clipboardWrite(input: { text: string; worktree?: string; page?: string }): Promise<OrcaCall> {
     if (typeof input.text !== 'string' || input.text.trim() === '') {
