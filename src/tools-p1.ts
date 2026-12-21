@@ -373,22 +373,10 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
         case 'reference-remove': {
           if (args.confirm !== true) return fail('invalid-argument', 'reference-remove removes references from a worktree (reversible write) - pass confirm:true to proceed')
           const rawUrls = args.urls
-          const urls = rawUrls === undefined
-            ? undefined
-            : typeof rawUrls === 'string' && rawUrls.trim() !== ''
-              ? rawUrls
-              : Array.isArray(rawUrls) && rawUrls.length > 0 && rawUrls.every((url) => typeof url === 'string' && url.trim() !== '')
-                ? rawUrls as string[]
-                : null
+          const urls = rawUrls === undefined ? undefined : typeof rawUrls === 'string' && rawUrls.trim() !== '' ? rawUrls : Array.isArray(rawUrls) && rawUrls.length > 0 && rawUrls.every((url) => typeof url === 'string' && url.trim() !== '') ? rawUrls as string[] : null
           if (urls === null) return fail('invalid-argument', 'reference-remove urls must be a non-empty string or string array')
           const rawKeys = args.keys
-          const keys = rawKeys === undefined
-            ? undefined
-            : typeof rawKeys === 'string' && rawKeys.trim() !== ''
-              ? rawKeys
-              : Array.isArray(rawKeys) && rawKeys.length > 0 && rawKeys.every((key) => typeof key === 'string' && key.trim() !== '')
-                ? rawKeys as string[]
-                : null
+          const keys = rawKeys === undefined ? undefined : typeof rawKeys === 'string' && rawKeys.trim() !== '' ? rawKeys : Array.isArray(rawKeys) && rawKeys.length > 0 && rawKeys.every((key) => typeof key === 'string' && key.trim() !== '') ? rawKeys as string[] : null
           if (keys === null) return fail('invalid-argument', 'reference-remove keys must be a non-empty string or string array')
           if (urls === undefined && keys === undefined) return fail('invalid-argument', 'reference-remove requires at least one URL or Jira key')
           return { ok: true, action, data: await deps.hub.referenceRemove({
@@ -631,6 +619,14 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             name, purpose, on, template, agent, model, effort, watches, does, reports,
             worktree: rawWorktree as string | string[] | undefined,
           }) }
+        }
+        case 'bot-post': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot-post sends a message to the bot owner in their paired chat (external send) — pass confirm:true to proceed')
+          const text = typedArg<string>(args, 'text', 'string', action)
+          const textFile = typedArg<string>(args, 'textFile', 'string', action)
+          const bot = typedArg<string>(args, 'bot', 'string', action)
+          if ((text !== undefined) === (textFile !== undefined)) return fail('invalid-argument', 'bot-post requires exactly one of text or textFile')
+          return { ok: true, action, data: await deps.hub.botPost({ text, textFile, bot, ...remoteOf(args) }) }
         }
         case 'bot-import-plan': {
           typedArg<boolean>(args, 'confirm', 'boolean', action)
