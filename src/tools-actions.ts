@@ -257,7 +257,7 @@ export const HUB_ACTIONS = [  'status',
   // W2147 B4: top-level browser automation (43 commands — reads 11 + writes 32).
   // Security-sensitive paths not wired: eval/exec, storage
   // read/write/clear, network + intercept, wait --fn (page-context JS). Cookie-get
-  // and cookie-set are separately confirm-gated sensitive operations.
+  // and cookie-set are separately confirm-gated sensitive operations; cookie-delete requires two confirmations.
   'browser-get', 'browser-is', 'browser-snapshot', 'browser-screenshot', 'browser-full-screenshot',
   'browser-console', 'browser-wait',
   'browser-tab-list', 'browser-tab-current', 'browser-tab-show', 'browser-tab-annotations',
@@ -288,7 +288,7 @@ export const HUB_ACTIONS = [  'status',
   // W2436 T2 batch 2: confirmed GUI action, adjacent to the window selector.
   'window-focus',
   'diagnostics-memory', 'mcp-list', 'vm-recipe-doctor', 'terminal-daemon-status',
-  'cookie-sources', 'cookie-get', 'cookie-set', 'ports', 'host-list', 'host-name', 'serve-service-status', 'environment-list',
+  'cookie-sources', 'cookie-get', 'cookie-set', 'cookie-delete', 'ports', 'host-list', 'host-name', 'serve-service-status', 'environment-list',
   'environment-show', 'profile-state-exports',
   'vm-env-doctor',
   'tab-profile-list',
@@ -356,7 +356,9 @@ export const DESCRIPTION = [
   'Full ledger set addendum: google-client-imported.',
   'W2511 T3C: cookie-get is the explicit confirm-gated exception for browser cookie reads (sensitive credential read); pass confirm:true with optional url, worktree, and remote targeting selectors. The result is returned to the caller, while event and ledger inputs contain only selectors. Ledger kind: cookies-read.',
   'W2511 T3C: cookie-set stores a browser cookie (credential write); pass confirm:true with required name and value and optional domain, path, secure, httpOnly, sameSite, expires, worktree, and remote targeting. The cookie value and remote pairing code are omitted from returned data, events, and ledger inputs. Ledger kind: cookies-set.',
+  'W2511 T3C: cookie-delete removes a browser cookie (destructive credential write); pass confirm:true and confirmDestructive:true with required name and optional domain, url, worktree, and remote targeting. The response is sanitized; ledger inputs contain only cookie selectors, never pairing codes. Ledger kind: cookies-deleted.',
   'Full ledger set addendum: cookies-set.',
+  'Full ledger set addendum: cookies-deleted.',
   'W2511 T3C: google-connect signs a Google account in on this computer (external auth write); pass confirm:true with optional services, account, and remote targeting. Ledger kind: google-connected.',
   'Full ledger set addendum: google-connected.',
   'W2511 T3C update: linear-connect is now offered; it stores a Linear API key on this Orca host (credential write). Pass confirm:true with required key and optional remote targeting. The key is sent via stdin and omitted from argv, returned data, errors, and ledger; pairing codes are omitted from the ledger. Ledger kind: linear-connected.',

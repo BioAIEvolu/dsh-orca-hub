@@ -358,6 +358,17 @@ export async function browserSwitch(action: string, args: Record<string, unknown
       typedArg<string>(args, 'environment', 'string', action)
       return { ok: true, action, data: await deps.hub.cookieSet({ name, value, domain, path, secure, httpOnly, sameSite, expires, worktree, ...remoteOf(args) }) }
     }
+    case 'cookie-delete': {
+      if (args.confirm !== true) return fail('invalid-argument', 'cookie delete removes a browser cookie (destructive credential write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'cookie-delete is destructive: pass confirmDestructive:true as well (second confirmation)')
+      const name = requiredString(args, 'name')
+      const domain = typedArg<string>(args, 'domain', 'string', action)
+      const url = typedArg<string>(args, 'url', 'string', action)
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.cookieDelete({ name, domain, url, worktree, ...remoteOf(args) }) }
+    }
     case 'browser-identity-set': {
       if (args.confirm !== true) return fail('invalid-argument', 'browser identity set changes which browser the Orca host renders pages with (write) — pass confirm:true to proceed')
       return { ok: true, action, data: await deps.hub.browserIdentitySet({ mode: requiredString(args, 'mode'), reset: args.reset === true }) }

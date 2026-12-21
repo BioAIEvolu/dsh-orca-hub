@@ -291,6 +291,16 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
     return this.mutating('cookies-set', ledgerInput, () => this.adapter.cookieSet(input))
   }
 
+  async cookieDelete(input: { name: string; domain?: string; url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      name: input.name,
+      ...(input.domain === undefined ? {} : { domain: input.domain }),
+      ...(input.url === undefined ? {} : { url: input.url }),
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+    }
+    return this.mutating('cookies-deleted', ledgerInput, () => this.adapter.cookieDelete(input))
+  }
+
   async browserIdentitySet(input: { mode: string; reset?: boolean }): Promise<Record<string, unknown>> {
     return this.mutating('browser-identity-set', { ...input }, () => this.adapter.browserIdentitySet(input))
   }

@@ -523,6 +523,28 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
     }
   }
 
+  async cookieDelete(input: { name: string; domain?: string; url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({
+      name: input.name, domain: input.domain, url: input.url, worktree: input.worktree,
+      pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if (name === 'name' && value === undefined || value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'cookie-delete ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags = ['--name', input.name]
+    if (input.domain !== undefined) flags.push('--domain', input.domain)
+    if (input.url !== undefined) flags.push('--url', input.url)
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      const call = await this.call('cookie-delete', flags)
+      return { verb: call.verb, args: call.args, result: { deleted: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'cookie-delete failed')
+    }
+  }
+
   async browserIdentitySet(input: { mode: string; reset?: boolean }): Promise<OrcaCall> {
     if (!input.mode) throw new OrcaHubError('invalid-argument', 'browser-identity-set requires --mode <clean|native>')
     enumReject('browser-identity-set --mode', input.mode, ['clean', 'native'])
