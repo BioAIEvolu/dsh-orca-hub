@@ -63,11 +63,9 @@ function isAllowedWriteRoot(candidate: string): boolean {
   return false
 }
 
-/** W2105/W2125/W2127 P1 branch table (verbs verified against Orca 1.4.312 help).
- * Split from tools.ts in W2127; the tools.ts switch falls through for P1 actions. */
+/** W2105/W2125/W2127 P1 branch table; the tools.ts switch falls through for P1 actions. */
 export async function p1Switch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
-        // ---- W2105 P1 branches (verbs verified against Orca 1.4.312 --help) ----
         case 'run-current':
           return { ok: true, action, data: await deps.hub.runCurrent(args.full === true, remoteOf(args)) }
         case 'send':
@@ -631,6 +629,9 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
         case 'sheets-create':
           if (args.confirm !== true) return fail('invalid-argument', 'sheets-create creates a new Google Sheet (external write) — pass confirm:true to proceed')
           return { ok: true, action, data: await deps.hub.sheetsCreate({ title: requiredString(args, 'title'), account: typedArg<string>(args, 'account', 'string', action), ...remoteOf(args) }) }
+        case 'sheets-append':
+          if (args.confirm !== true) return fail('invalid-argument', 'sheets-append appends rows to a Google Sheet (external write) — pass confirm:true to proceed')
+          { const sheet = requiredString(args, 'sheet'), tab = typedArg<string>(args, 'tab', 'string', action), values = typedArg<string>(args, 'values', 'string', action), valuesFile = typedArg<string>(args, 'valuesFile', 'string', action), formulas = typedArg<boolean>(args, 'formulas', 'boolean', action), account = typedArg<string>(args, 'account', 'string', action); if ((values !== undefined) === (valuesFile !== undefined)) return fail('invalid-argument', 'sheets-append requires exactly one of values or valuesFile'); try { if (values !== undefined) JSON.parse(values) } catch { return fail('invalid-argument', 'sheets-append values must be valid JSON') } return { ok: true, action, data: await deps.hub.sheetsAppend({ sheet, tab, values, valuesFile, formulas, account, ...remoteOf(args) }) } }
         case 'bot-import-plan': {
           typedArg<boolean>(args, 'confirm', 'boolean', action)
           const file = requiredString(args, 'file')

@@ -175,6 +175,7 @@ export const ORCA_VERBS = {
   'sheets-write': { group: 'sheets', verb: 'write' },
   'sheets-upsert': { group: 'sheets', verb: 'upsert' },
   'sheets-create': { group: 'sheets', verb: 'create' },
+  'sheets-append': { group: 'sheets', verb: 'append' },
   // W2139 B3: Slack (12 commands) — writes are external side effects on a shared
   // workspace; long text rides stdin via --text-file -.
   'slack-attach': { group: 'slack', verb: 'attach' },
