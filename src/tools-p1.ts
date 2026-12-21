@@ -575,11 +575,10 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           }) }
         }
         case 'bot-google-setup-need-user': {
-          if (args.confirm !== true) return fail('invalid-argument', 'bot-google-setup need-user hands a setup step to the user (writes setup state) — pass confirm:true to proceed')
-          const step = requiredString(args, 'step')
-          const note = requiredString(args, 'note')
-          return { ok: true, action, data: await deps.hub.botGoogleSetupNeedUser({ step, note }) }
-        }
+          if (args.confirm !== true) return fail('invalid-argument', 'bot-google-setup need-user hands a setup step to the user (writes setup state) — pass confirm:true to proceed'); const step = requiredString(args, 'step'), note = requiredString(args, 'note')
+          return { ok: true, action, data: await deps.hub.botGoogleSetupNeedUser({ step, note }) } }
+        case 'bot-google-setup-start': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot google-setup start starts the Google connection setup flow (external auth write) — pass confirm:true to proceed'); const mode = typedArg<string>(args, 'mode', 'string', action), page = typedArg<string>(args, 'page', 'string', action), newApp = typedArg<boolean>(args, 'newApp', 'boolean', action); if (mode !== undefined && mode !== 'do-it-for-me' && mode !== 'guide-here' && mode !== 'guide-browser') return fail('invalid-argument', 'bot-google-setup-start mode must be do-it-for-me, guide-here, or guide-browser'); if (page !== undefined && page.trim() === '') return fail('invalid-argument', 'bot-google-setup-start page must be a non-empty string'); return { ok: true, action, data: await deps.hub.botGoogleSetupStart({ mode, page, newApp, ...remoteOf(args) }) } }
         case 'bot-create': {
           const name = requiredString(args, 'name')
           const purpose = requiredString(args, 'purpose')
