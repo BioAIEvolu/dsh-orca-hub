@@ -368,6 +368,7 @@ export const ORCA_VERBS = {
   'cookie-refresh': { group: 'cookie', verb: 'refresh' },
   'storage-local-get': { group: 'storage', verb: 'local' },
   'storage-session-get': { group: 'storage', verb: 'session' },
+  'storage-session-set': { group: 'storage', verb: 'session' },
   'storage-local-set': { group: 'storage', verb: 'local' },
   'storage-local-clear': { group: 'storage', verb: 'local' },
   'ports': { group: null, verb: 'ports' },

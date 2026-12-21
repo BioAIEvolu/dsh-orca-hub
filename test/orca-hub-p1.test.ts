@@ -400,6 +400,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'cookie-get': { url: 'https://example.com', worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'storage-local-get': { key: 'storage-token-entry', worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'storage-session-get': { key: 'session-storage-entry', worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'storage-session-set': { key: 'session-storage-entry', value: 'fake-session-storage-value', worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'storage-local-set': { key: 'storage-profile-entry', value: 'fake-storage-value', worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'storage-local-clear': { worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true },
   'cookie-set': { name: 'session', value: 'fake-cookie-value', domain: 'example.test', path: '/', secure: true, httpOnly: true, sameSite: 'Lax', expires: 1800000000, worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
@@ -1789,7 +1790,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 390, 'HUB_ACTIONS.length must be 390 after W2511 T3C storage-session-get, got ' + actions.size)
+  assert.equal(actions.size, 391, 'HUB_ACTIONS.length must be 391 after W2511 T3C-2 storage-session-set, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3534,7 +3535,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1757, 'total read pairs: ' + totalPairs + ' (storage-local-get and storage-session-get read confirm, key, worktree, pairingCode, and environment; storage-local-set reads confirm, key, value, worktree, pairingCode, and environment; storage-local-clear reads confirm, confirmDestructive, worktree, pairingCode, and environment; cookie-get reads url, worktree, pairingCode, environment, and confirm; cookie-set reads name, value, domain, path, secure, httpOnly, sameSite, expires, worktree, pairingCode, environment, and confirm; cookie-delete reads name, domain, url, worktree, pairingCode, environment, confirm, and confirmDestructive; cookie-import reads from, domain, browserProfile, page, profile, worktree, pairingCode, environment, and confirm; cookie-refresh reads page, profile, includeChanged, worktree, pairingCode, environment, and confirm; set-credentials reads user, pass, worktree, pairingCode, environment, and confirm; linear-connect reads key, pairingCode, environment, and confirm; speech-openai-key-set reads key, pairingCode, environment, and confirm; speech-openai-key-clear reads pairingCode, environment, confirm, and confirmDestructive; google-connect reads services, account, pairingCode, environment, and confirm; google-disconnect reads account, revoke, pairingCode, environment, confirm, and confirmDestructive; google-client-export reads out, pairingCode, environment, and confirm; google-client-import reads file, pairingCode, environment, and confirm; auth-login reads org, switch, pairingCode, environment, and confirm; auth-logout reads pairingCode, environment, confirm, and confirmDestructive; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
+  assert.equal(totalPairs, 1763, 'total read pairs: ' + totalPairs + ' (storage-local-get and storage-session-get read confirm, key, worktree, pairingCode, and environment; storage-session-set and storage-local-set read confirm, key, value, worktree, pairingCode, and environment; storage-local-clear reads confirm, confirmDestructive, worktree, pairingCode, and environment; cookie-get reads url, worktree, pairingCode, environment, and confirm; cookie-set reads name, value, domain, path, secure, httpOnly, sameSite, expires, worktree, pairingCode, environment, and confirm; cookie-delete reads name, domain, url, worktree, pairingCode, environment, confirm, and confirmDestructive; cookie-import reads from, domain, browserProfile, page, profile, worktree, pairingCode, environment, and confirm; cookie-refresh reads page, profile, includeChanged, worktree, pairingCode, environment, and confirm; set-credentials reads user, pass, worktree, pairingCode, environment, and confirm; linear-connect reads key, pairingCode, environment, and confirm; speech-openai-key-set reads key, pairingCode, environment, and confirm; speech-openai-key-clear reads pairingCode, environment, confirm, and confirmDestructive; google-connect reads services, account, pairingCode, environment, and confirm; google-disconnect reads account, revoke, pairingCode, environment, confirm, and confirmDestructive; google-client-export reads out, pairingCode, environment, and confirm; google-client-import reads file, pairingCode, environment, and confirm; auth-login reads org, switch, pairingCode, environment, and confirm; auth-logout reads pairingCode, environment, confirm, and confirmDestructive; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -10050,4 +10051,114 @@ test('W2511 T3C-2: storage-session-get records selectors only and redacts succes
   assert.deepEqual(failureEvents, [])
   const recordedFailure = JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents })
   for (const secret of [sessionValue, tokenValue, keyValue, pairingCode, 'session-credential-entry']) assert.ok(!recordedFailure.includes(secret))
+})
+
+test('W2511 T3C-2: storage-session-set builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.storageSessionSet({
+    key: 'session-storage-entry', value: 'fake-session-storage-value', worktree: 'name:wt',
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'storage', 'session', 'set', '--key', 'session-storage-entry', '--value', 'fake-session-storage-value', '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { written: true })
+  const minimalResult = await adapter.storageSessionSet({ key: 'display-mode', value: 'compact' })
+  assert.deepEqual(minimalResult.args, ['storage', 'session', 'set', '--key', 'display-mode', '--value', 'compact', '--json'])
+  assert.deepEqual(minimalResult.result, { written: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: storage-session-set confirmation gate refuses before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'storage session set writes a sessionStorage value (credential write) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'storage-session-set', confirm, key: 7, value: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: storage-session-set rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { key: undefined, value: 'fake' }, { key: 'entry', value: undefined },
+    { key: '', value: 'fake' }, { key: ' ', value: 'fake' }, { key: 7, value: 'fake' },
+    { key: 'entry', value: '' }, { key: 'entry', value: ' ' }, { key: 'entry', value: 7 },
+    { key: 'entry', value: 'fake', worktree: '' }, { key: 'entry', value: 'fake', worktree: ' ' }, { key: 'entry', value: 'fake', worktree: 7 },
+    { key: 'entry', value: 'fake', pairingCode: '' }, { key: 'entry', value: 'fake', pairingCode: 7 },
+    { key: 'entry', value: 'fake', environment: '' }, { key: 'entry', value: 'fake', environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.storageSessionSet(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ action: 'storage-session-set', ...invalid, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: storage-session-set records only selectors on success and failure', async () => {
+  const storedValue = 'fake-session-storage-value'
+  const storedToken = 'fake-session-set-token'
+  const pairingCode = 'fake-pair-code'
+  const selectors = { worktree: 'name:wt', environment: 'env1' }
+  const success = recordingSpawn([{
+    exitCode: 0,
+    stdout: JSON.stringify({ ok: true, result: { value: storedValue, token: storedToken } }),
+    stderr: '',
+  }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({
+    action: 'storage-session-set', key: 'session-credential-entry', value: storedValue, ...selectors,
+    pairingCode, confirm: true,
+  }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { written: true })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'storage-session-write' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  const recordedSuccess = JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents })
+  for (const secret of [storedValue, storedToken, pairingCode, 'session-credential-entry']) assert.ok(!recordedSuccess.includes(secret))
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'storage_write_failed', message: storedValue + ' ' + storedToken + ' ' + pairingCode } }),
+    stderr: storedValue + ' ' + storedToken + ' ' + pairingCode,
+  }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({
+    action: 'storage-session-set', key: 'session-credential-entry', value: storedValue, ...selectors,
+    pairingCode, confirm: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'storage-session-set failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'storage-session-write' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.deepEqual(failureEvents, [])
+  const recordedFailure = JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents })
+  for (const secret of [storedValue, storedToken, pairingCode, 'session-credential-entry']) assert.ok(!recordedFailure.includes(secret))
 })

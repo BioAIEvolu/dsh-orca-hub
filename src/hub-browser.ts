@@ -274,6 +274,14 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
     return this.mutating('storage-session-read', ledgerInput, () => this.adapter.storageSessionGet(input))
   }
 
+  async storageSessionSet(input: { key: string; value: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('storage-session-write', ledgerInput, () => this.adapter.storageSessionSet(input))
+  }
+
   async storageLocalSet(input: { key: string; value: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     const ledgerInput = {
       ...(input.worktree === undefined ? {} : { worktree: input.worktree }),

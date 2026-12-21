@@ -350,6 +350,15 @@ export async function browserSwitch(action: string, args: Record<string, unknown
       typedArg<string>(args, 'environment', 'string', action)
       return { ok: true, action, data: await deps.hub.storageSessionGet({ key, worktree, ...remoteOf(args) }) }
     }
+    case 'storage-session-set': {
+      if (args.confirm !== true) return fail('invalid-argument', 'storage session set writes a sessionStorage value (credential write) — pass confirm:true to proceed')
+      const key = requiredString(args, 'key')
+      const value = requiredString(args, 'value')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.storageSessionSet({ key, value, worktree, ...remoteOf(args) }) }
+    }
     case 'storage-local-set': {
       if (args.confirm !== true) return fail('invalid-argument', 'storage local set writes a localStorage value (credential write) — pass confirm:true to proceed')
       const key = requiredString(args, 'key')
