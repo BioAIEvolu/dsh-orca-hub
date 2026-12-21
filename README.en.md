@@ -58,7 +58,7 @@ One `dsh_orca_hub` tool call connects DS Bot to Orca's runs, tasks, workers, wor
 
 | Feature | Description |
 |---|---|
-| **One tool, 346 actions** | A single `dsh_orca_hub` entry covers orchestration, terminals, worktrees, agents, repos, Linear, Jira, Google, Slack, Emulator, browser and desktop automation |
+| **One tool, 368 actions** | A single `dsh_orca_hub` entry covers orchestration, terminals, worktrees, agents, repos, Linear, Jira, Google, Slack, Emulator, browser and desktop automation |
 | **Isolated execution** | Workers run on Orca-managed worktrees, keeping the main workspace clean |
 | **Decision gates** | `gate-create` / `gate-resolve` let a human decide at key points; PRs always need human approval |
 | **Fail-closed** | Only copies ids returned by Orca `--json`; non-zero exit, empty stdout, non-JSON or `ok:false` becomes a structured error |

@@ -58,7 +58,7 @@
 
 | 能力 | 说明 |
 |---|---|
-| **一个工具，346 个 action** | `dsh_orca_hub` 一个入口覆盖编排、终端、Worktree、Agent、仓库、Linear、Jira、Google、Slack、Emulator、浏览器与桌面自动化 |
+| **一个工具，368 个 action** | `dsh_orca_hub` 一个入口覆盖编排、终端、Worktree、Agent、仓库、Linear、Jira、Google、Slack、Emulator、浏览器与桌面自动化 |
 | **隔离执行** | Worker 在 Orca 管理的独立 Worktree 上运行，主工作区不被污染 |
 | **决策闸** | `gate-create` / `gate-resolve` 让人工在关键节点拍板；PR 必须经人批准 |
 | **Fail-closed** | 只复制 Orca `--json` 返回的 id，不发明 id；非零退出、空 stdout、非 JSON、`ok:false` 一律抛结构化错误 |
