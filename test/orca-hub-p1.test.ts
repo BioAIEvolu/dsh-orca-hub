@@ -453,6 +453,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'intercept-disable': { worktree: 'current', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true },
   'intercept-list': { worktree: 'current', pairingCode: 'orca://pair?sample', environment: 'env1', confirm: true },
   network: { limit: 25, worktree: 'current', pairingCode: 'orca://pair?sample', environment: 'env1', confirm: true },
+  'set-headers': { headers: '{"Authorization":"dummy-auth-987","Cookie":"dummy-session-xyz","X-API-Key":"fake-header-key"}', worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'bot-google-setup-show': {},
   'bot-google-setup-need-user': { step: 'oauth', note: 'Complete browser sign-in', confirm: true },
   'bot-google-setup-start': { mode: 'guide-browser', page: 'page_42', newApp: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
@@ -1795,7 +1796,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 396, 'HUB_ACTIONS.length must be 396 after W2511 T3C-2 intercept-enable, intercept-disable, intercept-list, and network, got ' + actions.size)
+  assert.equal(actions.size, 397, 'HUB_ACTIONS.length must be 397 after W2511 T3C-2 intercept-enable, intercept-disable, intercept-list, network, and set-headers, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2859,10 +2860,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 371/371（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+test('W2169 建议2：参数键覆盖 372/372（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
   // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 371。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 371, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 372, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2880,7 +2881,7 @@ test('W2169 建议2：参数键覆盖 371/371（除 action；算法=运行时样
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
   // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 371 → 本测试红。
-  assert.equal(covered.size, 371, 'covered ' + covered.size + '/371 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  assert.equal(covered.size, 372, 'covered ' + covered.size + '/372 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3542,7 +3543,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1787, 'total read pairs: ' + totalPairs + ' (measured after adding network)')
+  assert.equal(totalPairs, 1792, 'total read pairs: ' + totalPairs + ' (measured after adding set-headers)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -10632,4 +10633,102 @@ test('W2511 T3C-2: intercept-list records done/planned and failed/planned withou
   assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
   assert.deepEqual(failureEvents, [])
   assert.ok(!JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents }).includes(pairingCode))
+})
+
+test('W2511 T3C-2: set-headers builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const headers = '{"Authorization":"dummy-auth-987","Cookie":"dummy-session-xyz","X-API-Key":"fake-header-key"}'
+  const result = await adapter.setHeaders({
+    headers, worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'set', 'headers', '--headers', headers, '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { set: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: set-headers confirmation gate refuses before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'set headers sets extra HTTP headers for the browser (credential-adjacent write) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'set-headers', confirm, headers: 7, worktree: '' }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: set-headers rejects invalid JSON and selectors before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { headers: '' }, { headers: ' ' }, { headers: '{invalid-json}' }, { headers: 7 },
+    { headers: '{}', worktree: '' }, { headers: '{}', worktree: ' ' }, { headers: '{}', worktree: 7 },
+    { headers: '{}', pairingCode: '' }, { headers: '{}', pairingCode: 7 },
+    { headers: '{}', environment: '' }, { headers: '{}', environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.setHeaders(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ action: 'set-headers', ...invalid, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: set-headers records safe done/planned and failed/planned ledger rows', async () => {
+  const headers = '{"Authorization":"dummy-auth-987","Cookie":"dummy-session-xyz","X-API-Key":"fake-header-key"}'
+  const pairingCode = 'fake-pair-code'
+  const selectors = { hasHeaders: true, worktree: 'name:wt', environment: 'env1' }
+  const success = recordingSpawn([{
+    exitCode: 0,
+    stdout: JSON.stringify({ ok: true, result: { headers: JSON.parse(headers), updated: true } }),
+    stderr: '',
+  }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({ action: 'set-headers', headers, worktree: 'name:wt', pairingCode, environment: 'env1', confirm: true }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { set: true })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'browser-headers-set' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  const successSerialized = JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents })
+  for (const secret of [headers, 'dummy-auth-987', 'dummy-session-xyz', 'fake-header-key', pairingCode]) {
+    assert.ok(!successSerialized.includes(secret))
+  }
+
+  const failure = recordingSpawn([{ exitCode: 1, stdout: JSON.stringify({ ok: false }), stderr: headers }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({ action: 'set-headers', headers, worktree: 'name:wt', pairingCode, environment: 'env1', confirm: true }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'set-headers failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'browser-headers-set' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.deepEqual(failureEvents, [])
+  const failureSerialized = JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents })
+  for (const secret of [headers, 'dummy-auth-987', 'dummy-session-xyz', 'fake-header-key', pairingCode]) {
+    assert.ok(!failureSerialized.includes(secret))
+  }
 })

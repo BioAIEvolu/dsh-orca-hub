@@ -479,6 +479,14 @@ export async function browserSwitch(action: string, args: Record<string, unknown
       typedArg<string>(args, 'environment', 'string', action)
       return { ok: true, action, data: await deps.hub.network({ limit: limit as number | undefined, worktree, ...remoteOf(args) }) }
     }
+    case 'set-headers': {
+      if (args.confirm !== true) return fail('invalid-argument', 'set headers sets extra HTTP headers for the browser (credential-adjacent write) — pass confirm:true to proceed')
+      const headers = requiredString(args, 'headers')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.setHeaders({ headers, worktree, ...remoteOf(args) }) }
+    }
     case 'set-credentials': {
       if (args.confirm !== true) return fail('invalid-argument', 'set credentials affects browser page login (credential write) - pass confirm:true to proceed')
       const user = requiredString(args, 'user')

@@ -410,6 +410,15 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
     return this.mutating('network-read', ledgerInput, () => this.adapter.network(input))
   }
 
+  async setHeaders(input: { headers: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      hasHeaders: true,
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('browser-headers-set', ledgerInput, () => this.adapter.setHeaders(input))
+  }
+
   async setCredentials(input: { user: string; pass: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     const ledgerInput = { user: input.user, ...(input.worktree === undefined ? {} : { worktree: input.worktree }) }
     return this.mutating('credentials-set', ledgerInput, () => this.adapter.setCredentials(input))

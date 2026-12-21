@@ -282,6 +282,7 @@ export const ORCA_VERBS = {
   'browser-set-device': { group: 'set', verb: 'device' },
   'browser-set-media': { group: 'set', verb: 'media' },
   'browser-set-offline': { group: 'set', verb: 'offline' },
+  'set-headers': { group: 'set', verb: 'headers' },
   'browser-capture-start': { group: 'capture', verb: 'start' },
   'browser-capture-stop': { group: 'capture', verb: 'stop' },
   'browser-tab-create': { group: 'tab', verb: 'create' },
