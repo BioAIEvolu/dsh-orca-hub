@@ -229,6 +229,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'account-list': ['agent'],
   'auth-login': ['confirm', 'environment', 'org', 'pairingCode', 'switch'],
   'auth-status': [],
+  'auth-logout': ['confirm', 'confirmDestructive', 'environment', 'pairingCode'],
   'artifacts-list': ['cursor'],
   'artifacts-share': ['apiUrl', 'confirm', 'file'],
   'artifacts-update': ['apiUrl', 'confirm', 'file'],

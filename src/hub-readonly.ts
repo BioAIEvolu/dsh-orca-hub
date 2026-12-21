@@ -27,6 +27,11 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return this.mutating('auth-logged-in', ledgerInput, () => this.adapter.authLogin(input))
   }
 
+  async authLogout(input: { pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, environment: _environment, ...ledgerInput } = input
+    return this.mutating('auth-logged-out', ledgerInput, () => this.adapter.authLogout(input))
+  }
+
   async authStatus(): Promise<Record<string, unknown>> {
     return (await this.adapter.authStatus()).result
   }

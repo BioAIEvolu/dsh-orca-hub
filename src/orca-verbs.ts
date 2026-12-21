@@ -215,6 +215,7 @@ export const ORCA_VERBS = {
   'account-select': { group: 'account', verb: 'select' },
   'auth-login': { group: 'auth', verb: 'login' },
   'auth-status': { group: 'auth', verb: 'status' },
+  'auth-logout': { group: 'auth', verb: 'logout' },
   'artifacts-list': { group: 'artifacts', verb: 'list' },
   'artifacts-share': { group: 'artifacts', verb: 'share' },
   'artifacts-update': { group: 'artifacts', verb: 'update' },

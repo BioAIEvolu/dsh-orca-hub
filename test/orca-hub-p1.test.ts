@@ -282,6 +282,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'account-rm': { agent: 'codex', account: 'account-42', confirm: true, confirmDestructive: true },
   'account-select': { agent: 'codex', account: 'account-42', confirm: true },
   'auth-login': { org: 'org-123', switch: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'auth-logout': { pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true },
   'auth-status': {},
   'artifacts-list': {},
   'artifacts-share': { file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api', confirm: true },
@@ -1777,7 +1778,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 372, 'HUB_ACTIONS.length must be 372 after W2511 T3C auth-login, got ' + actions.size)
+  assert.equal(actions.size, 373, 'HUB_ACTIONS.length must be 373 after W2511 T3C auth-login/auth-logout, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3520,7 +3521,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1654, 'total read pairs: ' + totalPairs + ' (auth-login reads org, switch, pairingCode, environment, and confirm; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
+  assert.equal(totalPairs, 1658, 'total read pairs: ' + totalPairs + ' (auth-login reads org, switch, pairingCode, environment, and confirm; auth-logout reads pairingCode, environment, confirm, and confirmDestructive; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -8345,5 +8346,72 @@ test('W2511 T3C: failed auth-login records failed and planned ledger rows', asyn
   const receipt = await handler({ action: 'auth-login', org: 'org-123', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'auth-logged-in' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2511 T3C: auth-logout builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.authLogout({ pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(result.args, ['auth', 'logout', '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: auth-logout requires both confirmations before validating or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const first = await handler({ action: 'auth-logout', pairingCode: 7, confirm: false, confirmDestructive: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(first.ok, false)
+  assert.equal(first.error.code, 'invalid-argument')
+  assert.equal(first.error.message, 'auth logout signs this Orca host out of the Orca account (destructive auth write) — pass confirm:true to proceed')
+  const second = await handler({ action: 'auth-logout', environment: false, confirm: true, confirmDestructive: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(second.ok, false)
+  assert.equal(second.error.code, 'invalid-argument')
+  assert.equal(second.error.message, 'auth-logout is destructive: pass confirmDestructive:true as well (second confirmation)')
+  const stringConfirm = await handler({ action: 'auth-logout', confirm: 'true', confirmDestructive: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(stringConfirm.error.message, first.error.message)
+  const stringDestructive = await handler({ action: 'auth-logout', confirm: true, confirmDestructive: 'true' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(stringDestructive.error.message, second.error.message)
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: auth-logout rejects invalid remote args before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    { pairingCode: 7 }, { environment: false }, { pairingCode: '' }, { environment: ' ' },
+  ]) {
+    const receipt = await handler({ action: 'auth-logout', ...input, confirm: true, confirmDestructive: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: auth-logout records done and planned ledger rows without remote selectors', async () => {
+  const { spawn } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = { action: 'auth-logout', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'auth-logged-out' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{}'))
+})
+
+test('W2511 T3C: failed auth-logout records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'auth_logout_failed', message: 'Orca auth logout failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'auth-logout', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'auth-logged-out' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

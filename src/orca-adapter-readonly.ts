@@ -111,6 +111,10 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('auth-login', flags)
   }
 
+  async authLogout(input: { pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    return this.call('auth-logout', this.remoteTargetFlags(input))
+  }
+
   async authStatus(): Promise<OrcaCall> {
     return this.call('auth-status')
   }

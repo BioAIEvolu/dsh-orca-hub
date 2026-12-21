@@ -37,6 +37,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
         typedArg<string>(args, 'pairingCode', 'string', action)
         typedArg<string>(args, 'environment', 'string', action)
         return { ok: true, action, data: await deps.hub.authLogin({ org, switch: useSwitch, ...remoteOf(args) }) } }
+    case 'auth-logout':
+      if (args.confirm !== true) return fail('invalid-argument', 'auth logout signs this Orca host out of the Orca account (destructive auth write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'auth-logout is destructive: pass confirmDestructive:true as well (second confirmation)')
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.authLogout({ ...remoteOf(args) }) }
     case 'auth-status':
       return { ok: true, action, data: await deps.hub.authStatus() }
     case 'artifacts-list':
