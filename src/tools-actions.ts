@@ -240,6 +240,7 @@ export const HUB_ACTIONS = [  'status',
   'skills-get',
   'skills-installed',
   'skills-list',
+  'skills-share',
   // W2147 B4: top-level browser automation (43 commands — reads 11 + writes 32).
   // Security-sensitive paths not wired: eval/exec, cookie read/write, storage
   // read/write/clear, network + intercept, wait --fn (page-context JS).
@@ -349,6 +350,7 @@ export const DESCRIPTION = [
   'W2491 T3A: sheets-create creates a new Google Sheet (external write); pass confirm:true with a title, optional account, and remote targeting flags.',
   'W2491 T3A: sheets-append appends rows to a Google Sheet (external write); pass confirm:true with a sheet and exactly one of values or valuesFile, optional tab, formulas, account, and remote targeting flags.',
   'W2491 T3A: drive-upload uploads a local file to Google Drive (external write); pass confirm:true with a path, optional folder, convert, account, and remote targeting flags.',
+  'W2491 T3A: skills-share publishes explicitly selected installed skills as one unlisted share link (external publish); pass confirm:true with one or more skill selectors, a bundleName, optional releaseNotes, and remote targeting flags.',
   'W2436 T2 batch 2: bot-chats-open opens a bot chat in the chat tab bar; pass confirm:true for this ledgered GUI state change, with a required chat id and optional bot and focus selectors.',
   'Full ledger set addendum: plugin-created.',
   'Full ledger set addendum: bot-google-setup-need-user.',
@@ -363,6 +365,7 @@ export const DESCRIPTION = [
   'Full ledger set addendum: sheet-created.',
   'Full ledger set addendum: sheet-appended.',
   'Full ledger set addendum: drive-uploaded.',
+  'Full ledger set addendum: skill-shared.',
   'W2436 T2: clipboard-write overwrites the local clipboard with supplied text; pass confirm:true for this reversible ledgered write.',
   'W2436 T2 batch 2: tab-profile-create creates a browser session profile; pass confirm:true for this ledgered write, with optional --scope isolated|imported.',
   'W2436 T2 batch 2: tab-profile-set switches a browser tab to another profile (reversible); pass confirm:true and exactly one of --page or --worktree, plus required --profile.',
@@ -644,6 +647,9 @@ export const ORCA_HUB_PARAMETERS = {
   topic: { type: 'string', description: 'skills-get: skill guide topic (positional, required).' },
   reference: { type: 'string', description: 'skills-get: --reference <name> print one bundled reference (exclusive with full).' },
   references: { type: 'boolean', description: 'skills-get: --references list the bundled reference names for a topic. Options-line only — the help Usage line is [--full | --reference <name>]; independent of both (no exclusivity stated, so none enforced).' },
+  skill: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], description: 'skills-share: installed skill discovery id or unambiguous name; pass a string or an array for repeated --skill selectors (required).' },
+  bundleName: { type: 'string', description: 'skills-share: --bundle-name <name> for the published skill bundle (required).' },
+  releaseNotes: { type: 'string', description: 'skills-share: optional --release-notes <text> for the published skill bundle.' },
   // W2147 B4 browser parameters (flags verified against archived help)
   what: { type: 'string', description: 'browser-get: --what <property> (text, html, value, url, title, count, box); browser-is: --what <state> (visible, enabled, checked).' },
   element: { type: 'string', description: 'browser-*: --element <ref|selector> — element ref from snapshot (e.g. @e3) or CSS selector; exclusive with selector.' },
@@ -715,8 +721,8 @@ export const ORCA_HUB_PARAMETERS = {
   enabled: { type: 'string', description: 'computer-wait: --enabled <text> — hold once the element contains the text and none containing it is disabled (exclusive with text/windowTitle).' },
   windowTitle: { type: 'string', description: 'computer-wait: --window-title <text> (exclusive with text/enabled).' },
   // W2260 B1：本地纯读批次的六个新参数键（逐一对照 archived 1.4.312 help）。
-  pairingCode: { type: 'string', description: 'diagnostics-memory/mcp-list/terminal-daemon-status/cookie-sources/ports/host-name/reference-add/reference-remove/plugin-shot/bot-post/bot-reply/docs-create/docs-append/sheets-create/sheets-append/drive-upload: run against a remote Orca server using an orca://pair?... code.' },
-  environment: { type: 'string', description: 'remote targeting: diagnostics-memory/mcp-list/terminal-daemon-status/cookie-sources/ports/host-name/reference-add/reference-remove/plugin-shot/bot-post/bot-reply/docs-create/docs-append/sheets-create/sheets-append/drive-upload --environment <selector> (id or name, relayed-wsl:, or local); environment-show: --environment <selector> is the REQUIRED environment to show (different semantics, same flag).' },
+  pairingCode: { type: 'string', description: 'diagnostics-memory/mcp-list/terminal-daemon-status/cookie-sources/ports/host-name/reference-add/reference-remove/plugin-shot/bot-post/bot-reply/docs-create/docs-append/sheets-create/sheets-append/drive-upload/skills-share: run against a remote Orca server using an orca://pair?... code.' },
+  environment: { type: 'string', description: 'remote targeting: diagnostics-memory/mcp-list/terminal-daemon-status/cookie-sources/ports/host-name/reference-add/reference-remove/plugin-shot/bot-post/bot-reply/docs-create/docs-append/sheets-create/sheets-append/drive-upload/skills-share --environment <selector> (id or name, relayed-wsl:, or local); environment-show: --environment <selector> is the REQUIRED environment to show (different semantics, same flag).' },
   referenceSite: { type: 'string', description: 'reference-add: --reference-site <id>.' },
   keys: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], description: 'reference-remove: one or more Jira keys to pass as repeated --key flags (string or string array).' },
   recipeId: { type: 'string', description: 'vm-recipe-doctor: <recipe-id> (positional, required).' },

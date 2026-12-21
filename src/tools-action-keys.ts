@@ -239,6 +239,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'skills-get': ['full', 'reference', 'references', 'topic'],
   'skills-installed': [],
   'skills-list': [],
+  'skills-share': ['bundleName', 'confirm', 'environment', 'pairingCode', 'releaseNotes', 'skill'],
   'browser-get': ['element', 'page', 'selector', 'what', 'worktreeSel'],
   'browser-is': ['element', 'page', 'selector', 'what', 'worktreeSel'],
   'browser-snapshot': ['compact', 'delta', 'depth', 'full', 'interactive', 'page', 'selector', 'urls', 'worktreeSel'],

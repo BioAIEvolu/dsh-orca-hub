@@ -635,12 +635,13 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
         case 'drive-upload':
           if (args.confirm !== true) return fail('invalid-argument', 'drive-upload uploads a local file to Google Drive (external write) — pass confirm:true to proceed')
           { const path = requiredString(args, 'path'), folder = typedArg<string>(args, 'folder', 'string', action), convert = typedArg<boolean>(args, 'convert', 'boolean', action), account = typedArg<string>(args, 'account', 'string', action); return { ok: true, action, data: await deps.hub.driveUpload({ path, folder, convert, account, ...remoteOf(args) }) } }
+        case 'skills-share':
+          if (args.confirm !== true) return fail('invalid-argument', 'skills-share publishes a skill bundle as an unlisted share link (external publish) — pass confirm:true to proceed')
+          { const rawSkills = args.skill; const skills = rawSkills === undefined ? [] : Array.isArray(rawSkills) ? rawSkills : [rawSkills]; if (skills.length === 0 || skills.some((skill) => typeof skill !== 'string' || skill.trim() === '')) return fail('invalid-argument', 'skills-share requires one or more non-empty skill selectors'); const bundleName = requiredString(args, 'bundleName'); const releaseNotes = typedArg<string>(args, 'releaseNotes', 'string', action); return { ok: true, action, data: await deps.hub.skillsShare({ skill: skills as string[], bundleName, releaseNotes, ...remoteOf(args) }) } }
         case 'bot-import-plan': {
-          typedArg<boolean>(args, 'confirm', 'boolean', action); return { ok: true, action, data: await deps.hub.botImportPlan({ file: requiredString(args, 'file') }) }
-        }
+          typedArg<boolean>(args, 'confirm', 'boolean', action); return { ok: true, action, data: await deps.hub.botImportPlan({ file: requiredString(args, 'file') }) } }
         case 'bot-import-done': {
-          typedArg<boolean>(args, 'confirm', 'boolean', action); return { ok: true, action, data: await deps.hub.botImportDone({ file: requiredString(args, 'file') }) }
-        }
+          typedArg<boolean>(args, 'confirm', 'boolean', action); return { ok: true, action, data: await deps.hub.botImportDone({ file: requiredString(args, 'file') }) } }
         case 'bot-chats-open': {
           if (args.confirm !== true) return fail('invalid-argument', 'bot-chats-open opens a bot chat tab in its tab bar (GUI state change) — pass confirm:true to proceed')
           const chat = args.chat

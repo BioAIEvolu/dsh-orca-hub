@@ -292,6 +292,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'skills-get': { topic: 'orca-cli' },
   'skills-installed': {},
   'skills-list': {},
+  'skills-share': { skill: ['frontend', 'testing'], bundleName: 'Team Toolkit', releaseNotes: 'Initial bundle', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'browser-get': { what: 'text', element: '@e1' },
   'browser-is': { what: 'visible', element: '@e1' },
   'browser-snapshot': { interactive: true, compact: true, urls: true, delta: true },
@@ -1758,7 +1759,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 353, 'HUB_ACTIONS.length must be 353 after W2491 T3A drive-upload, got ' + actions.size)
+  assert.equal(actions.size, 354, 'HUB_ACTIONS.length must be 354 after W2491 T3A skills-share, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1773,7 +1774,7 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
-  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-chats-open', 'bot-create', 'bot-import-plan', 'drive-upload', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-set-default', 'tab-profile-use-default']) {
+  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-chats-open', 'bot-create', 'bot-import-plan', 'drive-upload', 'skills-share', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-set-default', 'tab-profile-use-default']) {
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   assert.ok(desc.includes('bot-import-done'), 'bot-import-done listed in the description')
@@ -2820,7 +2821,7 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
 test('W2169 建议2：参数键覆盖 339/339（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
   // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 339。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 341, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 344, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2838,7 +2839,7 @@ test('W2169 建议2：参数键覆盖 339/339（除 action；算法=运行时样
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
   // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 334 → 本测试红。
-  assert.equal(covered.size, 341, 'covered ' + covered.size + '/341 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  assert.equal(covered.size, 344, 'covered ' + covered.size + '/344 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3499,7 +3500,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1551, 'total read pairs: ' + totalPairs + ' (1544 before drive-upload keys W2491 T3A; measured, not estimated)')
+  assert.equal(totalPairs, 1557, 'total read pairs: ' + totalPairs + ' (1551 before skills-share keys W2491 T3A; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -6842,5 +6843,83 @@ test('W2491 T3A: failed drive-upload records failed and planned ledger rows', as
   const receipt = await handler({ action: 'drive-upload', path: 'C:/uploads/report.pdf', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'drive-uploaded' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: skills-share builds exact argv with repeated, optional, and remote flags in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.skillsShare({ skill: ['frontend', 'testing'], bundleName: 'Team Toolkit', releaseNotes: 'Initial bundle', pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(fullResult.args, [
+    'skills', 'share', '--skill', 'frontend', '--skill', 'testing', '--bundle-name', 'Team Toolkit', '--release-notes', 'Initial bundle',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const minimalResult = await adapter.skillsShare({ skill: 'frontend', bundleName: 'Frontend Skills' })
+  assert.deepEqual(minimalResult.args, ['skills', 'share', '--skill', 'frontend', '--bundle-name', 'Frontend Skills', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: skills-share requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'skills-share', skill: 'frontend', bundleName: 'Frontend Skills', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'skills-share publishes a skill bundle as an unlisted share link (external publish) — pass confirm:true to proceed')
+  }
+  const gateFirst = await handler({ action: 'skills-share' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(gateFirst.error.message, 'skills-share publishes a skill bundle as an unlisted share link (external publish) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: skills-share rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { bundleName: 'Team Toolkit' }, { skill: [], bundleName: 'Team Toolkit' },
+    { skill: '', bundleName: 'Team Toolkit' }, { skill: ' ', bundleName: 'Team Toolkit' }, { skill: 7, bundleName: 'Team Toolkit' },
+    { skill: ['frontend', ' '], bundleName: 'Team Toolkit' }, { skill: ['frontend', 7], bundleName: 'Team Toolkit' },
+    { skill: 'frontend' }, { skill: 'frontend', bundleName: '' }, { skill: 'frontend', bundleName: ' ' }, { skill: 'frontend', bundleName: 7 },
+    { skill: 'frontend', bundleName: 'Team Toolkit', releaseNotes: '' }, { skill: 'frontend', bundleName: 'Team Toolkit', releaseNotes: ' ' }, { skill: 'frontend', bundleName: 'Team Toolkit', releaseNotes: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.skillsShare(input as Parameters<typeof adapter.skillsShare>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'skills-share', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful skills-share records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'skills-share', skill: ['frontend', 'testing'], bundleName: 'Team Toolkit', releaseNotes: 'Initial bundle', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'skills', 'share', '--skill', 'frontend', '--skill', 'testing', '--bundle-name', 'Team Toolkit', '--release-notes', 'Initial bundle',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'skill-shared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed skills-share records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'skill_share_failed', message: 'skill bundle could not be published' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'skills-share', skill: 'frontend', bundleName: 'Frontend Skills', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'skill-shared' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

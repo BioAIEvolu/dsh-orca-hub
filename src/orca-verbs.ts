@@ -225,6 +225,7 @@ export const ORCA_VERBS = {
   'skills-get': { group: 'skills', verb: 'get' },
   'skills-installed': { group: 'skills', verb: 'installed' },
   'skills-list': { group: 'skills', verb: 'list' },
+  'skills-share': { group: 'skills', verb: 'share' },
   // W2147 B4: top-level browser automation (43 commands, flags verified against
   // the archived 1.4.312 help). eval/exec/cookie/storage-write/network-intercept
   // and wait --fn are NOT wired — security-sensitive, separate gate design.
