@@ -202,6 +202,22 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('reference-removed', { ...input }, () => this.adapter.referenceRemove(input))
   }
 
+  async artifactsShare(input: Parameters<OrcaAdapter['artifactsShare']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('artifact-shared', { ...input }, () => this.adapter.artifactsShare(input))
+  }
+
+  async artifactsUpdate(input: Parameters<OrcaAdapter['artifactsUpdate']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('artifact-updated', { ...input }, () => this.adapter.artifactsUpdate(input))
+  }
+
+  async artifactsDelete(input: Parameters<OrcaAdapter['artifactsDelete']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('artifact-deleted', { ...input }, () => this.adapter.artifactsDelete(input))
+  }
+
+  async artifactsUnshare(input: Parameters<OrcaAdapter['artifactsUnshare']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('artifact-unshared', { ...input }, () => this.adapter.artifactsUnshare(input))
+  }
+
   async clipboardWrite(input: Parameters<OrcaAdapter['clipboardWrite']>[0]): Promise<Record<string, unknown>> {
     return this.mutating('clipboard-written', { ...input }, () => this.adapter.clipboardWrite(input))
   }
@@ -274,12 +290,97 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('bot-create-offer', { ...input }, () => this.adapter.botCreate(input))
   }
 
+  async botComposioSetup(input: Parameters<OrcaAdapter['botComposioSetup']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('bot-composio-setup', ledgerInput, () => this.adapter.botComposioSetup(input))
+  }
+
+  async botComposioEvents(input: Parameters<OrcaAdapter['botComposioEvents']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('bot-composio-events', ledgerInput, () => this.adapter.botComposioEvents(input))
+  }
+
+  async botToolsConnect(input: Parameters<OrcaAdapter['botToolsConnect']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('bot-tools-connected', ledgerInput, () => this.adapter.botToolsConnect(input))
+  }
+
+  async botPost(input: Parameters<OrcaAdapter['botPost']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('bot-posted', ledgerInput, () => this.adapter.botPost(input))
+  }
+
+  async botReply(input: Parameters<OrcaAdapter['botReply']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('bot-replied', ledgerInput, () => this.adapter.botReply(input))
+  }
+
   async botImportPlan(input: Parameters<OrcaAdapter['botImportPlan']>[0]): Promise<Record<string, unknown>> {
     return this.mutating('bot-import-plan-card', { ...input }, () => this.adapter.botImportPlan(input))
   }
 
   async botImportDone(input: Parameters<OrcaAdapter['botImportDone']>[0]): Promise<Record<string, unknown>> {
     return this.mutating('bot-import-done-card', { ...input }, () => this.adapter.botImportDone(input))
+  }
+
+  async botGoogleSetupStart(input: Parameters<OrcaAdapter['botGoogleSetupStart']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('bot-google-setup-started', ledgerInput, () => this.adapter.botGoogleSetupStart(input))
+  }
+
+  async botGoogleSetupStep(input: Parameters<OrcaAdapter['botGoogleSetupStep']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('bot-google-setup-step', ledgerInput, () => this.adapter.botGoogleSetupStep(input))
+  }
+
+  async botGoogleSetupSet(input: Parameters<OrcaAdapter['botGoogleSetupSet']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('bot-google-setup-set', ledgerInput, () => this.adapter.botGoogleSetupSet(input))
+  }
+
+  async botGoogleSetupAnswer(input: Parameters<OrcaAdapter['botGoogleSetupAnswer']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('bot-google-setup-answered', ledgerInput, () => this.adapter.botGoogleSetupAnswer(input))
+  }
+
+  async botGoogleSetupDone(input: Parameters<OrcaAdapter['botGoogleSetupDone']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('bot-google-setup-done', ledgerInput, () => this.adapter.botGoogleSetupDone(input))
+  }
+
+  async botGoogleSetupFail(input: Parameters<OrcaAdapter['botGoogleSetupFail']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('bot-google-setup-failed', ledgerInput, () => this.adapter.botGoogleSetupFail(input))
+  }
+
+  async automationsWatchPr(input: Parameters<OrcaAdapter['automationsWatchPr']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('automation-watch-pr-created', ledgerInput, () => this.adapter.automationsWatchPr(input))
+  }
+
+  async docsAppend(input: Parameters<OrcaAdapter['docsAppend']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('doc-appended', ledgerInput, () => this.adapter.docsAppend(input))
+  }
+
+  async sheetsCreate(input: Parameters<OrcaAdapter['sheetsCreate']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('sheet-created', ledgerInput, () => this.adapter.sheetsCreate(input))
+  }
+
+  async sheetsAppend(input: Parameters<OrcaAdapter['sheetsAppend']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('sheet-appended', ledgerInput, () => this.adapter.sheetsAppend(input))
+  }
+
+  async driveUpload(input: Parameters<OrcaAdapter['driveUpload']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('drive-uploaded', ledgerInput, () => this.adapter.driveUpload(input))
+  }
+
+  async skillsShare(input: Parameters<OrcaAdapter['skillsShare']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('skill-shared', ledgerInput, () => this.adapter.skillsShare(input))
   }
 
   async botGoogleSetupNeedUser(input: Parameters<OrcaAdapter['botGoogleSetupNeedUser']>[0]): Promise<Record<string, unknown>> {

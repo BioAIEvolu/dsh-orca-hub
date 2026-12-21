@@ -254,6 +254,19 @@ export class OrcaAdapterGoogle extends OrcaAdapterJira {
     return this.call('docs-read', [...flags, ...this.acct(undefined, input.account)])
   }
 
+  async docsCreate(input: { title: string; body?: string; bodyFile?: string; folder?: string; account?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (typeof input.title !== 'string' || input.title.trim() === '') throw new OrcaHubError('invalid-argument', 'docs-create requires a non-empty title string')
+    const hasBody = input.body !== undefined
+    const hasBodyFile = input.bodyFile !== undefined
+    if (hasBody === hasBodyFile) throw new OrcaHubError('invalid-argument', 'docs-create requires exactly one of body or bodyFile')
+    if (hasBody && (typeof input.body !== 'string' || input.body.trim() === '')) throw new OrcaHubError('invalid-argument', 'docs-create body must be a non-empty string')
+    if (hasBodyFile && (typeof input.bodyFile !== 'string' || input.bodyFile.trim() === '')) throw new OrcaHubError('invalid-argument', 'docs-create bodyFile must be a non-empty string')
+    for (const [key, value] of Object.entries({ folder: input.folder, account: input.account })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) throw new OrcaHubError('invalid-argument', `docs-create ${key} must be a non-empty string`)
+    }
+    return this.call('docs-create', [input.title, ...(hasBody ? ['--body', input.body!] : ['--body-file', input.bodyFile!]), ...(input.folder ? ['--folder', input.folder] : []), ...(input.account ? ['--account', input.account] : []), ...this.remoteTargetFlags(input)])
+  }
+
   async docsReplace(input: { doc: string; oldText?: string; newText?: string; pairs?: string; suggest?: boolean; all?: boolean; matchCase?: boolean; account?: string }): Promise<OrcaCall> {
     if (!input.doc) throw new OrcaHubError('invalid-argument', 'docs-replace requires a doc id or URL')
     const flags: string[] = [input.doc]

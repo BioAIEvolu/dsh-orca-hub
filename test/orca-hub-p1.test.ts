@@ -281,6 +281,10 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'account-list': {},
   'auth-status': {},
   'artifacts-list': {},
+  'artifacts-share': { file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api', confirm: true },
+  'artifacts-update': { file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api', confirm: true },
+  'artifacts-delete': { id: 'artifact-42', apiUrl: 'https://artifacts.example/api', confirm: true, confirmDestructive: true },
+  'artifacts-unshare': { file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api', confirm: true, confirmDestructive: true },
   'automations-list': {},
   'automations-runs': {},
   'automations-show': { automationId: 'a1' },
@@ -293,6 +297,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'skills-get': { topic: 'orca-cli' },
   'skills-installed': {},
   'skills-list': {},
+  'skills-share': { skill: ['frontend', 'testing'], bundleName: 'Team Toolkit', releaseNotes: 'Initial bundle', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'browser-get': { what: 'text', element: '@e1' },
   'browser-is': { what: 'visible', element: '@e1' },
   'browser-snapshot': { interactive: true, compact: true, urls: true, delta: true },
@@ -420,9 +425,26 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'bot-import-read': { path: './import' },
   'bot-import-plan': { file: './plan.json' },
   'bot-import-done': { file: './done.json' },
+  'automations-watch-pr': { pr: 'owner/repo#1', bot: 'reviewer', by: '2026-12-22T10:00:00+08:00', runsIn: 'new', resultsTo: 'thread', confirm: true },
   'bot-google-setup-show': {},
   'bot-google-setup-need-user': { step: 'oauth', note: 'Complete browser sign-in', confirm: true },
+  'bot-google-setup-start': { mode: 'guide-browser', page: 'page_42', newApp: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'bot-google-setup-step': { step: 'apis', status: 'active', note: 'Enable the required APIs', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'bot-google-setup-set': { account: 'backend@dsh.local', accounts: 'backend@dsh.local', kind: 'work', project: 'setup-project', services: 'gmail,calendar,files', page: 'page_42', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'bot-google-setup-answer': { path: 'account', values: 'account,work', card: 'google-setup-42', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'bot-google-setup-done': { pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'bot-google-setup-fail': { error: 'Google consent was declined', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'bot-composio-setup': { app: 'slack', name: 'Slack', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'bot-composio-events': { hook: 'hook-42', trigger: 'GITHUB_PULL_REQUEST_OPENED', config: '{"repository":"org/repo"}', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'bot-tools-connect': { name: 'slack', finish: 'http://localhost/callback', bot: 'research', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-create': { name: 'Triage helper', purpose: 'Routes incoming support requests.', on: 'production', template: 'custom-template', agent: 'codex', model: 'gpt-5.6', effort: 'high', watches: 'new support requests', does: 'routes each request', reports: 'daily queue summary', worktree: ['current', 'name:isolated'] },
+  'bot-post': { text: 'Owner update', bot: 'assistant', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'bot-reply': { text: 'Thread update', note: ['src/a.ts:1:first note', 'src/b.ts:2:second note'], file: ['C:/a.pdf', 'C:/b.pdf'], choice: ['Approve', 'Reject'], react: '👍', cardFile: 'C:/card.json', leaveThread: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'docs-create': { title: 'Launch notes', body: '# Launch', folder: 'Product', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'docs-append': { doc: 'doc-123', body: '## Update', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'sheets-create': { title: 'Q4 leads', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'sheets-append': { sheet: 'sheet-123', tab: 'Leads', values: '[["Ada","new"]]', formulas: true, account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'drive-upload': { path: 'C:/uploads/report.pdf', folder: 'Reports', convert: true, account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-chats-open': { chat: 'chat-123', bot: 'assistant', focus: true, confirm: true },
 }
 
@@ -1754,7 +1776,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 346, 'HUB_ACTIONS.length must be 346 after W2480 B0 tab-profile-set-default, got ' + actions.size)
+  assert.equal(actions.size, 368, 'HUB_ACTIONS.length must be 368 after W2491 T3A bot-google-setup-fail, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1769,10 +1791,11 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
-  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-chats-open', 'bot-create', 'bot-import-plan', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-set-default', 'tab-profile-use-default']) {
+  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-google-setup-step', 'bot-google-setup-answer', 'bot-google-setup-done', 'bot-composio-setup', 'bot-chats-open', 'bot-create', 'bot-import-plan', 'automations-watch-pr', 'drive-upload', 'skills-share', 'artifacts-share', 'artifacts-update', 'artifacts-unshare', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-set-default', 'tab-profile-use-default']) {
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   assert.ok(desc.includes('bot-import-done'), 'bot-import-done listed in the description')
+  assert.ok(desc.includes('bot-google-setup-set'), 'bot-google-setup-set is documented')
   // 六条动作的 confirm 要求写明
   assert.ok(desc.includes('6 new confirmed writes') && desc.includes('requires confirm:true'), 'the six T2 writes must state their confirm requirement')
 
@@ -2629,6 +2652,12 @@ function universalSpawn() {
 /** W2151 建议1：改过类型的键与互斥形态在 MIN_ARGS 里放不下的，用额外合规样本补覆盖
  * （每个样本本身也要过 schema 校验并走通 handler）。 */
 const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
+  { action: 'sheets-append', sheet: 'sheet-123', valuesFile: '-', confirm: true },
+  { action: 'docs-append', doc: 'doc-123', bodyFile: '-', confirm: true },
+  { action: 'docs-create', title: 'Launch notes', bodyFile: '-', confirm: true },
+  { action: 'bot-post', textFile: '-', confirm: true },
+  { action: 'bot-reply', textFile: '-', confirm: true },
+  { action: 'bot-reply', leaveThread: true, confirm: true },
   { action: 'browser-tab-move', tabId: 'tab_1', back: true, confirm: true },
   { action: 'browser-tab-move', tabId: 'tab_1', window: 'w1', confirm: true },
   { action: 'browser-viewport', reset: true, confirm: true },
@@ -2807,10 +2836,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 333/333（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 333。
+test('W2169 建议2：参数键覆盖 357/357（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 357。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 333, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 357, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2827,8 +2856,8 @@ test('W2169 建议2：参数键覆盖 333/333（除 action；算法=运行时样
   }
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
-  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 295 → 本测试红。
-  assert.equal(covered.size, 333, 'covered ' + covered.size + '/333 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 334 → 本测试红。
+  assert.equal(covered.size, 357, 'covered ' + covered.size + '/357 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3552,7 +3581,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1502, 'total read pairs: ' + totalPairs + ' (1496 before remote targets for bot create/import W2487 B0; measured, not estimated)')
+  assert.equal(totalPairs, 1640, 'total read pairs: ' + totalPairs + ' (bot-google-setup-fail adds error, confirm, and remote targeting keys, measured)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -6360,4 +6389,1742 @@ test('W2487 B0: bot-import-done forwards remote target flags through the hub', a
     'bot', 'import', 'done', '--file', 'C:/imports/done.json',
     '--pairing-code', 'orca://pair?x', '--environment', 'env1', '--json',
   ])
+})
+
+test('W2491 T3A: bot-google-setup-start builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.botGoogleSetupStart({
+    mode: 'guide-browser', page: 'page_42', newApp: true, pairingCode: 'orca://pair?example', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'bot', 'google-setup', 'start', '--mode', 'guide-browser', '--page', 'page_42', '--new-app',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-start requires confirmation before validating or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-start', mode: 7 }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'bot google-setup start starts the Google connection setup flow (external auth write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-start rejects invalid mode, page, and newApp before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidAdapterInputs = [
+    { mode: 'silent' }, { page: ' ' }, { newApp: 'true' },
+  ]
+  for (const input of invalidAdapterInputs) {
+    await assert.rejects(() => adapter.botGoogleSetupStart(input as never), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidCalls = [
+    { action: 'bot-google-setup-start', confirm: true, mode: 'silent' },
+    { action: 'bot-google-setup-start', confirm: true, page: '' },
+    { action: 'bot-google-setup-start', confirm: true, newApp: 'true' },
+  ]
+  for (const input of invalidCalls) {
+    const receipt = await handler(input) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-start records success and failure in the ledger', async () => {
+  const success = recordingSpawn()
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: success.spawn, statePath: null }) })
+  const successReceipt = await successHandler({ action: 'bot-google-setup-start', confirm: true, mode: 'guide-here' }) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'bot-google-setup-started' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_google_setup_start_failed', message: 'setup could not be started' } }),
+    stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler({ action: 'bot-google-setup-start', confirm: true }) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'bot-google-setup-started' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: automations-watch-pr builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const byResult = await adapter.automationsWatchPr({
+    pr: 'owner/repo#42', bot: 'reviewer', by: '2026-12-22T10:00:00+08:00', prompt: 'Watch this PR',
+    name: 'PR watcher', agent: 'codex', model: 'gpt-6.1-terra', effort: 'high', runsIn: 'new', resultsTo: 'thread',
+    pairingCode: 'orca://pair?example', environment: 'env1',
+  })
+  assert.deepEqual(byResult.args, [
+    'automations', 'watch-pr', 'owner/repo#42', '--bot', 'reviewer', '--by', '2026-12-22T10:00:00+08:00',
+    '--prompt', 'Watch this PR', '--name', 'PR watcher', '--agent', 'codex', '--model', 'gpt-6.1-terra',
+    '--effort', 'high', '--runs-in', 'new', '--results-to', 'thread', '--pairing-code', 'orca://pair?example',
+    '--environment', 'env1', '--json',
+  ])
+  const forResult = await adapter.automationsWatchPr({ pr: 'owner/repo#43', bot: 'reviewer', for: '45m' })
+  assert.deepEqual(forResult.args, ['automations', 'watch-pr', 'owner/repo#43', '--bot', 'reviewer', '--for', '45m', '--json'])
+  assert.deepEqual(byResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: automations-watch-pr requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'automations-watch-pr' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'automations-watch-pr creates a one-shot watcher automation on a GitHub PR (persistent side effect) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: automations-watch-pr rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {},
+    { pr: '', bot: 'reviewer' },
+    { pr: 'owner/repo#42', bot: '' },
+    { pr: 'owner/repo#42', bot: 'reviewer', by: 'tomorrow', for: '45m' },
+    ...['by', 'for', 'prompt', 'name', 'agent', 'model', 'effort', 'runsIn', 'resultsTo', 'pairingCode', 'environment'].map((key) => ({ pr: 'owner/repo#42', bot: 'reviewer', [key]: ' ' })),
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.automationsWatchPr(input as Parameters<typeof adapter.automationsWatchPr>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    { action: 'automations-watch-pr', confirm: true },
+    { action: 'automations-watch-pr', pr: 'owner/repo#42', confirm: true },
+    { action: 'automations-watch-pr', pr: 'owner/repo#42', bot: 'reviewer', by: 'tomorrow', for: '45m', confirm: true },
+    { action: 'automations-watch-pr', pr: 'owner/repo#42', bot: 'reviewer', runsIn: '', confirm: true },
+    { action: 'automations-watch-pr', pr: 'owner/repo#42', bot: 'reviewer', pairingCode: '', confirm: true },
+  ]) {
+    const receipt = await handler(input) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful automations-watch-pr records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'automations-watch-pr', pr: 'owner/repo#42', bot: 'reviewer', for: '45m', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'automations', 'watch-pr', 'owner/repo#42', '--bot', 'reviewer', '--for', '45m',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'automation-watch-pr-created' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed automations-watch-pr records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'automation_watch_pr_failed', message: 'watch could not be created' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'automations-watch-pr', pr: 'owner/repo#42', bot: 'reviewer', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'automation-watch-pr-created' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: bot-post builds exact argv for both input forms in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const textResult = await adapter.botPost({ text: 'Owner update', bot: 'assistant', pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(textResult.args, [
+    'bot', 'post', '--to', 'owner', '--text', 'Owner update', '--bot', 'assistant',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const fileResult = await adapter.botPost({ textFile: '-' })
+  assert.deepEqual(fileResult.args, ['bot', 'post', '--to', 'owner', '--text-file', '-', '--json'])
+  assert.deepEqual(textResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-post requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'bot-post', text: 'Owner update', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'bot-post sends a message to the bot owner in their paired chat (external send) — pass confirm:true to proceed')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-post rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {},
+    { text: 'Owner update', textFile: '-' },
+    { text: '' },
+    { textFile: ' ' },
+    { text: 7 },
+    { textFile: 7 },
+    { text: 'Owner update', bot: ' ' },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.botPost(input as Parameters<typeof adapter.botPost>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'bot-post', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful bot-post records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'bot-post', textFile: 'C:/messages/owner.txt', bot: 'assistant', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'post', '--to', 'owner', '--text-file', 'C:/messages/owner.txt', '--bot', 'assistant',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-posted' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed bot-post records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_post_failed', message: 'message could not be sent' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-post', text: 'Owner update', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-posted' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: bot-reply builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.botReply({
+    text: 'Thread update',
+    note: ['src/a.ts:1:first note', 'src/b.ts:2:second note'],
+    file: ['C:/a.pdf', 'C:/b.pdf'],
+    choice: ['Approve', 'Reject'],
+    react: '👍',
+    cardFile: 'C:/card.json',
+    leaveThread: true,
+    pairingCode: 'orca://pair?example',
+    environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'bot', 'reply', '--text', 'Thread update',
+    '--note', 'src/a.ts:1:first note', '--note', 'src/b.ts:2:second note',
+    '--file', 'C:/a.pdf', '--file', 'C:/b.pdf',
+    '--choice', 'Approve', '--choice', 'Reject',
+    '--react', '👍', '--card-file', 'C:/card.json', '--leave-thread',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const single = await adapter.botReply({ textFile: '-', note: 'src/a.ts:1:note', file: 'C:/a.pdf', choice: 'Approve' })
+  assert.deepEqual(single.args, ['bot', 'reply', '--text-file', '-', '--note', 'src/a.ts:1:note', '--file', 'C:/a.pdf', '--choice', 'Approve', '--json'])
+  const leave = await adapter.botReply({ leaveThread: true })
+  assert.deepEqual(leave.args, ['bot', 'reply', '--leave-thread', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-reply requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'bot-reply', text: 'Thread update', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'bot-reply posts a reply to the external thread that woke the bot (external send) — pass confirm:true to proceed')
+  }
+  const gateFirst = await handler({ action: 'bot-reply' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(gateFirst.error.message, 'bot-reply posts a reply to the external thread that woke the bot (external send) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-reply rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { leaveThread: false }, { text: '' }, { textFile: ' ' }, { text: 7 }, { textFile: 7 },
+    { react: '' }, { cardFile: ' ' }, { react: 7 }, { cardFile: 7 },
+    { note: '' }, { file: ' ' }, { choice: '' },
+    { note: ['src/a.ts:1:ok', ' '] }, { file: ['C:/a.pdf', 7] }, { choice: [7] },
+    { note: 7 }, { file: 7 }, { choice: 7 }, { note: [] }, { file: [] }, { choice: [] },
+    { text: 'Thread update', leaveThread: 'true' },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.botReply(input as Parameters<typeof adapter.botReply>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'bot-reply', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful bot-reply records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'bot-reply', textFile: 'C:/messages/reply.txt', note: ['src/a.ts:1:note'], file: ['C:/a.pdf'], choice: ['Approve'], pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'reply', '--text-file', 'C:/messages/reply.txt', '--note', 'src/a.ts:1:note',
+    '--file', 'C:/a.pdf', '--choice', 'Approve', '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-replied' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed bot-reply records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_reply_failed', message: 'reply could not be sent' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-reply', text: 'Thread update', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-replied' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: docs-create builds exact argv for both input forms in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const bodyResult = await adapter.docsCreate({ title: 'Launch notes', body: '# Launch', folder: 'Product', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(bodyResult.args, [
+    'docs', 'create', 'Launch notes', '--body', '# Launch', '--folder', 'Product', '--account', 'backend@dsh.local',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const fileResult = await adapter.docsCreate({ title: 'Launch notes', bodyFile: '-' })
+  assert.deepEqual(fileResult.args, ['docs', 'create', 'Launch notes', '--body-file', '-', '--json'])
+  assert.deepEqual(bodyResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: docs-create requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'docs-create', title: 'Launch notes', body: '# Launch', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'docs-create creates a new Google Doc (external write) — pass confirm:true to proceed')
+  }
+  const gateFirst = await handler({ action: 'docs-create' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(gateFirst.error.message, 'docs-create creates a new Google Doc (external write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: docs-create rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {},
+    { body: '# Launch' },
+    { title: ' ', body: '# Launch' },
+    { title: 7, body: '# Launch' },
+    { title: 'Launch notes' },
+    { title: 'Launch notes', body: '# Launch', bodyFile: '-' },
+    { title: 'Launch notes', body: '' },
+    { title: 'Launch notes', bodyFile: ' ' },
+    { title: 'Launch notes', body: 7 },
+    { title: 'Launch notes', bodyFile: 7 },
+    { title: 'Launch notes', body: '# Launch', folder: ' ' },
+    { title: 'Launch notes', body: '# Launch', account: '' },
+    { title: 'Launch notes', body: '# Launch', folder: 7 },
+    { title: 'Launch notes', body: '# Launch', account: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.docsCreate(input as Parameters<typeof adapter.docsCreate>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'docs-create', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful docs-create records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'docs-create', title: 'Launch notes', bodyFile: 'C:/docs/launch.md', folder: 'Product', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'docs', 'create', 'Launch notes', '--body-file', 'C:/docs/launch.md', '--folder', 'Product', '--account', 'backend@dsh.local',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'doc-created' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed docs-create records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'docs_create_failed', message: 'document could not be created' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'docs-create', title: 'Launch notes', body: '# Launch', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'doc-created' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: docs-append builds exact argv for both input forms in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const bodyResult = await adapter.docsAppend({ doc: 'doc-123', body: '## Update', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(bodyResult.args, [
+    'docs', 'append', 'doc-123', '--body', '## Update', '--account', 'backend@dsh.local',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const fileResult = await adapter.docsAppend({ doc: 'doc-123', bodyFile: '-' })
+  assert.deepEqual(fileResult.args, ['docs', 'append', 'doc-123', '--body-file', '-', '--json'])
+  assert.deepEqual(bodyResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: docs-append requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'docs-append', doc: 'doc-123', body: '## Update', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'docs-append appends markdown to an existing Google Doc (external write) — pass confirm:true to proceed')
+  }
+  const gateFirst = await handler({ action: 'docs-append' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(gateFirst.error.message, 'docs-append appends markdown to an existing Google Doc (external write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: docs-append rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {},
+    { body: '## Update' },
+    { doc: ' ', body: '## Update' },
+    { doc: 7, body: '## Update' },
+    { doc: 'doc-123' },
+    { doc: 'doc-123', body: '## Update', bodyFile: '-' },
+    { doc: 'doc-123', body: '' },
+    { doc: 'doc-123', bodyFile: ' ' },
+    { doc: 'doc-123', body: 7 },
+    { doc: 'doc-123', bodyFile: 7 },
+    { doc: 'doc-123', body: '## Update', account: '' },
+    { doc: 'doc-123', body: '## Update', account: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.docsAppend(input as Parameters<typeof adapter.docsAppend>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'docs-append', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful docs-append records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'docs-append', doc: 'doc-123', bodyFile: 'C:/docs/update.md', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'docs', 'append', 'doc-123', '--body-file', 'C:/docs/update.md', '--account', 'backend@dsh.local',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'doc-appended' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed docs-append records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'docs_append_failed', message: 'document could not be appended' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'docs-append', doc: 'doc-123', body: '## Update', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'doc-appended' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: sheets-create builds exact argv with account and remote flags in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.sheetsCreate({ title: 'Q4 leads', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(fullResult.args, [
+    'sheets', 'create', 'Q4 leads', '--account', 'backend@dsh.local',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const minimalResult = await adapter.sheetsCreate({ title: 'Q4 leads' })
+  assert.deepEqual(minimalResult.args, ['sheets', 'create', 'Q4 leads', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: sheets-create requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'sheets-create', title: 'Q4 leads', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'sheets-create creates a new Google Sheet (external write) — pass confirm:true to proceed')
+  }
+  const gateFirst = await handler({ action: 'sheets-create' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(gateFirst.error.message, 'sheets-create creates a new Google Sheet (external write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: sheets-create rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { title: '' }, { title: ' ' }, { title: 7 },
+    { title: 'Q4 leads', account: '' }, { title: 'Q4 leads', account: ' ' }, { title: 'Q4 leads', account: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.sheetsCreate(input as Parameters<typeof adapter.sheetsCreate>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'sheets-create', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful sheets-create records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'sheets-create', title: 'Q4 leads', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'sheets', 'create', 'Q4 leads', '--account', 'backend@dsh.local',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'sheet-created' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed sheets-create records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'sheets_create_failed', message: 'spreadsheet could not be created' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'sheets-create', title: 'Q4 leads', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'sheet-created' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: sheets-append builds exact argv for both input forms in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.sheetsAppend({ sheet: 'sheet-123', tab: 'Leads', values: '[["=SUM(A1:A2)","new"]]', formulas: true, account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(fullResult.args, [
+    'sheets', 'append', 'sheet-123', '--tab', 'Leads', '--values', '[["=SUM(A1:A2)","new"]]',
+    '--formulas', '--account', 'backend@dsh.local', '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const fileResult = await adapter.sheetsAppend({ sheet: 'sheet-123', valuesFile: '-' })
+  assert.deepEqual(fileResult.args, ['sheets', 'append', 'sheet-123', '--values-file', '-', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: sheets-append requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'sheets-append', sheet: 'sheet-123', values: '[["Ada"]]', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'sheets-append appends rows to a Google Sheet (external write) — pass confirm:true to proceed')
+  }
+  const gateFirst = await handler({ action: 'sheets-append' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(gateFirst.error.message, 'sheets-append appends rows to a Google Sheet (external write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: sheets-append rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { sheet: '' }, { sheet: ' ' }, { sheet: 7 }, { sheet: 'sheet-123' },
+    { sheet: 'sheet-123', values: '[["Ada"]]', valuesFile: './rows.json' },
+    { sheet: 'sheet-123', values: 'not JSON' }, { sheet: 'sheet-123', values: 7 },
+    { sheet: 'sheet-123', valuesFile: '' }, { sheet: 'sheet-123', valuesFile: ' ' }, { sheet: 'sheet-123', valuesFile: 7 },
+    { sheet: 'sheet-123', values: '[["Ada"]]', tab: '' }, { sheet: 'sheet-123', values: '[["Ada"]]', tab: ' ' }, { sheet: 'sheet-123', values: '[["Ada"]]', tab: 7 },
+    { sheet: 'sheet-123', values: '[["Ada"]]', account: '' }, { sheet: 'sheet-123', values: '[["Ada"]]', account: ' ' }, { sheet: 'sheet-123', values: '[["Ada"]]', account: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.sheetsAppend(input as Parameters<typeof adapter.sheetsAppend>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'sheets-append', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful sheets-append records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'sheets-append', sheet: 'sheet-123', tab: 'Leads', valuesFile: '-', formulas: true, account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'sheets', 'append', 'sheet-123', '--tab', 'Leads', '--values-file', '-', '--formulas',
+    '--account', 'backend@dsh.local', '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'sheet-appended' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed sheets-append records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'sheets_append_failed', message: 'rows could not be appended' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'sheets-append', sheet: 'sheet-123', values: '[["Ada"]]', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'sheet-appended' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: drive-upload builds exact argv with optional and remote flags in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.driveUpload({ path: 'C:/uploads/report.pdf', folder: 'Reports', convert: true, account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(fullResult.args, [
+    'drive', 'upload', 'C:/uploads/report.pdf', '--folder', 'Reports', '--convert', '--account', 'backend@dsh.local',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const minimalResult = await adapter.driveUpload({ path: 'C:/uploads/report.pdf', convert: false })
+  assert.deepEqual(minimalResult.args, ['drive', 'upload', 'C:/uploads/report.pdf', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: drive-upload requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'drive-upload', path: 'C:/uploads/report.pdf', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'drive-upload uploads a local file to Google Drive (external write) — pass confirm:true to proceed')
+  }
+  const gateFirst = await handler({ action: 'drive-upload' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(gateFirst.error.message, 'drive-upload uploads a local file to Google Drive (external write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: drive-upload rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { path: '' }, { path: ' ' }, { path: 7 },
+    { path: 'C:/uploads/report.pdf', folder: '' }, { path: 'C:/uploads/report.pdf', folder: ' ' }, { path: 'C:/uploads/report.pdf', folder: 7 },
+    { path: 'C:/uploads/report.pdf', convert: 'true' }, { path: 'C:/uploads/report.pdf', convert: 1 },
+    { path: 'C:/uploads/report.pdf', account: '' }, { path: 'C:/uploads/report.pdf', account: ' ' }, { path: 'C:/uploads/report.pdf', account: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.driveUpload(input as Parameters<typeof adapter.driveUpload>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'drive-upload', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful drive-upload records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'drive-upload', path: 'C:/uploads/report.pdf', folder: 'Reports', convert: true, account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'drive', 'upload', 'C:/uploads/report.pdf', '--folder', 'Reports', '--convert', '--account', 'backend@dsh.local',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'drive-uploaded' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed drive-upload records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'drive_upload_failed', message: 'file could not be uploaded' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'drive-upload', path: 'C:/uploads/report.pdf', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'drive-uploaded' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: skills-share builds exact argv with repeated, optional, and remote flags in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.skillsShare({ skill: ['frontend', 'testing'], bundleName: 'Team Toolkit', releaseNotes: 'Initial bundle', pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(fullResult.args, [
+    'skills', 'share', '--skill', 'frontend', '--skill', 'testing', '--bundle-name', 'Team Toolkit', '--release-notes', 'Initial bundle',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const minimalResult = await adapter.skillsShare({ skill: 'frontend', bundleName: 'Frontend Skills' })
+  assert.deepEqual(minimalResult.args, ['skills', 'share', '--skill', 'frontend', '--bundle-name', 'Frontend Skills', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: skills-share requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'skills-share', skill: 'frontend', bundleName: 'Frontend Skills', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'skills-share publishes a skill bundle as an unlisted share link (external publish) — pass confirm:true to proceed')
+  }
+  const gateFirst = await handler({ action: 'skills-share' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(gateFirst.error.message, 'skills-share publishes a skill bundle as an unlisted share link (external publish) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: skills-share rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { bundleName: 'Team Toolkit' }, { skill: [], bundleName: 'Team Toolkit' },
+    { skill: '', bundleName: 'Team Toolkit' }, { skill: ' ', bundleName: 'Team Toolkit' }, { skill: 7, bundleName: 'Team Toolkit' },
+    { skill: ['frontend', ' '], bundleName: 'Team Toolkit' }, { skill: ['frontend', 7], bundleName: 'Team Toolkit' },
+    { skill: 'frontend' }, { skill: 'frontend', bundleName: '' }, { skill: 'frontend', bundleName: ' ' }, { skill: 'frontend', bundleName: 7 },
+    { skill: 'frontend', bundleName: 'Team Toolkit', releaseNotes: '' }, { skill: 'frontend', bundleName: 'Team Toolkit', releaseNotes: ' ' }, { skill: 'frontend', bundleName: 'Team Toolkit', releaseNotes: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.skillsShare(input as Parameters<typeof adapter.skillsShare>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'skills-share', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful skills-share records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'skills-share', skill: ['frontend', 'testing'], bundleName: 'Team Toolkit', releaseNotes: 'Initial bundle', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'skills', 'share', '--skill', 'frontend', '--skill', 'testing', '--bundle-name', 'Team Toolkit', '--release-notes', 'Initial bundle',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'skill-shared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed skills-share records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'skill_share_failed', message: 'skill bundle could not be published' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'skills-share', skill: 'frontend', bundleName: 'Frontend Skills', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'skill-shared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: artifacts-delete builds exact argv with and without apiUrl in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.artifactsDelete({ id: 'artifact-42', apiUrl: 'https://artifacts.example/api' })
+  assert.deepEqual(fullResult.args, ['artifacts', 'delete', 'artifact-42', '--api-url', 'https://artifacts.example/api', '--json'])
+  const minimalResult = await adapter.artifactsDelete({ id: 'artifact-43' })
+  assert.deepEqual(minimalResult.args, ['artifacts', 'delete', 'artifact-43', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: artifacts-delete requires both confirmations in order before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const firstMessage = 'artifacts-delete deletes a shared artifact (DESTRUCTIVE external write) — pass confirm:true to proceed'
+  const secondMessage = 'artifacts-delete is destructive: pass confirmDestructive:true as well (second confirmation)'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'artifacts-delete', confirm, confirmDestructive: true }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, firstMessage)
+  }
+  for (const confirmDestructive of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'artifacts-delete', confirm: true, confirmDestructive }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, secondMessage)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: artifacts-delete rejects invalid arguments and remote targeting before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { id: '' }, { id: ' ' }, { id: 7 },
+    { id: 'artifact-42', apiUrl: '' },
+    { id: 'artifact-42', apiUrl: ' ' },
+    { id: 'artifact-42', apiUrl: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.artifactsDelete(input as Parameters<typeof adapter.artifactsDelete>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+    const receipt = await handler({ action: 'artifacts-delete', ...input, confirm: true, confirmDestructive: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  for (const remote of [{ pairingCode: 'orca://pair?example' }, { environment: 'env1' }]) {
+    const receipt = await handler({ action: 'artifacts-delete', id: 'artifact-42', confirm: true, confirmDestructive: true, ...remote }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful artifacts-delete records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'artifacts-delete', id: 'artifact-42', apiUrl: 'https://artifacts.example/api', confirm: true, confirmDestructive: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['artifacts', 'delete', 'artifact-42', '--api-url', 'https://artifacts.example/api', '--json'])
+  const ledger = await handler({ action: 'ledger-list', kind: 'artifact-deleted' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed artifacts-delete records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'artifact_delete_failed', message: 'artifact could not be deleted' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'artifacts-delete', id: 'artifact-42', confirm: true, confirmDestructive: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'artifact-deleted' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: artifacts-share builds exact argv with and without apiUrl in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.artifactsShare({ file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api' })
+  assert.deepEqual(fullResult.args, ['artifacts', 'share', 'C:/artifacts/report.html', '--api-url', 'https://artifacts.example/api', '--json'])
+  const minimalResult = await adapter.artifactsShare({ file: 'C:/artifacts/report.md' })
+  assert.deepEqual(minimalResult.args, ['artifacts', 'share', 'C:/artifacts/report.md', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: artifacts-share requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const message = 'artifacts-share uploads and shares an HTML/Markdown artifact (external publish) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'artifacts-share', file: 'C:/artifacts/report.html', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, message)
+  }
+  const gateFirst = await handler({ action: 'artifacts-share' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(gateFirst.error.message, message)
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: artifacts-share rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { file: '' }, { file: ' ' }, { file: 7 },
+    { file: 'C:/artifacts/report.html', apiUrl: '' },
+    { file: 'C:/artifacts/report.html', apiUrl: ' ' },
+    { file: 'C:/artifacts/report.html', apiUrl: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.artifactsShare(input as Parameters<typeof adapter.artifactsShare>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+    const receipt = await handler({ action: 'artifacts-share', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  for (const remote of [{ pairingCode: 'orca://pair?example' }, { environment: 'env1' }]) {
+    const receipt = await handler({ action: 'artifacts-share', file: 'C:/artifacts/report.html', confirm: true, ...remote }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful artifacts-share records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'artifacts-share', file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['artifacts', 'share', 'C:/artifacts/report.html', '--api-url', 'https://artifacts.example/api', '--json'])
+  const ledger = await handler({ action: 'ledger-list', kind: 'artifact-shared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed artifacts-share records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'artifact_share_failed', message: 'artifact could not be published' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'artifacts-share', file: 'C:/artifacts/report.html', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'artifact-shared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: artifacts-update builds exact argv with and without apiUrl in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.artifactsUpdate({ file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api' })
+  assert.deepEqual(fullResult.args, ['artifacts', 'update', 'C:/artifacts/report.html', '--api-url', 'https://artifacts.example/api', '--json'])
+  const minimalResult = await adapter.artifactsUpdate({ file: 'C:/artifacts/report.md' })
+  assert.deepEqual(minimalResult.args, ['artifacts', 'update', 'C:/artifacts/report.md', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: artifacts-update requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const message = 'artifacts-update overwrites an already-shared artifact (external write) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'artifacts-update', file: 'C:/artifacts/report.html', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, message)
+  }
+  const gateFirst = await handler({ action: 'artifacts-update' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(gateFirst.error.message, message)
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: artifacts-update rejects invalid arguments and remote targeting before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { file: '' }, { file: ' ' }, { file: 7 },
+    { file: 'C:/artifacts/report.html', apiUrl: '' },
+    { file: 'C:/artifacts/report.html', apiUrl: ' ' },
+    { file: 'C:/artifacts/report.html', apiUrl: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.artifactsUpdate(input as Parameters<typeof adapter.artifactsUpdate>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+    const receipt = await handler({ action: 'artifacts-update', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  for (const remote of [{ pairingCode: 'orca://pair?example' }, { environment: 'env1' }]) {
+    const receipt = await handler({ action: 'artifacts-update', file: 'C:/artifacts/report.html', confirm: true, ...remote }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful artifacts-update records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'artifacts-update', file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['artifacts', 'update', 'C:/artifacts/report.html', '--api-url', 'https://artifacts.example/api', '--json'])
+  const ledger = await handler({ action: 'ledger-list', kind: 'artifact-updated' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed artifacts-update records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'artifact_update_failed', message: 'artifact could not be updated' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'artifacts-update', file: 'C:/artifacts/report.html', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'artifact-updated' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: artifacts-unshare builds exact argv with and without apiUrl in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.artifactsUnshare({ file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api' })
+  assert.deepEqual(fullResult.args, ['artifacts', 'unshare', 'C:/artifacts/report.html', '--api-url', 'https://artifacts.example/api', '--json'])
+  const minimalResult = await adapter.artifactsUnshare({ file: 'C:/artifacts/report.md' })
+  assert.deepEqual(minimalResult.args, ['artifacts', 'unshare', 'C:/artifacts/report.md', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: artifacts-unshare requires both confirmations in order before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const firstMessage = 'artifacts-unshare removes the share link of an artifact (DESTRUCTIVE external write) — pass confirm:true to proceed'
+  const secondMessage = 'artifacts-unshare is destructive: pass confirmDestructive:true as well (second confirmation)'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'artifacts-unshare', confirm, confirmDestructive: true }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, firstMessage)
+  }
+  for (const confirmDestructive of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'artifacts-unshare', confirm: true, confirmDestructive }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, secondMessage)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: artifacts-unshare rejects invalid arguments and remote targeting before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { file: '' }, { file: ' ' }, { file: 7 },
+    { file: 'C:/artifacts/report.html', apiUrl: '' },
+    { file: 'C:/artifacts/report.html', apiUrl: ' ' },
+    { file: 'C:/artifacts/report.html', apiUrl: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.artifactsUnshare(input as Parameters<typeof adapter.artifactsUnshare>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+    const receipt = await handler({ action: 'artifacts-unshare', ...input, confirm: true, confirmDestructive: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  for (const remote of [{ pairingCode: 'orca://pair?example' }, { environment: 'env1' }]) {
+    const receipt = await handler({ action: 'artifacts-unshare', file: 'C:/artifacts/report.html', confirm: true, confirmDestructive: true, ...remote }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful artifacts-unshare records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'artifacts-unshare', file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api', confirm: true, confirmDestructive: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['artifacts', 'unshare', 'C:/artifacts/report.html', '--api-url', 'https://artifacts.example/api', '--json'])
+  const ledger = await handler({ action: 'ledger-list', kind: 'artifact-unshared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed artifacts-unshare records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'artifact_unshare_failed', message: 'artifact share link could not be removed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'artifacts-unshare', file: 'C:/artifacts/report.html', confirm: true, confirmDestructive: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'artifact-unshared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: bot-composio-setup builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.botComposioSetup({ app: 'slack', name: 'Slack', pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(fullResult.args, [
+    'bot', 'composio', 'setup', '--app', 'slack', '--name', 'Slack',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const minimalResult = await adapter.botComposioSetup({})
+  assert.deepEqual(minimalResult.args, ['bot', 'composio', 'setup', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-composio-setup requires confirmation before validating or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const message = 'bot composio setup configures a Composio app connection for the bot (external integration write) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'bot-composio-setup', app: 7, confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, message)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-composio-setup rejects invalid app/name values before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { app: '' }, { app: ' ' }, { app: 7 },
+    { name: '' }, { name: ' ' }, { name: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.botComposioSetup(input as Parameters<typeof adapter.botComposioSetup>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+    const receipt = await handler({ action: 'bot-composio-setup', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful bot-composio-setup records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'bot-composio-setup', app: 'slack', name: 'Slack', pairingCode: 'orca://pair?secret', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'composio', 'setup', '--app', 'slack', '--name', 'Slack',
+    '--pairing-code', 'orca://pair?secret', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-composio-setup' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(ledger.data.every((row) => row.input?.pairingCode === undefined), 'remote pairing code must not be retained in ledger input')
+})
+
+test('W2491 T3A: failed bot-composio-setup records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_composio_setup_failed', message: 'Composio setup could not be completed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-composio-setup', app: 'slack', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-composio-setup' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: bot-composio-events builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const config = '{"repository":"org/repo"}'
+  const fullResult = await adapter.botComposioEvents({ hook: 'hook-42', trigger: 'GITHUB_PULL_REQUEST_OPENED', config, pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(fullResult.args, [
+    'bot', 'composio', 'events', '--hook', 'hook-42', '--trigger', 'GITHUB_PULL_REQUEST_OPENED', '--config', config,
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const minimalResult = await adapter.botComposioEvents({ hook: 'hook-42', trigger: 'GITHUB_PULL_REQUEST_OPENED' })
+  assert.deepEqual(minimalResult.args, ['bot', 'composio', 'events', '--hook', 'hook-42', '--trigger', 'GITHUB_PULL_REQUEST_OPENED', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-composio-events requires confirmation before validation or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const message = 'bot composio events enables a Composio trigger and stores its signing secret (external integration write) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'bot-composio-events', hook: 7, trigger: '', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, message)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-composio-events rejects invalid hook/trigger/config values before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { hook: '', trigger: 'GITHUB_PULL_REQUEST_OPENED' },
+    { hook: ' ', trigger: 'GITHUB_PULL_REQUEST_OPENED' },
+    { hook: 7, trigger: 'GITHUB_PULL_REQUEST_OPENED' },
+    { hook: 'hook-42', trigger: '' },
+    { hook: 'hook-42', trigger: ' ' },
+    { hook: 'hook-42', trigger: 7 },
+    { hook: 'hook-42', trigger: 'GITHUB_PULL_REQUEST_OPENED', config: 'not-json' },
+    { hook: 'hook-42', trigger: 'GITHUB_PULL_REQUEST_OPENED', config: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.botComposioEvents(input as Parameters<typeof adapter.botComposioEvents>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+    const receipt = await handler({ action: 'bot-composio-events', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful bot-composio-events records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const config = '{"repository":"org/repo"}'
+  const input = { action: 'bot-composio-events', hook: 'hook-42', trigger: 'GITHUB_PULL_REQUEST_OPENED', config, pairingCode: 'orca://pair?secret', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'composio', 'events', '--hook', 'hook-42', '--trigger', 'GITHUB_PULL_REQUEST_OPENED', '--config', config,
+    '--pairing-code', 'orca://pair?secret', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-composio-events' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(ledger.data.every((row) => row.input?.pairingCode === undefined), 'remote pairing code must not be retained in ledger input')
+})
+
+test('W2491 T3A: failed bot-composio-events records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_composio_events_failed', message: 'Composio trigger could not be enabled' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-composio-events', hook: 'hook-42', trigger: 'GITHUB_PULL_REQUEST_OPENED', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-composio-events' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: bot-tools-connect builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.botToolsConnect({
+    name: 'slack', finish: 'http://127.0.0.1:3000/oauth/callback', bot: 'research',
+    pairingCode: 'orca://pair?example', environment: 'env1',
+  })
+  assert.deepEqual(fullResult.args, [
+    'bot', 'tools', 'connect', 'slack',
+    '--finish', 'http://127.0.0.1:3000/oauth/callback', '--bot', 'research',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const minimalResult = await adapter.botToolsConnect({ name: 'slack' })
+  assert.deepEqual(minimalResult.args, ['bot', 'tools', 'connect', 'slack', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-tools-connect requires confirmation before validation or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const message = 'bot tools connect starts the login/connection flow for a bot MCP tool (external auth write) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'bot-tools-connect', name: 7, finish: 7, bot: 7, confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, message)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-tools-connect rejects invalid name/finish/bot values before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { name: '' }, { name: ' ' }, { name: 7 },
+    { name: 'slack', finish: '' }, { name: 'slack', finish: ' ' }, { name: 'slack', finish: 7 },
+    { name: 'slack', bot: '' }, { name: 'slack', bot: ' ' }, { name: 'slack', bot: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.botToolsConnect(input as Parameters<typeof adapter.botToolsConnect>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+    const receipt = await handler({ action: 'bot-tools-connect', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful bot-tools-connect records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = {
+    action: 'bot-tools-connect', name: 'slack', finish: 'http://127.0.0.1:3000/oauth/callback', bot: 'research',
+    pairingCode: 'orca://pair?secret', environment: 'env1', confirm: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'tools', 'connect', 'slack',
+    '--finish', 'http://127.0.0.1:3000/oauth/callback', '--bot', 'research',
+    '--pairing-code', 'orca://pair?secret', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-tools-connected' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(ledger.data.every((row) => row.input?.pairingCode === undefined), 'remote pairing code must not be retained in ledger input')
+})
+
+test('W2491 T3A: failed bot-tools-connect records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_tools_connect_failed', message: 'MCP tool connection could not be completed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-tools-connect', name: 'slack', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-tools-connected' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: bot-google-setup-step builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.botGoogleSetupStep({
+    step: 'apis', status: 'active', note: 'Enable Gmail and Drive APIs', pairingCode: 'orca://pair?example', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'bot', 'google-setup', 'step', 'apis', '--status', 'active', '--note', 'Enable Gmail and Drive APIs',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-step confirmation gate refuses before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-step', step: 'invalid', confirm: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'bot google-setup step records a Google setup step status (external auth write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-step rejects invalid args before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(() => adapter.botGoogleSetupStep({ step: 'invalid', status: 'done' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.botGoogleSetupStep({ step: 'apis', status: 'invalid' }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.botGoogleSetupStep({ step: 'apis', status: 'done', note: ' ' }), { code: 'invalid-argument' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const sample of [
+    { action: 'bot-google-setup-step', confirm: true },
+    { action: 'bot-google-setup-step', step: 'invalid', status: 'done', confirm: true },
+    { action: 'bot-google-setup-step', step: 'apis', status: 'invalid', confirm: true },
+    { action: 'bot-google-setup-step', step: 'apis', status: 'done', note: '', confirm: true },
+    { action: 'bot-google-setup-step', step: 'apis', status: 'done', note: 5, confirm: true },
+  ]) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful bot-google-setup-step records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = {
+    action: 'bot-google-setup-step', step: 'client', status: 'done', note: 'OAuth client is ready',
+    pairingCode: 'orca://pair?example', environment: 'env1', confirm: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'google-setup', 'step', 'client', '--status', 'done', '--note', 'OAuth client is ready',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-step' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(ledger.data.every((row) => row.input?.pairingCode === undefined), 'remote pairing code must not be retained in ledger input')
+})
+
+test('W2491 T3A: failed bot-google-setup-step records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_google_setup_step_failed', message: 'setup status could not be recorded' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-step', step: 'links', status: 'failed', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-step' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: bot-google-setup-set builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.botGoogleSetupSet({
+    account: 'backend@dsh.local', accounts: 'backend@dsh.local', kind: 'work', project: 'setup-project',
+    services: 'gmail,calendar,files', page: 'page_42', pairingCode: 'orca://pair?example', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'bot', 'google-setup', 'set', '--account', 'backend@dsh.local', '--accounts', 'backend@dsh.local', '--kind', 'work',
+    '--project', 'setup-project', '--services', 'gmail,calendar,files', '--page', 'page_42',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-set confirmation gate refuses before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-set', kind: 'invalid', confirm: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'bot google-setup set writes Google setup answers (account/project/services) (external auth write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-set rejects invalid args before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  for (const sample of [
+    { kind: 'invalid' }, { account: '' }, { accounts: ' ' }, { project: '' }, { services: ' ' }, { page: '' },
+  ]) {
+    await assert.rejects(() => adapter.botGoogleSetupSet(sample as never), { code: 'invalid-argument' }, JSON.stringify(sample))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const sample of [
+    { action: 'bot-google-setup-set', account: '', confirm: true },
+    { action: 'bot-google-setup-set', accounts: ' ', confirm: true },
+    { action: 'bot-google-setup-set', kind: 'invalid', confirm: true },
+    { action: 'bot-google-setup-set', project: '', confirm: true },
+    { action: 'bot-google-setup-set', services: 5, confirm: true },
+    { action: 'bot-google-setup-set', page: ' ', confirm: true },
+  ]) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful bot-google-setup-set records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = {
+    action: 'bot-google-setup-set', account: 'backend@dsh.local', accounts: 'backend@dsh.local', kind: 'personal',
+    project: 'setup-project', services: 'gmail,calendar', page: 'page_42', pairingCode: 'orca://pair?example',
+    environment: 'env1', confirm: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'google-setup', 'set', '--account', 'backend@dsh.local', '--accounts', 'backend@dsh.local', '--kind', 'personal',
+    '--project', 'setup-project', '--services', 'gmail,calendar', '--page', 'page_42',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-set' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(ledger.data.every((row) => row.input?.pairingCode === undefined), 'remote pairing code must not be retained in ledger input')
+})
+
+test('W2491 T3A: failed bot-google-setup-set records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_google_setup_set_failed', message: 'setup answers could not be recorded' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-set', account: 'backend@dsh.local', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-set' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: bot-google-setup-answer builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.botGoogleSetupAnswer({
+    path: 'account', values: 'account,work', card: 'google-setup-42', pairingCode: 'orca://pair?example', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'bot', 'google-setup', 'answer', 'account', '--values', 'account,work', '--card', 'google-setup-42',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const withoutCard = await adapter.botGoogleSetupAnswer({ path: 'services', values: 'gmail,calendar' })
+  assert.deepEqual(withoutCard.args, ['bot', 'google-setup', 'answer', 'services', '--values', 'gmail,calendar', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-answer requires confirmation before validating or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-answer', path: '', confirm: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'bot google-setup answer records the owner typed answer to a setup card (external auth write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-answer rejects invalid args before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  for (const sample of [
+    {}, { path: ' ', values: 'answer' }, { path: 'account', values: '' }, { path: 'account', values: 'answer', card: ' ' },
+  ]) {
+    await assert.rejects(() => adapter.botGoogleSetupAnswer(sample as never), { code: 'invalid-argument' }, JSON.stringify(sample))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const sample of [
+    { action: 'bot-google-setup-answer', confirm: true },
+    { action: 'bot-google-setup-answer', path: '', values: 'answer', confirm: true },
+    { action: 'bot-google-setup-answer', path: 'account', values: ' ', confirm: true },
+    { action: 'bot-google-setup-answer', path: 'account', values: 'answer', card: '', confirm: true },
+    { action: 'bot-google-setup-answer', path: 'account', values: 'answer', card: 7, confirm: true },
+  ]) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful bot-google-setup-answer records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = {
+    action: 'bot-google-setup-answer', path: 'account', values: 'account,work', card: 'google-setup-42',
+    pairingCode: 'orca://pair?example', environment: 'env1', confirm: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'google-setup', 'answer', 'account', '--values', 'account,work', '--card', 'google-setup-42',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-answered' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(ledger.data.every((row) => row.input?.pairingCode === undefined), 'remote pairing code must not be retained in ledger input')
+})
+
+test('W2491 T3A: failed bot-google-setup-answer records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_google_setup_answer_failed', message: 'setup answer could not be recorded' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-answer', path: 'account', values: 'account,work', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-answered' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: bot-google-setup-done builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.botGoogleSetupDone({ pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(result.args, [
+    'bot', 'google-setup', 'done', '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-done requires confirmation before validating or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-done', pairingCode: 7 }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'bot google-setup done completes the Google connection (external auth write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-done rejects invalid remote args before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  for (const input of [{ pairingCode: 7 }, { environment: false }]) {
+    await assert.rejects(() => adapter.botGoogleSetupDone(input as never), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    { action: 'bot-google-setup-done', pairingCode: 7, confirm: true },
+    { action: 'bot-google-setup-done', environment: false, confirm: true },
+  ]) {
+    const receipt = await handler(input) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful bot-google-setup-done records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'bot-google-setup-done', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'google-setup', 'done', '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-done' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(ledger.data.every((row) => row.input?.pairingCode === undefined), 'remote pairing code must not be retained in ledger input')
+})
+
+test('W2491 T3A: failed bot-google-setup-done records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_google_setup_done_failed', message: 'Google setup could not be completed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-done', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-done' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: bot-google-setup-fail builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.botGoogleSetupFail({
+    error: 'Google consent was declined', pairingCode: 'orca://pair?example', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'bot', 'google-setup', 'fail', '--error', 'Google consent was declined',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-fail requires confirmation before validating or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-fail', error: 7 }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'bot google-setup fail ends the Google setup with a failure (external auth write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-fail rejects invalid args before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  for (const input of [
+    {}, { error: ' ' }, { error: 7 }, { error: 'declined', pairingCode: 7 }, { error: 'declined', environment: false },
+  ]) {
+    await assert.rejects(() => adapter.botGoogleSetupFail(input as never), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    { action: 'bot-google-setup-fail', confirm: true },
+    { action: 'bot-google-setup-fail', confirm: true, error: '' },
+    { action: 'bot-google-setup-fail', confirm: true, error: 7 },
+    { action: 'bot-google-setup-fail', confirm: true, error: 'declined', pairingCode: 7 },
+    { action: 'bot-google-setup-fail', confirm: true, error: 'declined', environment: false },
+  ]) {
+    const receipt = await handler(input) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful bot-google-setup-fail records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'bot-google-setup-fail', error: 'Google consent was declined', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'google-setup', 'fail', '--error', 'Google consent was declined',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-failed' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(ledger.data.every((row) => row.input?.pairingCode === undefined), 'remote pairing code must not be retained in ledger input')
+})
+
+test('W2491 T3A: failed bot-google-setup-fail records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_google_setup_fail_failed', message: 'Google setup failure could not be recorded' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-fail', error: 'Google consent was declined', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-failed' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

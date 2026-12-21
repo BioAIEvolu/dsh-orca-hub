@@ -1,4 +1,5 @@
 import { OrcaHubJira } from './hub-jira.ts'
+import type { OrcaHubCore } from './hub-core.ts'
 
 /**
  * W2135 B3: Google family surface (30 actions across gmail/google/calendar/
@@ -106,6 +107,11 @@ export class OrcaHubGoogle extends OrcaHubJira {
 
   async docsRead(input: { doc: string; offset?: number; account?: string }): Promise<Record<string, unknown>> {
     return (await this.adapter.docsRead(input)).result
+  }
+
+  async docsCreate(input: Parameters<OrcaHubCore['adapter']['docsCreate']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('doc-created', ledgerInput, () => this.adapter.docsCreate(input))
   }
 
   async docsReplace(input: { doc: string; pairs?: string; oldText?: string; newText?: string; suggest?: boolean; all?: boolean; matchCase?: boolean; account?: string }): Promise<Record<string, unknown>> {

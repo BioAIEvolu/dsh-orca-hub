@@ -166,12 +166,17 @@ export const ORCA_VERBS = {
   'drive-mkdir': { group: 'drive', verb: 'mkdir' },
   'drive-move': { group: 'drive', verb: 'move' },
   'drive-share': { group: 'drive', verb: 'share' },
+  'drive-upload': { group: 'drive', verb: 'upload' },
   'docs-read': { group: 'docs', verb: 'read' },
+  'docs-create': { group: 'docs', verb: 'create' },
+  'docs-append': { group: 'docs', verb: 'append' },
   'docs-replace': { group: 'docs', verb: 'replace' },
   'docs-comment': { group: 'docs', verb: 'comment' },
   'sheets-read': { group: 'sheets', verb: 'read' },
   'sheets-write': { group: 'sheets', verb: 'write' },
   'sheets-upsert': { group: 'sheets', verb: 'upsert' },
+  'sheets-create': { group: 'sheets', verb: 'create' },
+  'sheets-append': { group: 'sheets', verb: 'append' },
   // W2139 B3: Slack (12 commands) — writes are external side effects on a shared
   // workspace; long text rides stdin via --text-file -.
   'slack-attach': { group: 'slack', verb: 'attach' },
@@ -207,10 +212,15 @@ export const ORCA_VERBS = {
   'account-list': { group: 'account', verb: 'list' },
   'auth-status': { group: 'auth', verb: 'status' },
   'artifacts-list': { group: 'artifacts', verb: 'list' },
+  'artifacts-share': { group: 'artifacts', verb: 'share' },
+  'artifacts-update': { group: 'artifacts', verb: 'update' },
+  'artifacts-delete': { group: 'artifacts', verb: 'delete' },
+  'artifacts-unshare': { group: 'artifacts', verb: 'unshare' },
   'automations-list': { group: 'automations', verb: 'list' },
   'automations-runs': { group: 'automations', verb: 'runs' },
   'automations-show': { group: 'automations', verb: 'show' },
   'automations-trigger-options': { group: 'automations', verb: 'trigger-options' },
+  'automations-watch-pr': { group: 'automations', verb: 'watch-pr' },
   'bot-asks': { group: 'bot', verb: 'asks' },
   'bot-chats': { group: 'bot', verb: 'chats' },
   'bot-chats-open': { group: 'bot', verb: 'chats' },
@@ -220,6 +230,7 @@ export const ORCA_VERBS = {
   'skills-get': { group: 'skills', verb: 'get' },
   'skills-installed': { group: 'skills', verb: 'installed' },
   'skills-list': { group: 'skills', verb: 'list' },
+  'skills-share': { group: 'skills', verb: 'share' },
   // W2147 B4: top-level browser automation (43 commands, flags verified against
   // the archived 1.4.312 help). eval/exec/cookie/storage-write/network-intercept
   // and wait --fn are NOT wired — security-sensitive, separate gate design.
@@ -380,9 +391,20 @@ export const ORCA_VERBS = {
   'bot-import-read': { group: 'bot', verb: 'import' },
   'bot-import-plan': { group: 'bot', verb: 'import' },
   'bot-import-done': { group: 'bot', verb: 'import' },
+  'bot-google-setup-step': { group: 'bot', verb: 'google-setup' },
+  'bot-google-setup-set': { group: 'bot', verb: 'google-setup' },
+  'bot-google-setup-answer': { group: 'bot', verb: 'google-setup' },
+  'bot-google-setup-done': { group: 'bot', verb: 'google-setup' },
+  'bot-google-setup-fail': { group: 'bot', verb: 'google-setup' },
+  'bot-google-setup-start': { group: 'bot', verb: 'google-setup' },
   'bot-google-setup-show': { group: 'bot', verb: 'google-setup' },
   'bot-google-setup-need-user': { group: 'bot', verb: 'google-setup' },
+  'bot-composio-setup': { group: 'bot', verb: 'composio' },
+  'bot-composio-events': { group: 'bot', verb: 'composio' },
+  'bot-tools-connect': { group: 'bot', verb: 'tools' },
   'bot-create': { group: 'bot', verb: 'create' },
+  'bot-post': { group: 'bot', verb: 'post' },
+  'bot-reply': { group: 'bot', verb: 'reply' },
 } as const
 
 export type OrcaVerb = keyof typeof ORCA_VERBS

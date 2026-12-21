@@ -1,15 +1,5 @@
-import { type HubToolDeps, fail, requiredString, typedArg, remoteOf } from './tools-shared.ts'
-import { isAbsolute as pathIsAbsolute, relative as pathRelative, resolve as pathResolve, join as pathJoin, dirname as pathDirname } from 'node:path'
-import { homedir as osHomedir, tmpdir as osTmpdir } from 'node:os'
-import { realpathSync as fsRealpathSync } from 'node:fs'
-import { PLUGIN_CREATE_TEMPLATES } from './plugin-create-input.ts'
-
-// W2409 P1-2 (161-orca-tier-plan: plugin shot "限授权输出目录" / plugin types "插件工作区"):
-// a write target (screenshot --out, types dir) is allowed only under an authorized
-// root — the Orca workspaces root (~/orca/workspaces, overridable via ORCA_WORKSPACES_ROOT),
-// the process cwd (the Orca workspace the CLI runs in), the OS temp dir, and extra
-// roots from ORCA_ALLOWED_OUTPUT_ROOTS (semicolon-separated). Relative paths resolve
-// against cwd first, so "shot.png" lands in the workspace.
+import { type HubToolDeps, fail, requiredString, typedArg, remoteOf, botReplyInput, automationsWatchPrInput, optionalJsonConfig } from './tools-shared.ts'; import { isAbsolute as pathIsAbsolute, relative as pathRelative, resolve as pathResolve, join as pathJoin, dirname as pathDirname } from 'node:path'; import { homedir as osHomedir, tmpdir as osTmpdir } from 'node:os'; import { realpathSync as fsRealpathSync } from 'node:fs'; import { PLUGIN_CREATE_TEMPLATES } from './plugin-create-input.ts'
+// W2409 P1-2: write targets are allowed only under an Orca workspace, cwd, OS temp, or ORCA_ALLOWED_OUTPUT_ROOTS (semicolon-separated); relative paths resolve against cwd.
 function isAllowedWriteRoot(candidate: string): boolean {
   // W2430 P1-2 (W2427 review): a lexical check passes paths that TRAVEL through a
   // symlink/junction pointing outside the root (a junction inside an authorized
@@ -33,10 +23,8 @@ function isAllowedWriteRoot(candidate: string): boolean {
       }
     }
   }
-  const normalizedRaw = pathIsAbsolute(candidate) ? candidate : pathResolve(candidate)
-  const normalized = real(normalizedRaw) ?? normalizedRaw
-  const roots: string[] = []
-  const pushReal = (r: string) => { const rr = real(r); if (rr) roots.push(rr) }
+  const normalizedRaw = pathIsAbsolute(candidate) ? candidate : pathResolve(candidate); const normalized = real(normalizedRaw) ?? normalizedRaw
+  const roots: string[] = []; const pushReal = (r: string) => { const rr = real(r); if (rr) roots.push(rr) }
   pushReal(process.cwd())
   pushReal(pathJoin(osHomedir(), 'orca', 'workspaces'))
   if (process.env.ORCA_WORKSPACES_ROOT) pushReal(process.env.ORCA_WORKSPACES_ROOT)
@@ -66,15 +54,9 @@ function isAllowedWriteRoot(candidate: string): boolean {
   }
   return false
 }
-
-/**
- * W2105/W2125/W2127 P1 branch table (verbs verified against Orca 1.4.312 help).
- * Split from tools.ts in W2127 to respect the 800-line budget; the tools.ts
- * switch falls through to this one when the action is a P1 action.
- */
+/** W2105/W2125/W2127 P1 branch table; the tools.ts switch falls through for P1 actions. */
 export async function p1Switch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
-        // ---- W2105 P1 branches (verbs verified against Orca 1.4.312 --help) ----
         case 'run-current':
           return { ok: true, action, data: await deps.hub.runCurrent(args.full === true, remoteOf(args)) }
         case 'send':
@@ -373,22 +355,10 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
         case 'reference-remove': {
           if (args.confirm !== true) return fail('invalid-argument', 'reference-remove removes references from a worktree (reversible write) - pass confirm:true to proceed')
           const rawUrls = args.urls
-          const urls = rawUrls === undefined
-            ? undefined
-            : typeof rawUrls === 'string' && rawUrls.trim() !== ''
-              ? rawUrls
-              : Array.isArray(rawUrls) && rawUrls.length > 0 && rawUrls.every((url) => typeof url === 'string' && url.trim() !== '')
-                ? rawUrls as string[]
-                : null
+          const urls = rawUrls === undefined ? undefined : typeof rawUrls === 'string' && rawUrls.trim() !== '' ? rawUrls : Array.isArray(rawUrls) && rawUrls.length > 0 && rawUrls.every((url) => typeof url === 'string' && url.trim() !== '') ? rawUrls as string[] : null
           if (urls === null) return fail('invalid-argument', 'reference-remove urls must be a non-empty string or string array')
           const rawKeys = args.keys
-          const keys = rawKeys === undefined
-            ? undefined
-            : typeof rawKeys === 'string' && rawKeys.trim() !== ''
-              ? rawKeys
-              : Array.isArray(rawKeys) && rawKeys.length > 0 && rawKeys.every((key) => typeof key === 'string' && key.trim() !== '')
-                ? rawKeys as string[]
-                : null
+          const keys = rawKeys === undefined ? undefined : typeof rawKeys === 'string' && rawKeys.trim() !== '' ? rawKeys : Array.isArray(rawKeys) && rawKeys.length > 0 && rawKeys.every((key) => typeof key === 'string' && key.trim() !== '') ? rawKeys as string[] : null
           if (keys === null) return fail('invalid-argument', 'reference-remove keys must be a non-empty string or string array')
           if (urls === undefined && keys === undefined) return fail('invalid-argument', 'reference-remove requires at least one URL or Jira key')
           return { ok: true, action, data: await deps.hub.referenceRemove({
@@ -442,12 +412,8 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           if (args.confirm !== true) return fail('invalid-argument', 'pdf saves the active browser tab as a PDF file (write) — pass confirm:true to proceed')
           const worktree = args.worktree
           const page = args.page
-          if (worktree !== undefined && (typeof worktree !== 'string' || worktree.trim() === '')) {
-            return fail('invalid-argument', 'pdf worktree must be a non-empty string')
-          }
-          if (page !== undefined && (typeof page !== 'string' || page.trim() === '')) {
-            return fail('invalid-argument', 'pdf page must be a non-empty string')
-          }
+          if (worktree !== undefined && (typeof worktree !== 'string' || worktree.trim() === '')) return fail('invalid-argument', 'pdf worktree must be a non-empty string')
+          if (page !== undefined && (typeof page !== 'string' || page.trim() === '')) return fail('invalid-argument', 'pdf page must be a non-empty string')
           return { ok: true, action, data: await deps.hub.pdf({ worktree: worktree as string | undefined, page: page as string | undefined }) }
         }
         case 'plugin-types': {
@@ -576,10 +542,7 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             try { JSON.parse(act) } catch { return fail('invalid-argument', 'plugin-shot act must be valid JSON') }
           }
           if (out !== undefined && !isAllowedWriteRoot(out)) return fail('policy-denied', 'plugin-shot --out must be inside an authorized output root (Orca workspaces, the current workspace, the temp dir, or ORCA_ALLOWED_OUTPUT_ROOTS); got ' + out)
-          return { ok: true, action, data: await deps.hub.pluginShot({
-            plugin, panel, editor, statusBar, window, theme: theme as 'light' | 'dark' | undefined,
-            width: width as number | undefined, height: height as number | undefined, act, inPlace, scenario, out, ...remoteOf(args),
-          }) }
+          return { ok: true, action, data: await deps.hub.pluginShot({ plugin, panel, editor, statusBar, window, theme: theme as 'light' | 'dark' | undefined, width: width as number | undefined, height: height as number | undefined, act, inPlace, scenario, out, ...remoteOf(args) }) }
         }
         // ---- W2127 B2 branches ----
         case 'terminal-show':
@@ -606,19 +569,23 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           }) }
         }
         case 'bot-google-setup-need-user': {
-          if (args.confirm !== true) return fail('invalid-argument', 'bot-google-setup need-user hands a setup step to the user (writes setup state) — pass confirm:true to proceed')
-          const step = requiredString(args, 'step')
-          const note = requiredString(args, 'note')
-          return { ok: true, action, data: await deps.hub.botGoogleSetupNeedUser({ step, note }) }
-        }
+          if (args.confirm !== true) return fail('invalid-argument', 'bot-google-setup need-user hands a setup step to the user (writes setup state) — pass confirm:true to proceed'); const step = requiredString(args, 'step'), note = requiredString(args, 'note')
+          return { ok: true, action, data: await deps.hub.botGoogleSetupNeedUser({ step, note }) } }
+        case 'bot-google-setup-start': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot google-setup start starts the Google connection setup flow (external auth write) — pass confirm:true to proceed'); const mode = typedArg<string>(args, 'mode', 'string', action), page = typedArg<string>(args, 'page', 'string', action), newApp = typedArg<boolean>(args, 'newApp', 'boolean', action); if (mode !== undefined && mode !== 'do-it-for-me' && mode !== 'guide-here' && mode !== 'guide-browser') return fail('invalid-argument', 'bot-google-setup-start mode must be do-it-for-me, guide-here, or guide-browser'); if (page !== undefined && page.trim() === '') return fail('invalid-argument', 'bot-google-setup-start page must be a non-empty string'); return { ok: true, action, data: await deps.hub.botGoogleSetupStart({ mode, page, newApp, ...remoteOf(args) }) } }
+        case 'bot-google-setup-step': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot google-setup step records a Google setup step status (external auth write) — pass confirm:true to proceed'); const step = requiredString(args, 'step'), status = requiredString(args, 'status'), note = typedArg<string>(args, 'note', 'string', action); if (!['account', 'project', 'apis', 'branding', 'links', 'publish', 'client', 'connect'].includes(step)) return fail('invalid-argument', 'bot-google-setup-step step must be account, project, apis, branding, links, publish, client, or connect'); if (!['active', 'done', 'skipped', 'failed', 'pending'].includes(status)) return fail('invalid-argument', 'bot-google-setup-step status must be active, done, skipped, failed, or pending'); if (note !== undefined && note.trim() === '') return fail('invalid-argument', 'bot-google-setup-step note must be a non-empty string'); return { ok: true, action, data: await deps.hub.botGoogleSetupStep({ step, status, note, ...remoteOf(args) }) } }
+        case 'bot-google-setup-set': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot google-setup set writes Google setup answers (account/project/services) (external auth write) — pass confirm:true to proceed'); const account = typedArg<string>(args, 'account', 'string', action), accounts = typedArg<string>(args, 'accounts', 'string', action), kind = typedArg<string>(args, 'kind', 'string', action), project = typedArg<string>(args, 'project', 'string', action), services = typedArg<string>(args, 'services', 'string', action), page = typedArg<string>(args, 'page', 'string', action); for (const [key, value] of Object.entries({ account, accounts, project, services, page })) if (value !== undefined && value.trim() === '') return fail('invalid-argument', `bot-google-setup-set ${key} must be a non-empty string`); if (kind !== undefined && kind !== 'work' && kind !== 'personal') return fail('invalid-argument', 'bot-google-setup-set kind must be work or personal'); return { ok: true, action, data: await deps.hub.botGoogleSetupSet({ account, accounts, kind: kind as 'work' | 'personal' | undefined, project, services, page, ...remoteOf(args) }) } }
+        case 'bot-google-setup-answer': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot google-setup answer records the owner typed answer to a setup card (external auth write) — pass confirm:true to proceed'); const path = requiredString(args, 'path'), values = requiredString(args, 'values'), card = typedArg<string>(args, 'card', 'string', action); if (card !== undefined && card.trim() === '') return fail('invalid-argument', 'bot-google-setup-answer card must be a non-empty string'); return { ok: true, action, data: await deps.hub.botGoogleSetupAnswer({ path, values, card, ...remoteOf(args) }) } }
+        case 'bot-google-setup-done': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot google-setup done completes the Google connection (external auth write) — pass confirm:true to proceed'); typedArg<string>(args, 'pairingCode', 'string', action); typedArg<string>(args, 'environment', 'string', action); return { ok: true, action, data: await deps.hub.botGoogleSetupDone({ ...remoteOf(args) }) } }
+        case 'bot-google-setup-fail': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot google-setup fail ends the Google setup with a failure (external auth write) — pass confirm:true to proceed'); const error = requiredString(args, 'error'); typedArg<string>(args, 'pairingCode', 'string', action); typedArg<string>(args, 'environment', 'string', action); return { ok: true, action, data: await deps.hub.botGoogleSetupFail({ error, ...remoteOf(args) }) } }
         case 'bot-create': {
-          const name = requiredString(args, 'name')
-          const purpose = requiredString(args, 'purpose')
-          const on = typedArg<string>(args, 'on', 'string', action)
-          const template = typedArg<string>(args, 'template', 'string', action)
-          const agent = typedArg<string>(args, 'agent', 'string', action)
-          const model = typedArg<string>(args, 'model', 'string', action)
-          const effort = typedArg<string>(args, 'effort', 'string', action)
+          const name = requiredString(args, 'name'), purpose = requiredString(args, 'purpose'); const on = typedArg<string>(args, 'on', 'string', action); const template = typedArg<string>(args, 'template', 'string', action); const agent = typedArg<string>(args, 'agent', 'string', action)
+          const model = typedArg<string>(args, 'model', 'string', action); const effort = typedArg<string>(args, 'effort', 'string', action)
           const watches = typedArg<string>(args, 'watches', 'string', action)
           const does = typedArg<string>(args, 'does', 'string', action)
           const reports = typedArg<string>(args, 'reports', 'string', action)
@@ -633,29 +600,62 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             ...remoteOf(args),
           }) }
         }
-        case 'bot-import-plan': {
-          const file = requiredString(args, 'file')
-          return { ok: true, action, data: await deps.hub.botImportPlan({ file, ...remoteOf(args) }) }
+        case 'bot-import-plan':
+          { const file = requiredString(args, 'file'); return { ok: true, action, data: await deps.hub.botImportPlan({ file, ...remoteOf(args) }) } }
+        case 'bot-import-done':
+          { const file = requiredString(args, 'file'); return { ok: true, action, data: await deps.hub.botImportDone({ file, ...remoteOf(args) }) } }
+        case 'bot-composio-setup':
+          if (args.confirm !== true) return fail('invalid-argument', 'bot composio setup configures a Composio app connection for the bot (external integration write) — pass confirm:true to proceed'); { const app = typedArg<string>(args, 'app', 'string', action), name = typedArg<string>(args, 'name', 'string', action); return { ok: true, action, data: await deps.hub.botComposioSetup({ app, name, ...remoteOf(args) }) } }
+        case 'bot-composio-events':
+          if (args.confirm !== true) return fail('invalid-argument', 'bot composio events enables a Composio trigger and stores its signing secret (external integration write) — pass confirm:true to proceed'); return { ok: true, action, data: await deps.hub.botComposioEvents({ hook: requiredString(args, 'hook'), trigger: requiredString(args, 'trigger'), config: args.config === undefined ? undefined : optionalJsonConfig(args, action), ...remoteOf(args) }) }
+        case 'bot-tools-connect':
+          if (args.confirm !== true) return fail('invalid-argument', 'bot tools connect starts the login/connection flow for a bot MCP tool (external auth write) — pass confirm:true to proceed'); { const name = requiredString(args, 'name'), finish = typedArg<string>(args, 'finish', 'string', action), bot = typedArg<string>(args, 'bot', 'string', action); return { ok: true, action, data: await deps.hub.botToolsConnect({ name, finish, bot, ...remoteOf(args) }) } }
+        case 'bot-post': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot-post sends a message to the bot owner in their paired chat (external send) — pass confirm:true to proceed'); const text = typedArg<string>(args, 'text', 'string', action), textFile = typedArg<string>(args, 'textFile', 'string', action), bot = typedArg<string>(args, 'bot', 'string', action)
+          if ((text !== undefined) === (textFile !== undefined)) return fail('invalid-argument', 'bot-post requires exactly one of text or textFile'); return { ok: true, action, data: await deps.hub.botPost({ text, textFile, bot, ...remoteOf(args) }) } }
+        case 'bot-reply': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot-reply posts a reply to the external thread that woke the bot (external send) — pass confirm:true to proceed')
+          const text = typedArg<string>(args, 'text', 'string', action), textFile = typedArg<string>(args, 'textFile', 'string', action), react = typedArg<string>(args, 'react', 'string', action), cardFile = typedArg<string>(args, 'cardFile', 'string', action), leaveThread = typedArg<boolean>(args, 'leaveThread', 'boolean', action)
+          return { ok: true, action, data: await deps.hub.botReply({ text, textFile, react, cardFile, leaveThread, choice: args.choice as string | string[] | undefined, ...botReplyInput(args, action), ...remoteOf(args) }) }
         }
-        case 'bot-import-done': {
-          const file = requiredString(args, 'file')
-          return { ok: true, action, data: await deps.hub.botImportDone({ file, ...remoteOf(args) }) }
-        }
+        case 'docs-create':
+          if (args.confirm !== true) return fail('invalid-argument', 'docs-create creates a new Google Doc (external write) — pass confirm:true to proceed')
+          return { ok: true, action, data: await deps.hub.docsCreate({ title: requiredString(args, 'title'), body: typedArg<string>(args, 'body', 'string', action), bodyFile: typedArg<string>(args, 'bodyFile', 'string', action), folder: typedArg<string>(args, 'folder', 'string', action), account: typedArg<string>(args, 'account', 'string', action), ...remoteOf(args) }) }
+        case 'docs-append':
+          if (args.confirm !== true) return fail('invalid-argument', 'docs-append appends markdown to an existing Google Doc (external write) — pass confirm:true to proceed')
+          { const doc = requiredString(args, 'doc'), body = typedArg<string>(args, 'body', 'string', action), bodyFile = typedArg<string>(args, 'bodyFile', 'string', action), account = typedArg<string>(args, 'account', 'string', action); if ((body !== undefined) === (bodyFile !== undefined)) return fail('invalid-argument', 'docs-append requires exactly one of body or bodyFile'); return { ok: true, action, data: await deps.hub.docsAppend({ doc, body, bodyFile, account, ...remoteOf(args) }) } }
+        case 'sheets-create':
+          if (args.confirm !== true) return fail('invalid-argument', 'sheets-create creates a new Google Sheet (external write) — pass confirm:true to proceed')
+          return { ok: true, action, data: await deps.hub.sheetsCreate({ title: requiredString(args, 'title'), account: typedArg<string>(args, 'account', 'string', action), ...remoteOf(args) }) }
+        case 'sheets-append':
+          if (args.confirm !== true) return fail('invalid-argument', 'sheets-append appends rows to a Google Sheet (external write) — pass confirm:true to proceed')
+          { const sheet = requiredString(args, 'sheet'), tab = typedArg<string>(args, 'tab', 'string', action), values = typedArg<string>(args, 'values', 'string', action), valuesFile = typedArg<string>(args, 'valuesFile', 'string', action), formulas = typedArg<boolean>(args, 'formulas', 'boolean', action), account = typedArg<string>(args, 'account', 'string', action); if ((values !== undefined) === (valuesFile !== undefined)) return fail('invalid-argument', 'sheets-append requires exactly one of values or valuesFile'); try { if (values !== undefined) JSON.parse(values) } catch { return fail('invalid-argument', 'sheets-append values must be valid JSON') } return { ok: true, action, data: await deps.hub.sheetsAppend({ sheet, tab, values, valuesFile, formulas, account, ...remoteOf(args) }) } }
+        case 'drive-upload':
+          if (args.confirm !== true) return fail('invalid-argument', 'drive-upload uploads a local file to Google Drive (external write) — pass confirm:true to proceed')
+          { const path = requiredString(args, 'path'), folder = typedArg<string>(args, 'folder', 'string', action), convert = typedArg<boolean>(args, 'convert', 'boolean', action), account = typedArg<string>(args, 'account', 'string', action); return { ok: true, action, data: await deps.hub.driveUpload({ path, folder, convert, account, ...remoteOf(args) }) } }
+        case 'skills-share':
+          if (args.confirm !== true) return fail('invalid-argument', 'skills-share publishes a skill bundle as an unlisted share link (external publish) — pass confirm:true to proceed')
+          { const rawSkills = args.skill; const skills = rawSkills === undefined ? [] : Array.isArray(rawSkills) ? rawSkills : [rawSkills]; if (skills.length === 0 || skills.some((skill) => typeof skill !== 'string' || skill.trim() === '')) return fail('invalid-argument', 'skills-share requires one or more non-empty skill selectors'); const bundleName = requiredString(args, 'bundleName'); const releaseNotes = typedArg<string>(args, 'releaseNotes', 'string', action); return { ok: true, action, data: await deps.hub.skillsShare({ skill: skills as string[], bundleName, releaseNotes, ...remoteOf(args) }) } }
+        case 'automations-watch-pr':
+          if (args.confirm !== true) return fail('invalid-argument', 'automations-watch-pr creates a one-shot watcher automation on a GitHub PR (persistent side effect) — pass confirm:true to proceed'); typedArg<string>(args, 'by', 'string', action); typedArg<string>(args, 'runsIn', 'string', action); typedArg<string>(args, 'resultsTo', 'string', action); return { ok: true, action, data: await deps.hub.automationsWatchPr({ ...automationsWatchPrInput(args, action), ...remoteOf(args) }) };
+        case 'artifacts-share':
+          { if (args.confirm !== true) return fail('invalid-argument', 'artifacts-share uploads and shares an HTML/Markdown artifact (external publish) — pass confirm:true to proceed'); return { ok: true, action, data: await deps.hub.artifactsShare({ file: requiredString(args, 'file'), apiUrl: typedArg<string>(args, 'apiUrl', 'string', action) }) } }
+        case 'artifacts-update':
+          { if (args.confirm !== true) return fail('invalid-argument', 'artifacts-update overwrites an already-shared artifact (external write) — pass confirm:true to proceed'); return { ok: true, action, data: await deps.hub.artifactsUpdate({ file: requiredString(args, 'file'), apiUrl: typedArg<string>(args, 'apiUrl', 'string', action) }) } }
+        case 'artifacts-delete':
+          { if (args.confirm !== true) return fail('invalid-argument', 'artifacts-delete deletes a shared artifact (DESTRUCTIVE external write) — pass confirm:true to proceed'); if (args.confirmDestructive !== true) return fail('invalid-argument', 'artifacts-delete is destructive: pass confirmDestructive:true as well (second confirmation)'); return { ok: true, action, data: await deps.hub.artifactsDelete({ id: requiredString(args, 'id'), apiUrl: typedArg<string>(args, 'apiUrl', 'string', action) }) } }
+        case 'artifacts-unshare':
+          { if (args.confirm !== true) return fail('invalid-argument', 'artifacts-unshare removes the share link of an artifact (DESTRUCTIVE external write) — pass confirm:true to proceed'); if (args.confirmDestructive !== true) return fail('invalid-argument', 'artifacts-unshare is destructive: pass confirmDestructive:true as well (second confirmation)'); return { ok: true, action, data: await deps.hub.artifactsUnshare({ file: requiredString(args, 'file'), apiUrl: typedArg<string>(args, 'apiUrl', 'string', action) }) } }
         case 'bot-chats-open': {
           if (args.confirm !== true) return fail('invalid-argument', 'bot-chats-open opens a bot chat tab in its tab bar (GUI state change) — pass confirm:true to proceed')
-          const chat = args.chat
-          const bot = args.bot
-          const focus = args.focus
+          const chat = args.chat, bot = args.bot, focus = args.focus
           if (typeof chat !== 'string' || chat.trim() === '') return fail('invalid-argument', 'bot-chats-open requires a non-empty chat id string')
           if (bot !== undefined && (typeof bot !== 'string' || bot.trim() === '')) return fail('invalid-argument', 'bot-chats-open bot must be a non-empty string')
           if (focus !== undefined && typeof focus !== 'boolean') return fail('invalid-argument', 'bot-chats-open focus must be a boolean')
           return { ok: true, action, data: await deps.hub.botChatsOpen({ chat, bot: bot as string | undefined, focus: focus as boolean | undefined }) }
         }
         case 'terminal-set-pane-title':
-          return { ok: true, action, data: await deps.hub.terminalSetPaneTitle({
-            terminal: requiredString(args, 'terminal'),
-            title: requiredString(args, 'title'),
-          }) }
+          return { ok: true, action, data: await deps.hub.terminalSetPaneTitle({ terminal: requiredString(args, 'terminal'), title: requiredString(args, 'title') }) }
         case 'terminal-split':
           // W2129: splitting with a command RUNS that command in a new pane —
           // an execution effect, same class as terminal-send. Strict === true:
