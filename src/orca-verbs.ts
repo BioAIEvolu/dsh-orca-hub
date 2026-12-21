@@ -398,6 +398,7 @@ export const ORCA_VERBS = {
   'bot-import-done': { group: 'bot', verb: 'import' },
   'bot-google-setup-show': { group: 'bot', verb: 'google-setup' },
   'bot-google-setup-need-user': { group: 'bot', verb: 'google-setup' },
+  'bot-composio-setup': { group: 'bot', verb: 'composio' },
   'bot-create': { group: 'bot', verb: 'create' },
   'bot-post': { group: 'bot', verb: 'post' },
   'bot-reply': { group: 'bot', verb: 'reply' },

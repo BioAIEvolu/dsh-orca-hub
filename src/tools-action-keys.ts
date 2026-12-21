@@ -371,6 +371,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'bot-import-done': ['confirm', 'file'],
   'bot-google-setup-show': ['environment', 'pairingCode'],
   'bot-google-setup-need-user': ['confirm', 'note', 'step'],
+  'bot-composio-setup': ['app', 'confirm', 'environment', 'name', 'pairingCode'],
   'bot-create': ['agent', 'does', 'effort', 'model', 'name', 'on', 'purpose', 'reports', 'template', 'watches', 'worktree'],
   'bot-post': ['bot', 'confirm', 'environment', 'pairingCode', 'text', 'textFile'],
   'bot-reply': ['cardFile', 'choice', 'confirm', 'environment', 'file', 'leaveThread', 'note', 'pairingCode', 'react', 'text', 'textFile'],

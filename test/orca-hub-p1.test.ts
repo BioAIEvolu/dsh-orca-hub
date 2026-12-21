@@ -427,6 +427,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'automations-watch-pr': { pr: 'owner/repo#1', bot: 'reviewer', by: '2026-12-22T10:00:00+08:00', runsIn: 'new', resultsTo: 'thread', confirm: true },
   'bot-google-setup-show': {},
   'bot-google-setup-need-user': { step: 'oauth', note: 'Complete browser sign-in', confirm: true },
+  'bot-composio-setup': { app: 'slack', name: 'Slack', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-create': { name: 'Triage helper', purpose: 'Routes incoming support requests.', on: 'production', template: 'custom-template', agent: 'codex', model: 'gpt-5.6', effort: 'high', watches: 'new support requests', does: 'routes each request', reports: 'daily queue summary', worktree: ['current', 'name:isolated'] },
   'bot-post': { text: 'Owner update', bot: 'assistant', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-reply': { text: 'Thread update', note: ['src/a.ts:1:first note', 'src/b.ts:2:second note'], file: ['C:/a.pdf', 'C:/b.pdf'], choice: ['Approve', 'Reject'], react: '👍', cardFile: 'C:/card.json', leaveThread: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
@@ -1764,7 +1765,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 359, 'HUB_ACTIONS.length must be 359 after W2491 T3A automations-watch-pr, got ' + actions.size)
+  assert.equal(actions.size, 360, 'HUB_ACTIONS.length must be 360 after W2491 T3A bot-composio-setup, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1779,7 +1780,7 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
-  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-chats-open', 'bot-create', 'bot-import-plan', 'automations-watch-pr', 'drive-upload', 'skills-share', 'artifacts-share', 'artifacts-update', 'artifacts-unshare', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-set-default', 'tab-profile-use-default']) {
+  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-composio-setup', 'bot-chats-open', 'bot-create', 'bot-import-plan', 'automations-watch-pr', 'drive-upload', 'skills-share', 'artifacts-share', 'artifacts-update', 'artifacts-unshare', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-set-default', 'tab-profile-use-default']) {
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   assert.ok(desc.includes('bot-import-done'), 'bot-import-done listed in the description')
@@ -3505,7 +3506,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1585, 'total read pairs: ' + totalPairs + ' (1571 before automations-watch-pr keys W2491 T3A; measured, not estimated)')
+  assert.equal(totalPairs, 1590, 'total read pairs: ' + totalPairs + ' (1585 before bot-composio-setup keys W2491 T3A; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -7322,5 +7323,78 @@ test('W2491 T3A: failed artifacts-unshare records failed and planned ledger rows
   const receipt = await handler({ action: 'artifacts-unshare', file: 'C:/artifacts/report.html', confirm: true, confirmDestructive: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'artifact-unshared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: bot-composio-setup builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.botComposioSetup({ app: 'slack', name: 'Slack', pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(fullResult.args, [
+    'bot', 'composio', 'setup', '--app', 'slack', '--name', 'Slack',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const minimalResult = await adapter.botComposioSetup({})
+  assert.deepEqual(minimalResult.args, ['bot', 'composio', 'setup', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-composio-setup requires confirmation before validating or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const message = 'bot composio setup configures a Composio app connection for the bot (external integration write) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'bot-composio-setup', app: 7, confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, message)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-composio-setup rejects invalid app/name values before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { app: '' }, { app: ' ' }, { app: 7 },
+    { name: '' }, { name: ' ' }, { name: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.botComposioSetup(input as Parameters<typeof adapter.botComposioSetup>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+    const receipt = await handler({ action: 'bot-composio-setup', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful bot-composio-setup records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'bot-composio-setup', app: 'slack', name: 'Slack', pairingCode: 'orca://pair?secret', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'composio', 'setup', '--app', 'slack', '--name', 'Slack',
+    '--pairing-code', 'orca://pair?secret', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-composio-setup' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(ledger.data.every((row) => row.input?.pairingCode === undefined), 'remote pairing code must not be retained in ledger input')
+})
+
+test('W2491 T3A: failed bot-composio-setup records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_composio_setup_failed', message: 'Composio setup could not be completed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-composio-setup', app: 'slack', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-composio-setup' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

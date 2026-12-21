@@ -290,6 +290,11 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('bot-create-offer', { ...input }, () => this.adapter.botCreate(input))
   }
 
+  async botComposioSetup(input: Parameters<OrcaAdapter['botComposioSetup']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('bot-composio-setup', ledgerInput, () => this.adapter.botComposioSetup(input))
+  }
+
   async botPost(input: Parameters<OrcaAdapter['botPost']>[0]): Promise<Record<string, unknown>> {
     const { pairingCode: _pairingCode, ...ledgerInput } = input
     return this.mutating('bot-posted', ledgerInput, () => this.adapter.botPost(input))

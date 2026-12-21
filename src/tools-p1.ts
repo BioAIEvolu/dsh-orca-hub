@@ -601,6 +601,8 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             worktree: rawWorktree as string | string[] | undefined,
           }) }
         }
+        case 'bot-composio-setup':
+          if (args.confirm !== true) return fail('invalid-argument', 'bot composio setup configures a Composio app connection for the bot (external integration write) — pass confirm:true to proceed'); { const app = typedArg<string>(args, 'app', 'string', action), name = typedArg<string>(args, 'name', 'string', action); return { ok: true, action, data: await deps.hub.botComposioSetup({ app, name, ...remoteOf(args) }) } }
         case 'bot-post': {
           if (args.confirm !== true) return fail('invalid-argument', 'bot-post sends a message to the bot owner in their paired chat (external send) — pass confirm:true to proceed')
           const text = typedArg<string>(args, 'text', 'string', action), textFile = typedArg<string>(args, 'textFile', 'string', action), bot = typedArg<string>(args, 'bot', 'string', action)
