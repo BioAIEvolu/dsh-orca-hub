@@ -476,9 +476,9 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
     return this.call('browser-extension-reload', hasId ? [input.extensionId!] : ['--path', input.path!])
   }
 
-  async browserIdentityGet(): Promise<OrcaCall> {
-    return this.call('browser-identity-get', ['get'])
-  }
+  async browserIdentityGet(): Promise<OrcaCall> { return this.call('browser-identity-get', ['get']) }
+
+  async clipboardRead(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> { for (const [name, value] of Object.entries({ worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment })) if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) throw new OrcaHubError('invalid-argument', 'clipboard-read ' + name + ' must be a non-empty string'); const flags = [...(input.worktree === undefined ? [] : ['--worktree', input.worktree]), ...this.remoteTargetFlags(input)]; try { return await this.call('clipboard-read', flags) } catch { throw new OrcaHubError('runtime-error', 'clipboard-read failed') } }
 
   async storageLocalGet(input: { key: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     for (const [name, value] of Object.entries({

@@ -257,6 +257,30 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
     return (await this.adapter.browserIdentityGet()).result
   }
 
+  async clipboardRead(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const kind = 'clipboard-read'
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    this.emitPlan(kind, ledgerInput)
+    try {
+      const call = await this.adapter.clipboardRead(input)
+      const at = Date.now()
+      const safeEvent: HubExternalEvent = { kind, op: call.verb, input: ledgerInput, result: { read: true }, at }
+      this.options.onEvent?.(safeEvent)
+      this.options.onLedger?.({ ...safeEvent, phase: 'done' })
+      this.journal.append({ at, kind, phase: 'done', op: call.verb })
+      return call.result
+    } catch (error) {
+      const safeError = error instanceof OrcaHubError && error.code === 'invalid-argument'
+        ? error
+        : new OrcaHubError('runtime-error', 'clipboard-read failed')
+      this.journal.append({ at: Date.now(), kind, phase: 'failed', error: safeError.message })
+      throw safeError
+    }
+  }
+
   async storageLocalGet(input: { key: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     // Storage key names can identify credentials, so they stay out of the ledger.
     const ledgerInput = {

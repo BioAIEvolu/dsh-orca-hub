@@ -317,6 +317,7 @@ export const HUB_ACTIONS = [  'status',
   'reference-add',
   'reference-remove',
   'clipboard-write',
+  'clipboard-read',
   'plugin-list',
   'plugin-inspect',
   'plugin-validate',
@@ -473,6 +474,7 @@ export const DESCRIPTION = [
   'W2511 T3C-2: intercept-enable pauses matching browser requests (network interception write); pass confirm:true with optional comma-delimited patterns, worktree, and remote targeting flags. Ledger kind: intercept-enabled. Full ledger set addendum: intercept-enabled.',
   'W2511 T3C-2: intercept-disable releases paused browser requests and may trigger held side effects; pass confirm:true and confirmDestructive:true with optional worktree and remote targeting flags. Ledger kind: intercept-disabled. Full ledger set addendum: intercept-disabled.',
   'W2511 T3C-2: network reads captured browser network requests (sensitive read; may contain auth headers); pass confirm:true with optional positive integer limit, worktree, and remote targeting selectors. Returned data is redacted, and ledger inputs contain only non-secret selectors. Ledger kind: network-read. Full ledger set addendum: network-read.',
+  'W2511 T3C-2: clipboard-read reads the local clipboard (sensitive read); pass confirm:true with optional worktree and remote targeting. Clipboard contents are returned to the confirmed caller, while ledger and event data retain only worktree/environment selectors. Ledger kind: clipboard-read.',
   'Selector verbs (gate-list/task-list/inbox) resolve the Orca workspace from the working directory when runId is absent; pass runId (see run-bindings) or configure the cwd option / ORCA_CWD when Orca reports selector_ambiguous.',
 ].join(' ')
 export { ORCA_HUB_PARAMETERS, ORCA_HUB_PARAMETER_SCHEMA, ORCA_HUB_OUTPUT_SCHEMA } from './tools-schema.ts'

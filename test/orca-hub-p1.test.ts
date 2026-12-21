@@ -440,6 +440,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'plugin-shot': { plugin: 'example-plugin', confirm: true },
   reload: { confirm: true },
   'clipboard-write': { text: 'hello clipboard', worktree: 'name:wt', page: 'page-1', confirm: true },
+  'clipboard-read': { worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'speech-openai-key-status': {},
   'speech-openai-key-set': { key: 'fake-openai-key', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'set-credentials': { user: 'fake-user', pass: 'fake-pass', worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
@@ -1796,7 +1797,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 397, 'HUB_ACTIONS.length must be 397 after W2511 T3C-2 intercept-enable, intercept-disable, intercept-list, network, and set-headers, got ' + actions.size)
+  assert.equal(actions.size, 398, 'HUB_ACTIONS.length must be 398 after W2511 T3C-2 clipboard-read, intercept-enable, intercept-disable, intercept-list, network, and set-headers, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3543,7 +3544,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1792, 'total read pairs: ' + totalPairs + ' (measured after adding set-headers)')
+  assert.equal(totalPairs, 1796, 'total read pairs: ' + totalPairs + ' (measured after adding clipboard-read)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -10731,4 +10732,94 @@ test('W2511 T3C-2: set-headers records safe done/planned and failed/planned ledg
   for (const secret of [headers, 'dummy-auth-987', 'dummy-session-xyz', 'fake-header-key', pairingCode]) {
     assert.ok(!failureSerialized.includes(secret))
   }
+})
+
+test('W2511 T3C-2: clipboard-read builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.clipboardRead({ worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(result.args, [
+    'clipboard', 'read', '--worktree', 'name:wt', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: clipboard-read confirmation gate refuses before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'clipboard-read', worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'clipboard read reads the local clipboard (sensitive read) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: clipboard-read rejects invalid selectors before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs = [
+    { worktree: '' }, { worktree: ' ' }, { worktree: 7 },
+    { pairingCode: '' }, { pairingCode: 7 },
+    { environment: ' ' }, { environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.clipboardRead(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'clipboard-read', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: clipboard-read records safe done/planned and failed/planned ledger rows', async () => {
+  const clipboardText = 'fake-clipboard-sensitive-text'
+  const pairingCode = 'fake-pair-code'
+  const selectors = { worktree: 'name:wt', environment: 'env1' }
+  const success = recordingSpawn([{
+    exitCode: 0,
+    stdout: JSON.stringify({ ok: true, result: { text: clipboardText } }),
+    stderr: '',
+  }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({ action: 'clipboard-read', ...selectors, pairingCode, confirm: true }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { text: clipboardText })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'clipboard-read' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { result?: Record<string, unknown> }).result), [{ read: true }])
+  const safeSuccessData = JSON.stringify({ successLedger, successLedgerEvents, successEvents })
+  assert.ok(!safeSuccessData.includes(clipboardText))
+  assert.ok(!safeSuccessData.includes(pairingCode))
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'clipboard_failed', message: 'clipboard read failed' } }),
+    stderr: clipboardText,
+  }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({ action: 'clipboard-read', ...selectors, pairingCode, confirm: true }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'clipboard-read failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'clipboard-read' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.deepEqual(failureEvents, [])
+  const safeFailureData = JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents })
+  assert.ok(!safeFailureData.includes(clipboardText))
+  assert.ok(!safeFailureData.includes(pairingCode))
 })

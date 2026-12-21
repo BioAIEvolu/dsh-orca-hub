@@ -334,6 +334,13 @@ export async function browserSwitch(action: string, args: Record<string, unknown
     }
     case 'browser-identity-get':
       return { ok: true, action, data: await deps.hub.browserIdentityGet() }
+    case 'clipboard-read': {
+      if (args.confirm !== true) return fail('invalid-argument', 'clipboard read reads the local clipboard (sensitive read) — pass confirm:true to proceed')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.clipboardRead({ worktree, ...remoteOf(args) }) }
+    }
     case 'storage-local-get': {
       if (args.confirm !== true) return fail('invalid-argument', 'storage local get reads a localStorage value (sensitive credential read) — pass confirm:true to proceed')
       const key = requiredString(args, 'key')

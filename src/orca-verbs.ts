@@ -407,6 +407,7 @@ export const ORCA_VERBS = {
   'reference-add': { group: 'reference', verb: 'add' },
   'reference-remove': { group: 'reference', verb: 'remove' },
   'clipboard-write': { group: 'clipboard', verb: 'write' },
+  'clipboard-read': { group: 'clipboard', verb: 'read' },
   'plugin-list': { group: 'plugin', verb: 'list' },
   'plugin-inspect': { group: 'plugin', verb: 'inspect' },
   'plugin-validate': { group: 'plugin', verb: 'validate' },
