@@ -342,6 +342,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'cookie-sources': ['environment', 'pairingCode'],
   'cookie-get': ['confirm', 'environment', 'pairingCode', 'url', 'worktree'],
   'storage-local-get': ['confirm', 'environment', 'key', 'pairingCode', 'worktree'],
+  'storage-session-get': ['confirm', 'environment', 'key', 'pairingCode', 'worktree'],
   'storage-local-set': ['confirm', 'environment', 'key', 'pairingCode', 'value', 'worktree'],
   'storage-local-clear': ['confirm', 'confirmDestructive', 'environment', 'pairingCode', 'worktree'],
   'cookie-set': ['confirm', 'domain', 'environment', 'expires', 'httpOnly', 'name', 'pairingCode', 'path', 'sameSite', 'secure', 'value', 'worktree'],
