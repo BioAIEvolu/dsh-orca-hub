@@ -8,6 +8,11 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return this.mutating('account-added', ledgerInput, () => this.adapter.accountAdd(input))
   }
 
+  async accountRm(input: { agent: string; account: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = { agent: input.agent, account: input.account }
+    return this.mutating('account-removed', ledgerInput, () => this.adapter.accountRm(input))
+  }
+
   async accountList(input: { agent?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.accountList(input)).result
   }

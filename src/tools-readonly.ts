@@ -3,7 +3,7 @@ import { remoteOf } from './tools-shared.ts'
 
 /**
  * W2145 B3: read-only branch table (15 actions). Pure reads — no confirm, no ledger.
- * W2511 T3C: account-add is the confirmed-write exception in this family module.
+ * W2511 T3C: account-add and account-rm are confirmed-write exceptions in this family module.
  */
 export async function readonlySwitch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
@@ -15,6 +15,13 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
         integration: args.integration as string | undefined,
         method: args.method as string | undefined,
         answer: args.answer as string | string[] | undefined,
+      }) }
+    case 'account-rm':
+      if (args.confirm !== true) return fail('invalid-argument', 'account rm removes an Orca agent account (destructive credential write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'account-rm is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.accountRm({
+        agent: args.agent as string,
+        account: args.account as string,
       }) }
     case 'account-list':
       return { ok: true, action, data: await deps.hub.accountList({ agent: typeof args.agent === 'string' ? args.agent : undefined }) }

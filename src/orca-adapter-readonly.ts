@@ -8,7 +8,7 @@ import type { OrcaCall } from './orca-adapter-core.ts'
  * automations watch-pr is NOT wired: its help says it creates a one-shot automation
  * ("runs once, on the first of them, and is then deleted") — a server-side effect,
  * not a pure read, so it stays with the write-batch design. W2511 T3C adds the
- * confirmed credential-writing account-add command to this family module. */
+ * confirmed credential-writing account-add and account-rm commands to this family module. */
 const ACCOUNT_AGENTS: readonly string[] = ['claude', 'codex', 'opencode', 'devin', 'antigravity']
 const ACCOUNT_ADD_AGENTS: readonly string[] = ['claude', 'codex', 'opencode', 'devin']
 const TRIGGER_SOURCES: readonly string[] = ['slack', 'github', 'linear']
@@ -59,6 +59,16 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
       const code = error instanceof OrcaHubError ? error.code : 'runtime-error'
       throw new OrcaHubError(code, 'Orca account add failed; command details were omitted because answers may contain credentials')
     }
+  }
+
+  async accountRm(input: { agent: string; account: string }): Promise<OrcaCall> {
+    if (typeof input.agent !== 'string' || !ACCOUNT_AGENTS.includes(input.agent)) {
+      throw new OrcaHubError('invalid-argument', 'account-rm --agent must be one of claude|codex|opencode|devin|antigravity')
+    }
+    if (typeof input.account !== 'string' || input.account.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'account-rm requires a non-empty --account selector')
+    }
+    return this.call('account-rm', ['--agent', input.agent, '--account', input.account])
   }
 
   async accountList(input: { agent?: string } = {}): Promise<OrcaCall> {
