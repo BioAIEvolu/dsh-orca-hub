@@ -230,6 +230,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'google-default': { to: 'a@x', confirm: true },
   'google-status': {},
   'google-connect': { services: 'gmail,calendar,files', account: 'signed-in@example.invalid', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'google-disconnect': { account: 'signed-in@example.invalid', revoke: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true },
   'google-client-export': { out: 'C:/tmp/google-client.json', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'google-client-import': { file: 'C:/tmp/google-client.json', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'calendar-list': {},
@@ -1567,11 +1568,6 @@ test('W2135 B3：Google action smoke 全走通（credential export 单独 confir
     const receipt = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean; error?: { code: string; message: string } }
     assert.equal(receipt.ok, true, `${action} failed: ${JSON.stringify(receipt.error ?? receipt)}`)
   }
-  for (const gone of ['google-disconnect']) {
-    const r = await handler({ action: gone }) as { ok: boolean; error: { code: string; message: string } }
-    assert.equal(r.ok, false)
-    assert.match(r.error.message, /Unknown action/)
-  }
 })
 
 test('W2135 B3：Google 代表 flags 断言（子段/位置参数/stdin/重复 flag）', async () => {
@@ -1781,7 +1777,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 376, 'HUB_ACTIONS.length must be 376 after W2511 T3C google-connect, got ' + actions.size)
+  assert.equal(actions.size, 377, 'HUB_ACTIONS.length must be 377 after W2511 T3C google-disconnect, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2842,10 +2838,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 361/361（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 361。
+test('W2169 建议2：参数键覆盖 362/362（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 362。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 361, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 362, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2863,7 +2859,7 @@ test('W2169 建议2：参数键覆盖 361/361（除 action；算法=运行时样
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
   // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 334 → 本测试红。
-  assert.equal(covered.size, 361, 'covered ' + covered.size + '/361 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  assert.equal(covered.size, 362, 'covered ' + covered.size + '/362 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3524,7 +3520,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1671, 'total read pairs: ' + totalPairs + ' (google-connect reads services, account, pairingCode, environment, and confirm; google-client-export reads out, pairingCode, environment, and confirm; google-client-import reads file, pairingCode, environment, and confirm; auth-login reads org, switch, pairingCode, environment, and confirm; auth-logout reads pairingCode, environment, confirm, and confirmDestructive; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
+  assert.equal(totalPairs, 1677, 'total read pairs: ' + totalPairs + ' (google-connect reads services, account, pairingCode, environment, and confirm; google-disconnect reads account, revoke, pairingCode, environment, confirm, and confirmDestructive; google-client-export reads out, pairingCode, environment, and confirm; google-client-import reads file, pairingCode, environment, and confirm; auth-login reads org, switch, pairingCode, environment, and confirm; auth-logout reads pairingCode, environment, confirm, and confirmDestructive; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -8571,6 +8567,86 @@ test('W2511 T3C: failed google-connect records failed and planned ledger rows', 
   const ledger = await handler({ action: 'ledger-list', kind: 'google-connected' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
   assert.ok(!JSON.stringify(ledger.data).includes('orca://pair?example'))
+  assert.ok(!JSON.stringify(ledgerEvents).includes('orca://pair?example'))
+})
+
+test('W2511 T3C: google-disconnect builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.googleDisconnect({
+    account: 'signed-in@example.invalid', revoke: true, pairingCode: 'orca://pair?example', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'google', 'disconnect', '--account', 'signed-in@example.invalid', '--revoke',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: google-disconnect requires both confirmations before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const first = await handler({ action: 'google-disconnect', account: 7, confirmDestructive: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(first.ok, false)
+  assert.equal(first.error.code, 'invalid-argument')
+  assert.equal(first.error.message, 'google disconnect removes a Google sign-in from this computer (destructive auth write) — pass confirm:true to proceed')
+  const second = await handler({ action: 'google-disconnect', account: 7, pairingCode: '', confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(second.ok, false)
+  assert.equal(second.error.code, 'invalid-argument')
+  assert.equal(second.error.message, 'google-disconnect is destructive: pass confirmDestructive:true as well (second confirmation)')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: google-disconnect rejects invalid optional and remote arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { account: '' }, { account: ' ' }, { account: 7 },
+    { revoke: 'true' }, { revoke: 1 },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: ' ' }, { environment: false },
+  ]
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'google-disconnect', ...input, confirm: true, confirmDestructive: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: google-disconnect records success without the pairing code', async () => {
+  const { spawn } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = {
+    action: 'google-disconnect', account: 'signed-in@example.invalid', revoke: true,
+    pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'google-disconnected' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"account":"signed-in@example.invalid","revoke":true,"environment":"env1"}'))
+  assert.ok(!JSON.stringify(ledgerEvents).includes('orca://pair?example'))
+})
+
+test('W2511 T3C: failed google-disconnect records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'google_disconnect_failed', message: 'Google disconnect failed' } }), stderr: '',
+  }])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({
+    action: 'google-disconnect', account: 'signed-in@example.invalid', pairingCode: 'orca://pair?example',
+    confirm: true, confirmDestructive: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'google-disconnected' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"account":"signed-in@example.invalid"}'))
   assert.ok(!JSON.stringify(ledgerEvents).includes('orca://pair?example'))
 })
 

@@ -176,6 +176,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'google-default': ['confirm', 'to'],
   'google-status': ['check'],
   'google-connect': ['account', 'confirm', 'environment', 'pairingCode', 'services'],
+  'google-disconnect': ['account', 'confirm', 'confirmDestructive', 'environment', 'pairingCode', 'revoke'],
   'google-client-export': ['confirm', 'environment', 'out', 'pairingCode'],
   'google-client-import': ['confirm', 'environment', 'file', 'pairingCode'],
   'calendar-list': ['account', 'calendarId', 'calendars', 'from', 'pageToken', 'to'],

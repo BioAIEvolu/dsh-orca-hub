@@ -153,6 +153,7 @@ export const ORCA_VERBS = {
   'google-default': { group: 'google', verb: 'default' },
   'google-status': { group: 'google', verb: 'status' },
   'google-connect': { group: 'google', verb: 'connect' },
+  'google-disconnect': { group: 'google', verb: 'disconnect' },
   'google-client-export': { group: 'google', verb: 'client' },
   'google-client-import': { group: 'google', verb: 'client' },
   'calendar-list': { group: 'calendar', verb: 'list' },

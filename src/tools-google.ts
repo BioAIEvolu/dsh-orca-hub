@@ -98,6 +98,13 @@ export async function googleSwitch(action: string, args: Record<string, unknown>
             typedArg<string>(args, 'pairingCode', 'string', action)
             typedArg<string>(args, 'environment', 'string', action)
             return { ok: true, action, data: await deps.hub.googleConnect({ services, account, ...remoteOf(args) }) } }
+        case 'google-disconnect':
+          if (args.confirm !== true) return fail('invalid-argument', 'google disconnect removes a Google sign-in from this computer (destructive auth write) — pass confirm:true to proceed')
+          if (args.confirmDestructive !== true) return fail('invalid-argument', 'google-disconnect is destructive: pass confirmDestructive:true as well (second confirmation)')
+          { const account = typedArg<string>(args, 'account', 'string', action), revoke = typedArg<boolean>(args, 'revoke', 'boolean', action)
+            typedArg<string>(args, 'pairingCode', 'string', action)
+            typedArg<string>(args, 'environment', 'string', action)
+            return { ok: true, action, data: await deps.hub.googleDisconnect({ account, revoke, ...remoteOf(args) }) } }
         case 'google-client-export':
           if (args.confirm !== true) return fail('invalid-argument', 'google client export writes the Google OAuth client config to a file (credential-adjacent write) — pass confirm:true to proceed')
           const out = requiredString(args, 'out')
