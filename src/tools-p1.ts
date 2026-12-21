@@ -630,15 +630,16 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           return { ok: true, action, data: await deps.hub.botCreate({
             name, purpose, on, template, agent, model, effort, watches, does, reports,
             worktree: rawWorktree as string | string[] | undefined,
+            ...remoteOf(args),
           }) }
         }
         case 'bot-import-plan': {
           const file = requiredString(args, 'file')
-          return { ok: true, action, data: await deps.hub.botImportPlan({ file }) }
+          return { ok: true, action, data: await deps.hub.botImportPlan({ file, ...remoteOf(args) }) }
         }
         case 'bot-import-done': {
           const file = requiredString(args, 'file')
-          return { ok: true, action, data: await deps.hub.botImportDone({ file }) }
+          return { ok: true, action, data: await deps.hub.botImportDone({ file, ...remoteOf(args) }) }
         }
         case 'bot-chats-open': {
           if (args.confirm !== true) return fail('invalid-argument', 'bot-chats-open opens a bot chat tab in its tab bar (GUI state change) — pass confirm:true to proceed')

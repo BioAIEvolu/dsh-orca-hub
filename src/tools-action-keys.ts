@@ -361,9 +361,9 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'speech-openai-key-status': ['environment', 'pairingCode'],
   'bot-import-sources': ['environment', 'pairingCode'],
   'bot-import-read': ['environment', 'pairingCode', 'path'],
-  'bot-import-plan': ['file'],
-  'bot-import-done': ['file'],
+  'bot-import-plan': ['environment', 'file', 'pairingCode'],
+  'bot-import-done': ['environment', 'file', 'pairingCode'],
   'bot-google-setup-show': ['environment', 'pairingCode'],
   'bot-google-setup-need-user': ['confirm', 'note', 'step'],
-  'bot-create': ['agent', 'does', 'effort', 'model', 'name', 'on', 'purpose', 'reports', 'template', 'watches', 'worktree'],
+  'bot-create': ['agent', 'does', 'effort', 'environment', 'model', 'name', 'on', 'pairingCode', 'purpose', 'reports', 'template', 'watches', 'worktree'],
 }

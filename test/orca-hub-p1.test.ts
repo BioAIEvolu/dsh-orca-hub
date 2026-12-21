@@ -3529,7 +3529,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1496, 'total read pairs: ' + totalPairs + ' (1498 before bot-import confirm cleanup W2487 B0; measured, not estimated)')
+  assert.equal(totalPairs, 1502, 'total read pairs: ' + totalPairs + ' (1496 before remote targets for bot create/import W2487 B0; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -6193,6 +6193,22 @@ test('W2480 B0: failed bot-create offer is marked failed in the ledger', async (
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })
 
+test('W2487 B0: bot-create forwards remote target flags through the hub', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = {
+    action: 'bot-create', name: 'Triage helper', purpose: 'Routes incoming support requests.',
+    environment: 'env1', pairingCode: 'orca://pair?x',
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'create', '--offer', '--name', 'Triage helper', '--purpose', 'Routes incoming support requests.',
+    '--pairing-code', 'orca://pair?x', '--environment', 'env1', '--json',
+  ])
+})
+
 test('W2480 B0: bot-import-plan builds exact three-segment argv in dry-run mode', async () => {
   const { spawn, calls } = recordingSpawn()
   const adapter = createOrcaAdapter({ spawn, dryRun: true })
@@ -6245,6 +6261,19 @@ test('W2480 B0: failed bot-import-plan is marked failed in the ledger', async ()
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })
 
+test('W2487 B0: bot-import-plan forwards remote target flags through the hub', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'bot-import-plan', file: 'C:/imports/plan.json', environment: 'env1', pairingCode: 'orca://pair?x' }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'import', 'plan', '--file', 'C:/imports/plan.json',
+    '--pairing-code', 'orca://pair?x', '--environment', 'env1', '--json',
+  ])
+})
+
 test('W2480 B0: bot-import-done builds exact three-segment argv in dry-run mode', async () => {
   const { spawn, calls } = recordingSpawn()
   const adapter = createOrcaAdapter({ spawn, dryRun: true })
@@ -6295,4 +6324,17 @@ test('W2480 B0: failed bot-import-done is marked failed in the ledger', async ()
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'bot-import-done-card' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2487 B0: bot-import-done forwards remote target flags through the hub', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'bot-import-done', file: 'C:/imports/done.json', environment: 'env1', pairingCode: 'orca://pair?x' }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'import', 'done', '--file', 'C:/imports/done.json',
+    '--pairing-code', 'orca://pair?x', '--environment', 'env1', '--json',
+  ])
 })

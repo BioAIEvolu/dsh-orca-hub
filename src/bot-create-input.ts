@@ -12,6 +12,8 @@ export type BotCreateInput = {
   does?: string
   reports?: string
   worktree?: string | string[]
+  pairingCode?: string
+  environment?: string
 }
 
 export function botCreateArgs(input: BotCreateInput): string[] {
