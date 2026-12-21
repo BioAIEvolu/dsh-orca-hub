@@ -98,6 +98,12 @@ export async function googleSwitch(action: string, args: Record<string, unknown>
           typedArg<string>(args, 'pairingCode', 'string', action)
           typedArg<string>(args, 'environment', 'string', action)
           return { ok: true, action, data: await deps.hub.googleClientExport({ out, ...remoteOf(args) }) }
+        case 'google-client-import':
+          if (args.confirm !== true) return fail('invalid-argument', 'google client import loads a Google OAuth client config file (credential write) — pass confirm:true to proceed')
+          const file = requiredString(args, 'file')
+          typedArg<string>(args, 'pairingCode', 'string', action)
+          typedArg<string>(args, 'environment', 'string', action)
+          return { ok: true, action, data: await deps.hub.googleClientImport({ file, ...remoteOf(args) }) }
         case 'calendar-list':
           return { ok: true, action, data: await deps.hub.calendarList({
             from: typeof args.from === 'string' ? args.from : undefined,

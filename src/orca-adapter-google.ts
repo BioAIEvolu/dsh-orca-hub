@@ -118,6 +118,21 @@ export class OrcaAdapterGoogle extends OrcaAdapterJira {
     }
   }
 
+  async googleClientImport(input: { file: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (typeof input.file !== 'string' || input.file.trim() === '') throw new OrcaHubError('invalid-argument', 'google client import requires a non-empty file path')
+    const remoteFlags = this.remoteTargetFlags(input)
+    try {
+      const call = await this.call('google-client-import', ['import', input.file, ...remoteFlags])
+      return { ...call, result: { imported: true } }
+    } catch (error) {
+      const code = error instanceof OrcaHubError && error.code === 'invalid-argument' ? 'invalid-argument' : 'runtime-error'
+      const message = code === 'invalid-argument'
+        ? 'google client import arguments are invalid'
+        : 'google client import failed; credential details were withheld'
+      throw new OrcaHubError(code, message)
+    }
+  }
+
   private calAcct(input: { calendarId?: string; account?: string }): string[] {
     const flags: string[] = []
     if (input.calendarId) flags.push('--calendar', input.calendarId)

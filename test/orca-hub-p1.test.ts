@@ -49,7 +49,7 @@ const W2105_ACTIONS = [
   'jira-priority-clear', 'jira-priority-list', 'jira-priority-set', 'jira-project-fields', 'jira-project-list', 'jira-project-types',
   'jira-search', 'jira-status-list', 'jira-status-set',
   'gmail-archive', 'gmail-draft', 'gmail-label', 'gmail-mark-read', 'gmail-read', 'gmail-search', 'gmail-send',
-  'google-bot', 'google-default', 'google-status', 'google-client-export',
+  'google-bot', 'google-default', 'google-status', 'google-client-export', 'google-client-import',
   'calendar-list', 'calendar-get', 'calendar-create', 'calendar-update', 'calendar-delete', 'calendar-respond', 'calendar-suggest-time',
   'contacts-find',
   'drive-search', 'drive-list', 'drive-read', 'drive-mkdir', 'drive-move', 'drive-share',
@@ -230,6 +230,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'google-default': { to: 'a@x', confirm: true },
   'google-status': {},
   'google-client-export': { out: 'C:/tmp/google-client.json', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
+  'google-client-import': { file: 'C:/tmp/google-client.json', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'calendar-list': {},
   'calendar-get': { target: 'cal:e' },
   'calendar-create': { title: 't', start: '2026-12-19', confirm: true },
@@ -1560,12 +1561,12 @@ test('W2135 A3：label-set/label-remove 重复 --label 断言（linear + jira）
 test('W2135 B3：Google action smoke 全走通（credential export 单独 confirm-gated）', async () => {
   const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
   const googleActions = W2105_ACTIONS.filter((a) => /^(gmail|google|calendar|contacts|drive|docs|sheets)-/.test(a))
-  assert.equal(googleActions.length, 31, '31 google actions expected in W2105_ACTIONS')
+  assert.equal(googleActions.length, 32, '32 google actions expected in W2105_ACTIONS')
   for (const action of googleActions) {
     const receipt = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean; error?: { code: string; message: string } }
     assert.equal(receipt.ok, true, `${action} failed: ${JSON.stringify(receipt.error ?? receipt)}`)
   }
-  for (const gone of ['google-connect', 'google-client-import', 'google-disconnect']) {
+  for (const gone of ['google-connect', 'google-disconnect']) {
     const r = await handler({ action: gone }) as { ok: boolean; error: { code: string; message: string } }
     assert.equal(r.ok, false)
     assert.match(r.error.message, /Unknown action/)
@@ -1779,7 +1780,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 374, 'HUB_ACTIONS.length must be 374 after W2511 T3C google-client-export, got ' + actions.size)
+  assert.equal(actions.size, 375, 'HUB_ACTIONS.length must be 375 after W2511 T3C google-client-import, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3522,7 +3523,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1662, 'total read pairs: ' + totalPairs + ' (google-client-export reads out, pairingCode, environment, and confirm; auth-login reads org, switch, pairingCode, environment, and confirm; auth-logout reads pairingCode, environment, confirm, and confirmDestructive; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
+  assert.equal(totalPairs, 1666, 'total read pairs: ' + totalPairs + ' (google-client-export reads out, pairingCode, environment, and confirm; google-client-import reads file, pairingCode, environment, and confirm; auth-login reads org, switch, pairingCode, environment, and confirm; auth-logout reads pairingCode, environment, confirm, and confirmDestructive; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -8489,6 +8490,81 @@ test('W2511 T3C: failed google-client-export hides CLI credential text and recor
   assert.equal(receipt.ok, false)
   assert.doesNotMatch(JSON.stringify(receipt), /fake-oauth-client-secret/)
   const ledger = await handler({ action: 'ledger-list', kind: 'google-client-exported' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"environment":"env1"}'))
+})
+
+test('W2511 T3C: google-client-import builds exact remote argv in dry-run mode', async () => {
+  const adapter = createOrcaAdapter({ dryRun: true })
+  const result = await adapter.googleClientImport({
+    file: 'C:/tmp/google-client.json', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'google', 'client', 'import', 'C:/tmp/google-client.json',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { imported: true })
+})
+
+test('W2511 T3C: google-client-import confirmation gate refuses before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'google-client-import', file: 'C:/tmp/google-client.json' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'google client import loads a Google OAuth client config file (credential write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: google-client-import rejects invalid file and remote arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    {}, { file: '' }, { file: ' ' }, { file: 7 }, { file: ['C:/tmp/google-client.json'] },
+    { file: 'C:/tmp/google-client.json', pairingCode: 7 },
+    { file: 'C:/tmp/google-client.json', environment: false },
+    { file: 'C:/tmp/google-client.json', pairingCode: ' ' },
+    { file: 'C:/tmp/google-client.json', environment: '' },
+  ]) {
+    const receipt = await handler({ action: 'google-client-import', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: google-client-import records only the environment selector and safe success rows', async () => {
+  const { spawn } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = {
+    action: 'google-client-import', file: 'C:/tmp/google-client.json',
+    pairingCode: 'fake-pair-code', environment: 'env1', confirm: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(receipt.data, { imported: true })
+  const ledger = await handler({ action: 'ledger-list', kind: 'google-client-imported' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"environment":"env1"}'))
+})
+
+test('W2511 T3C: failed google-client-import hides CLI credential text and records failed and planned rows', async () => {
+  const { spawn } = recordingSpawn([
+    { exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'google_client_import_failed', message: 'fake-client-secret' } }), stderr: '' },
+  ])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({
+    action: 'google-client-import', file: 'C:/tmp/google-client.json',
+    pairingCode: 'fake-pair-code', environment: 'env1', confirm: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  assert.doesNotMatch(JSON.stringify(receipt), /fake-client-secret/)
+  const ledger = await handler({ action: 'ledger-list', kind: 'google-client-imported' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
   assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
   assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"environment":"env1"}'))
