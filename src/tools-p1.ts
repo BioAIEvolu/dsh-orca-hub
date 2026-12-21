@@ -62,7 +62,6 @@ function isAllowedWriteRoot(candidate: string): boolean {
   }
   return false
 }
-
 /** W2105/W2125/W2127 P1 branch table; the tools.ts switch falls through for P1 actions. */
 export async function p1Switch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
@@ -646,6 +645,8 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           { if (args.confirm !== true) return fail('invalid-argument', 'artifacts-share uploads and shares an HTML/Markdown artifact (external publish) — pass confirm:true to proceed'); return { ok: true, action, data: await deps.hub.artifactsShare({ file: requiredString(args, 'file'), apiUrl: typedArg<string>(args, 'apiUrl', 'string', action) }) } }
         case 'artifacts-update':
           { if (args.confirm !== true) return fail('invalid-argument', 'artifacts-update overwrites an already-shared artifact (external write) — pass confirm:true to proceed'); return { ok: true, action, data: await deps.hub.artifactsUpdate({ file: requiredString(args, 'file'), apiUrl: typedArg<string>(args, 'apiUrl', 'string', action) }) } }
+        case 'artifacts-delete':
+          { if (args.confirm !== true) return fail('invalid-argument', 'artifacts-delete deletes a shared artifact (DESTRUCTIVE external write) — pass confirm:true to proceed'); if (args.confirmDestructive !== true) return fail('invalid-argument', 'artifacts-delete is destructive: pass confirmDestructive:true as well (second confirmation)'); return { ok: true, action, data: await deps.hub.artifactsDelete({ id: requiredString(args, 'id'), apiUrl: typedArg<string>(args, 'apiUrl', 'string', action) }) } }
         case 'bot-chats-open': {
           if (args.confirm !== true) return fail('invalid-argument', 'bot-chats-open opens a bot chat tab in its tab bar (GUI state change) — pass confirm:true to proceed')
           const chat = args.chat, bot = args.bot, focus = args.focus

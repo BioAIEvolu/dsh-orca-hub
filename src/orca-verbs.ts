@@ -214,6 +214,7 @@ export const ORCA_VERBS = {
   'artifacts-list': { group: 'artifacts', verb: 'list' },
   'artifacts-share': { group: 'artifacts', verb: 'share' },
   'artifacts-update': { group: 'artifacts', verb: 'update' },
+  'artifacts-delete': { group: 'artifacts', verb: 'delete' },
   'automations-list': { group: 'automations', verb: 'list' },
   'automations-runs': { group: 'automations', verb: 'runs' },
   'automations-show': { group: 'automations', verb: 'show' },

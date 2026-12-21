@@ -31,6 +31,7 @@ export type HubExternalEvent = {
     | 'file-diff-opened' | 'worker-stopped' | 'worker-released' | 'run-bound' | 'terminal-created'
     | 'prompt-approved' | 'project-imported' | 'repo-added'
     | 'terminal-renamed' | 'chat-renamed' | 'host-name-set' | 'bot-google-setup-need-user' | 'bot-chat-opened' | 'bot-create-offer' | 'bot-posted' | 'bot-replied' | 'doc-created' | 'doc-appended' | 'sheet-created' | 'sheet-appended' | 'drive-uploaded' | 'skill-shared' | 'artifact-shared' | 'artifact-updated' | 'bot-import-plan-card' | 'bot-import-done-card' | 'pane-renamed' | 'terminal-split' | 'terminal-switched' | 'reference-added' | 'reference-removed' | 'clipboard-written' | 'opened' | 'url-opened' | 'pdf-saved' | 'page-reloaded' | 'window-focused' | 'tab-profile-created' | 'tab-profile-set' | 'tab-profile-default' | 'tab-profile-default-set' | 'plugin-types-generated' | 'plugin-dev-inspected' | 'plugin-opened' | 'plugin-shot-captured' | 'plugin-created'
+    | 'artifact-deleted'
     | 'worktree-activated' | 'worktree-metadata-set' | 'agent-hooks-enabled' | 'agent-hooks-disabled'
     | 'file-opened' | 'file-changed-opened'
     | 'project-setup-cloned' | 'project-setup-created' | 'project-setup-deleted' | 'project-setup-updated'

@@ -282,6 +282,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'artifacts-list': {},
   'artifacts-share': { file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api', confirm: true },
   'artifacts-update': { file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api', confirm: true },
+  'artifacts-delete': { id: 'artifact-42', apiUrl: 'https://artifacts.example/api', confirm: true, confirmDestructive: true },
   'automations-list': {},
   'automations-runs': {},
   'automations-show': { automationId: 'a1' },
@@ -1761,7 +1762,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 356, 'HUB_ACTIONS.length must be 356 after W2491 T3A artifacts-update, got ' + actions.size)
+  assert.equal(actions.size, 357, 'HUB_ACTIONS.length must be 357 after W2491 T3A artifacts-delete, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2820,10 +2821,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 339/339（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 339。
+test('W2169 建议2：参数键覆盖 346/346（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 346。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 345, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 346, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2841,7 +2842,7 @@ test('W2169 建议2：参数键覆盖 339/339（除 action；算法=运行时样
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
   // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 334 → 本测试红。
-  assert.equal(covered.size, 345, 'covered ' + covered.size + '/345 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  assert.equal(covered.size, 346, 'covered ' + covered.size + '/346 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3502,7 +3503,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1563, 'total read pairs: ' + totalPairs + ' (1560 before artifacts-update keys W2491 T3A; measured, not estimated)')
+  assert.equal(totalPairs, 1567, 'total read pairs: ' + totalPairs + ' (1563 before artifacts-delete keys W2491 T3A; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -6923,6 +6924,86 @@ test('W2491 T3A: failed skills-share records failed and planned ledger rows', as
   const receipt = await handler({ action: 'skills-share', skill: 'frontend', bundleName: 'Frontend Skills', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'skill-shared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: artifacts-delete builds exact argv with and without apiUrl in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.artifactsDelete({ id: 'artifact-42', apiUrl: 'https://artifacts.example/api' })
+  assert.deepEqual(fullResult.args, ['artifacts', 'delete', 'artifact-42', '--api-url', 'https://artifacts.example/api', '--json'])
+  const minimalResult = await adapter.artifactsDelete({ id: 'artifact-43' })
+  assert.deepEqual(minimalResult.args, ['artifacts', 'delete', 'artifact-43', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: artifacts-delete requires both confirmations in order before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const firstMessage = 'artifacts-delete deletes a shared artifact (DESTRUCTIVE external write) — pass confirm:true to proceed'
+  const secondMessage = 'artifacts-delete is destructive: pass confirmDestructive:true as well (second confirmation)'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'artifacts-delete', confirm, confirmDestructive: true }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, firstMessage)
+  }
+  for (const confirmDestructive of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'artifacts-delete', confirm: true, confirmDestructive }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, secondMessage)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: artifacts-delete rejects invalid arguments and remote targeting before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { id: '' }, { id: ' ' }, { id: 7 },
+    { id: 'artifact-42', apiUrl: '' },
+    { id: 'artifact-42', apiUrl: ' ' },
+    { id: 'artifact-42', apiUrl: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.artifactsDelete(input as Parameters<typeof adapter.artifactsDelete>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+    const receipt = await handler({ action: 'artifacts-delete', ...input, confirm: true, confirmDestructive: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  for (const remote of [{ pairingCode: 'orca://pair?example' }, { environment: 'env1' }]) {
+    const receipt = await handler({ action: 'artifacts-delete', id: 'artifact-42', confirm: true, confirmDestructive: true, ...remote }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful artifacts-delete records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'artifacts-delete', id: 'artifact-42', apiUrl: 'https://artifacts.example/api', confirm: true, confirmDestructive: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['artifacts', 'delete', 'artifact-42', '--api-url', 'https://artifacts.example/api', '--json'])
+  const ledger = await handler({ action: 'ledger-list', kind: 'artifact-deleted' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed artifacts-delete records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'artifact_delete_failed', message: 'artifact could not be deleted' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'artifacts-delete', id: 'artifact-42', confirm: true, confirmDestructive: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'artifact-deleted' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })
 
