@@ -103,6 +103,21 @@ export class OrcaAdapterGoogle extends OrcaAdapterJira {
     return this.call('google-status', flags)
   }
 
+  async googleClientExport(input: { out: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (typeof input.out !== 'string' || input.out.trim() === '') throw new OrcaHubError('invalid-argument', 'google client export requires a non-empty out path')
+    const remoteFlags = this.remoteTargetFlags(input)
+    try {
+      const call = await this.call('google-client-export', ['export', '--out', input.out, ...remoteFlags])
+      return { ...call, result: { exported: true } }
+    } catch (error) {
+      const code = error instanceof OrcaHubError && error.code === 'invalid-argument' ? 'invalid-argument' : 'runtime-error'
+      const message = code === 'invalid-argument'
+        ? 'google client export arguments are invalid'
+        : 'google client export failed; credential details were withheld'
+      throw new OrcaHubError(code, message)
+    }
+  }
+
   private calAcct(input: { calendarId?: string; account?: string }): string[] {
     const flags: string[] = []
     if (input.calendarId) flags.push('--calendar', input.calendarId)

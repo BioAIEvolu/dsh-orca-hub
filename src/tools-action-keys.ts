@@ -175,6 +175,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'google-bot': ['accounts', 'bot', 'confirm', 'on'],
   'google-default': ['confirm', 'to'],
   'google-status': ['check'],
+  'google-client-export': ['confirm', 'environment', 'out', 'pairingCode'],
   'calendar-list': ['account', 'calendarId', 'calendars', 'from', 'pageToken', 'to'],
   'calendar-get': ['account', 'calendarId', 'target'],
   'calendar-create': ['account', 'allDay', 'body', 'calendarId', 'confirm', 'duration', 'end', 'meet', 'noNotify', 'repeat', 'start', 'title', 'tz', 'where', 'with'],

@@ -152,6 +152,7 @@ export const ORCA_VERBS = {
   'google-bot': { group: 'google', verb: 'bot' },
   'google-default': { group: 'google', verb: 'default' },
   'google-status': { group: 'google', verb: 'status' },
+  'google-client-export': { group: 'google', verb: 'client' },
   'calendar-list': { group: 'calendar', verb: 'list' },
   'calendar-get': { group: 'calendar', verb: 'get' },
   'calendar-create': { group: 'calendar', verb: 'create' },

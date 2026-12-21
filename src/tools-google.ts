@@ -1,4 +1,4 @@
-import { type HubToolDeps, fail, requiredString, typedArg } from './tools-shared.ts'
+import { type HubToolDeps, fail, remoteOf, requiredString, typedArg } from './tools-shared.ts'
 
 /**
  * W2135 B3: Google branch table (30 actions). Reads plain; writes confirm-gated
@@ -92,6 +92,12 @@ export async function googleSwitch(action: string, args: Record<string, unknown>
           }) }
         case 'google-status':
           return { ok: true, action, data: await deps.hub.googleStatus({ check: args.check === true }) }
+        case 'google-client-export':
+          if (args.confirm !== true) return fail('invalid-argument', 'google client export writes the Google OAuth client config to a file (credential-adjacent write) — pass confirm:true to proceed')
+          const out = requiredString(args, 'out')
+          typedArg<string>(args, 'pairingCode', 'string', action)
+          typedArg<string>(args, 'environment', 'string', action)
+          return { ok: true, action, data: await deps.hub.googleClientExport({ out, ...remoteOf(args) }) }
         case 'calendar-list':
           return { ok: true, action, data: await deps.hub.calendarList({
             from: typeof args.from === 'string' ? args.from : undefined,
