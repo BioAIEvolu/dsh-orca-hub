@@ -226,12 +226,13 @@ export async function browserSwitch(action: string, args: Record<string, unknown
     }
     // ---- W2152 B4-2: second batch (4 reads plain + 16 writes confirm-gated) ----
     case 'browser-tab-profile-list':
-      return { ok: true, action, data: await deps.hub.browserTabProfileList() }
+      return { ok: true, action, data: await deps.hub.tabProfileList({}) }
     case 'browser-tab-profile-show':
-      return { ok: true, action, data: await deps.hub.browserTabProfileShow({ pageId: typeof args.page === 'string' ? args.page : '', worktreeSel: typeof args.worktreeSel === 'string' ? args.worktreeSel : undefined }) }
+      return { ok: true, action, data: await deps.hub.tabProfileShow({ page: typeof args.page === 'string' ? args.page : '', worktree: typeof args.worktreeSel === 'string' ? args.worktreeSel : undefined }) }
     case 'browser-tab-profile-create': {
       if (args.confirm !== true) return fail('invalid-argument', 'browser tab profile create changes browser session profiles (write) — pass confirm:true to proceed')
-      return { ok: true, action, data: await deps.hub.browserTabProfileCreate({ profileLabel: requiredString(args, 'profileLabel'), profileScope: typeof args.profileScope === 'string' ? args.profileScope : undefined }) }
+      if (args.profileScope !== undefined && args.profileScope !== 'isolated' && args.profileScope !== 'imported') return fail('invalid-argument', 'browser-tab-profile-create --scope must be one of isolated|imported')
+      return { ok: true, action, data: await deps.hub.tabProfileCreate({ label: requiredString(args, 'profileLabel'), scope: args.profileScope as 'isolated' | 'imported' | undefined }) }
     }
     case 'browser-tab-profile-clone': {
       if (args.confirm !== true) return fail('invalid-argument', 'browser tab profile clone changes browser session profiles (write) — pass confirm:true to proceed')
@@ -239,15 +240,14 @@ export async function browserSwitch(action: string, args: Record<string, unknown
     }
     case 'browser-tab-profile-set': {
       if (args.confirm !== true) return fail('invalid-argument', 'browser tab profile set switches the live browser session profile (write) — pass confirm:true to proceed')
-      return { ok: true, action, data: await deps.hub.browserTabProfileSet({
-        pageId: typeof args.page === 'string' ? args.page : undefined,
-        worktreeSel: typeof args.worktreeSel === 'string' ? args.worktreeSel : undefined,
-        browserProfile: requiredString(args, 'browserProfile'),
-      }) }
+      const page = typeof args.page === 'string' && args.page !== '' ? args.page : undefined
+      const worktree = typeof args.worktreeSel === 'string' && args.worktreeSel !== '' ? args.worktreeSel : undefined
+      if ((page === undefined) === (worktree === undefined)) return fail('invalid-argument', 'browser-tab-profile-set requires exactly one of --page <id> or --worktree <selector>')
+      return { ok: true, action, data: await deps.hub.tabProfileSet({ page, worktree, profile: requiredString(args, 'browserProfile') }) }
     }
     case 'browser-tab-profile-use-default': {
       if (args.confirm !== true) return fail('invalid-argument', 'browser tab profile use-default switches the live browser session profile (write) — pass confirm:true to proceed')
-      return { ok: true, action, data: await deps.hub.browserTabProfileUseDefault({ pageId: typeof args.page === 'string' ? args.page : '', worktreeSel: typeof args.worktreeSel === 'string' ? args.worktreeSel : undefined }) }
+      return { ok: true, action, data: await deps.hub.tabProfileUseDefault({ page: typeof args.page === 'string' ? args.page : '', worktree: typeof args.worktreeSel === 'string' ? args.worktreeSel : undefined }) }
     }
     case 'browser-tab-profile-delete': {
       if (args.confirm !== true) return fail('invalid-argument', 'browser tab profile delete destroys a browser session profile (DESTRUCTIVE write) — pass confirm:true to proceed')

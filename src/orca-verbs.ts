@@ -269,12 +269,7 @@ export const ORCA_VERBS = {
   // W2152 B4-2: browser second batch (20 commands — tab-profile 7, mouse 5, find,
   // dialog 2, geolocation, extension 2, identity 2; flags verified against the
   // archived 1.4.312 help). Security-sensitive paths stay unwired.
-  'browser-tab-profile-list': { group: 'tab', verb: 'profile' },
-  'browser-tab-profile-show': { group: 'tab', verb: 'profile' },
-  'browser-tab-profile-create': { group: 'tab', verb: 'profile' },
   'browser-tab-profile-clone': { group: 'tab', verb: 'profile' },
-  'browser-tab-profile-set': { group: 'tab', verb: 'profile' },
-  'browser-tab-profile-use-default': { group: 'tab', verb: 'profile' },
   'browser-tab-profile-delete': { group: 'tab', verb: 'profile' },
   'browser-mouse-click': { group: 'mouse', verb: 'click' },
   'browser-mouse-down': { group: 'mouse', verb: 'down' },

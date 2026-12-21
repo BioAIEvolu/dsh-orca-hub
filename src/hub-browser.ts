@@ -179,28 +179,8 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
 
   // ---- W2152 B4-2: second batch (4 reads plain + 16 writes ledgered) ----
 
-  async browserTabProfileList(): Promise<Record<string, unknown>> {
-    return (await this.adapter.browserTabProfileList()).result
-  }
-
-  async browserTabProfileShow(input: { pageId: string; worktreeSel?: string }): Promise<Record<string, unknown>> {
-    return (await this.adapter.browserTabProfileShow(input)).result
-  }
-
-  async browserTabProfileCreate(input: { profileLabel: string; profileScope?: string }): Promise<Record<string, unknown>> {
-    return this.mutating('browser-profile-created', { ...input }, () => this.adapter.browserTabProfileCreate(input))
-  }
-
   async browserTabProfileClone(input: { browserProfile: string; pageId?: string; worktreeSel?: string }): Promise<Record<string, unknown>> {
     return this.mutating('browser-profile-cloned', { ...input }, () => this.adapter.browserTabProfileClone(input))
-  }
-
-  async browserTabProfileSet(input: { pageId?: string; worktreeSel?: string; browserProfile: string }): Promise<Record<string, unknown>> {
-    return this.mutating('browser-profile-set', { ...input }, () => this.adapter.browserTabProfileSet(input))
-  }
-
-  async browserTabProfileUseDefault(input: { pageId: string; worktreeSel?: string }): Promise<Record<string, unknown>> {
-    return this.mutating('browser-default-profile-restored', { ...input }, () => this.adapter.browserTabProfileUseDefault(input))
   }
 
   async browserTabProfileDelete(input: { browserProfile: string }): Promise<Record<string, unknown>> {

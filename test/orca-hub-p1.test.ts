@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { createOrcaHub } from '../src/hub.ts'
 import { clampWorkerWait, OrcaHubCore } from '../src/hub-core.ts'
 import { createOrcaHubHandler, ORCA_HUB_PARAMETERS, HUB_ACTIONS, ORCA_HUB_PARAMETER_SCHEMA } from '../src/tools.ts'
+import { DEPRECATED_ACTION_ALIASES } from '../src/tools-actions.ts'
 import { createReturnLedger } from '../src/return-ledger.ts'
 import { PER_ACTION_KEYS } from '../src/tools-action-keys.ts'
 import { buildActionKeys } from '../scripts/gen-action-keys.mjs'
@@ -1069,7 +1070,9 @@ test('W2127 A1：kind 描述集合 == hub 实际写入 ledger 的 kind 全集（
   for (const m of toolsSrc.matchAll(/Full ledger set addendum: ([a-z0-9-]+)\./g)) listed.add(m[1]!)
   const missing = [...used].filter((k) => !listed.has(k))
   assert.deepEqual(missing, [], 'kinds written by the hub but missing from the description: ' + missing.join(', '))
-  const extra = [...listed].filter((k) => !used.has(k))
+  const legacyAliasKinds = ['browser-profile-created', 'browser-profile-set', 'browser-default-profile-restored']
+  for (const kind of legacyAliasKinds) assert.ok(listed.has(kind), 'retired alias ledger kind remains documented: ' + kind)
+  const extra = [...listed].filter((k) => !used.has(k) && !legacyAliasKinds.includes(k))
   assert.deepEqual(extra, [], 'kinds listed in the description but never written: ' + extra.join(', '))
   // W2129 实测：67 个实际写入（union 69 名含 2 个从未写入的旧名，由 extra 断言盯住）
   assert.ok(used.size >= 77, 'expected at least 77 ledger kinds after W2131, got ' + used.size)
@@ -2952,6 +2955,45 @@ test('W2152 B4-2：第二批 argv 断言（20 条，含三段动词）', async (
   assert.deepEqual(calls[20]!.args.slice(1), ['browser', 'identity', 'set', '--mode', 'native', '--reset', '--json'])
 })
 
+test('W2487 B0：DEPRECATED_ACTION_ALIASES 精确映射 5 个旧动作到 canonical 动作', () => {
+  assert.deepEqual(DEPRECATED_ACTION_ALIASES, {
+    'browser-tab-profile-list': 'tab-profile-list',
+    'browser-tab-profile-show': 'tab-profile-show',
+    'browser-tab-profile-create': 'tab-profile-create',
+    'browser-tab-profile-set': 'tab-profile-set',
+    'browser-tab-profile-use-default': 'tab-profile-use-default',
+  })
+})
+
+test('W2487 B0：5 个别名与 canonical 动作的 dry-run handler argv 完全一致', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const hub = createOrcaHub({ spawn, dryRun: true, statePath: null })
+  const originalCall = hub.adapter.call.bind(hub.adapter)
+  hub.adapter.call = async (verb, flags, opts) => {
+    const call = await originalCall(verb, flags, opts)
+    calls.push({ args: call.args })
+    return call
+  }
+  const handler = createOrcaHubHandler({ hub })
+  const pairs: Array<[Record<string, unknown>, Record<string, unknown>]> = [
+    [{ action: 'browser-tab-profile-create', profileLabel: 'L', confirm: true }, { action: 'tab-profile-create', label: 'L', confirm: true }],
+    [{ action: 'browser-tab-profile-set', page: 'p1', browserProfile: 'p1', confirm: true }, { action: 'tab-profile-set', page: 'p1', profile: 'p1', confirm: true }],
+    [{ action: 'browser-tab-profile-use-default', page: 'p1', confirm: true }, { action: 'tab-profile-use-default', page: 'p1', confirm: true }],
+    [{ action: 'browser-tab-profile-show', page: 'p1' }, { action: 'tab-profile-show', page: 'p1' }],
+    [{ action: 'browser-tab-profile-list' }, { action: 'tab-profile-list' }],
+  ]
+  for (const [aliasArgs, canonicalArgs] of pairs) {
+    const aliasReceipt = await handler(aliasArgs) as { ok: boolean; data: Record<string, unknown> }
+    const canonicalReceipt = await handler(canonicalArgs) as { ok: boolean; data: Record<string, unknown> }
+    assert.equal(aliasReceipt.ok, true, JSON.stringify(aliasArgs))
+    assert.equal(canonicalReceipt.ok, true, JSON.stringify(canonicalArgs))
+    assert.deepEqual(aliasReceipt.data, { dryRun: true })
+    assert.deepEqual(canonicalReceipt.data, { dryRun: true })
+    assert.deepEqual(calls.at(-2)!.args, calls.at(-1)!.args, String(aliasArgs.action) + ' must match ' + String(canonicalArgs.action))
+  }
+  assert.equal(calls.length, 10)
+})
+
 test('W2152 B4-2：16 个写动作 confirm 循环（无 confirm 拒且不 spawn）', async () => {
   const { spawn, calls } = recordingSpawn()
   const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
@@ -3026,10 +3068,11 @@ test('W2152 B4-2：读 4 条不记 ledger；写抽查进账（profile-created / 
   await handler({ action: 'browser-mouse-click', x: 1, y: 2, confirm: true })
   const ledger = await handler({ action: 'ledger-list', limit: 20 }) as { ok: boolean; data: Array<{ kind: string; phase: string }> }
   const kinds = new Set(ledger.data.map((row) => row.kind))
-  for (const expected of ['browser-profile-created', 'browser-mouse-clicked']) {
+  for (const expected of ['tab-profile-created', 'browser-mouse-clicked']) {
     assert.ok(kinds.has(expected), expected + ' must be ledgered: ' + JSON.stringify([...kinds]))
   }
-  const created = ledger.data.filter((row) => row.kind === 'browser-profile-created')
+  assert.ok(!kinds.has('browser-profile-created'), 'the alias must use the canonical ledger kind')
+  const created = ledger.data.filter((row) => row.kind === 'tab-profile-created')
   assert.deepEqual(created.map((row) => row.phase).sort(), ['done', 'planned'])
 })
 

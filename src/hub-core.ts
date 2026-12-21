@@ -56,7 +56,7 @@ export type HubExternalEvent = {
     | 'browser-clicked' | 'browser-dblclicked' | 'browser-checked' | 'browser-unchecked' | 'browser-filled' | 'browser-cleared' | 'browser-text-typed' | 'browser-text-inserted' | 'browser-key-pressed' | 'browser-hovered' | 'browser-focused' | 'browser-highlighted'
     | 'browser-option-selected' | 'browser-select-all' | 'browser-dragged' | 'browser-scrolled' | 'browser-scrolled-into-view' | 'browser-navigated-back' | 'browser-navigated-forward' | 'browser-navigated' | 'browser-file-downloaded' | 'browser-files-uploaded' | 'browser-viewport-set' | 'browser-device-set'
     | 'browser-media-set' | 'browser-offline-set' | 'browser-capture-started' | 'browser-capture-stopped' | 'browser-tab-created' | 'browser-tab-closed' | 'browser-tab-switched' | 'browser-tab-moved'
-    | 'browser-profile-created' | 'browser-profile-cloned' | 'browser-profile-set' | 'browser-default-profile-restored' | 'browser-profile-deleted' | 'browser-mouse-clicked' | 'browser-mouse-pressed' | 'browser-mouse-moved'
+    | 'browser-profile-cloned' | 'browser-profile-deleted' | 'browser-mouse-clicked' | 'browser-mouse-pressed' | 'browser-mouse-moved'
     | 'browser-mouse-released' | 'browser-mouse-wheeled' | 'browser-found-and-acted' | 'browser-dialog-accepted' | 'browser-dialog-dismissed' | 'browser-geolocation-set' | 'browser-extension-reloaded' | 'browser-identity-set'
     | 'computer-app-launched' | 'computer-clicked' | 'computer-text-typed' | 'computer-hotkey-sent' | 'computer-dragged'
     | 'computer-scrolled' | 'computer-text-pasted' | 'computer-key-pressed' | 'computer-value-set' | 'computer-secondary-action-performed'

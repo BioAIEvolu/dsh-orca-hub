@@ -361,39 +361,9 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
     return ['--button', button]
   }
 
-  async browserTabProfileList(): Promise<OrcaCall> {
-    return this.call('browser-tab-profile-list', ['list'])
-  }
-
-  async browserTabProfileShow(input: { pageId: string; worktreeSel?: string }): Promise<OrcaCall> {
-    if (!input.pageId) throw new OrcaHubError('invalid-argument', 'browser-tab-profile-show requires --page <id>')
-    return this.call('browser-tab-profile-show', ['show', '--page', input.pageId, ...(input.worktreeSel ? ['--worktree', input.worktreeSel] : [])])
-  }
-
-  async browserTabProfileCreate(input: { profileLabel: string; profileScope?: string }): Promise<OrcaCall> {
-    if (!input.profileLabel) throw new OrcaHubError('invalid-argument', 'browser-tab-profile-create requires --label <name>')
-    const flags: string[] = ['create', '--label', input.profileLabel]
-    if (input.profileScope !== undefined) { enumReject('browser-tab-profile-create --scope', input.profileScope, ['isolated', 'imported']); flags.push('--scope', input.profileScope) }
-    return this.call('browser-tab-profile-create', flags)
-  }
-
   async browserTabProfileClone(input: { browserProfile: string; pageId?: string; worktreeSel?: string }): Promise<OrcaCall> {
     if (!input.browserProfile) throw new OrcaHubError('invalid-argument', 'browser-tab-profile-clone requires --profile <id>')
     return this.call('browser-tab-profile-clone', ['clone', '--profile', input.browserProfile, ...(input.pageId ? ['--page', input.pageId] : []), ...(input.worktreeSel ? ['--worktree', input.worktreeSel] : [])])
-  }
-
-  async browserTabProfileSet(input: { pageId?: string; worktreeSel?: string; browserProfile: string }): Promise<OrcaCall> {
-    const hasPage = input.pageId !== undefined && input.pageId !== ''
-    const hasWt = input.worktreeSel !== undefined && input.worktreeSel !== ''
-    if (hasPage === hasWt) throw new OrcaHubError('invalid-argument', 'browser-tab-profile-set requires exactly one of --page <id> or --worktree <selector>')
-    if (!input.browserProfile) throw new OrcaHubError('invalid-argument', 'browser-tab-profile-set requires --profile <id>')
-    const target = hasPage ? ['--page', input.pageId!] : ['--worktree', input.worktreeSel!]
-    return this.call('browser-tab-profile-set', ['set', ...target, '--profile', input.browserProfile])
-  }
-
-  async browserTabProfileUseDefault(input: { pageId: string; worktreeSel?: string }): Promise<OrcaCall> {
-    if (!input.pageId) throw new OrcaHubError('invalid-argument', 'browser-tab-profile-use-default requires --page <id>')
-    return this.call('browser-tab-profile-use-default', ['use-default', '--page', input.pageId, ...(input.worktreeSel ? ['--worktree', input.worktreeSel] : [])])
   }
 
   async browserTabProfileDelete(input: { browserProfile: string }): Promise<OrcaCall> {
