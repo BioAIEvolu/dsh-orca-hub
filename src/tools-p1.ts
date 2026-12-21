@@ -1,4 +1,4 @@
-import { type HubToolDeps, fail, requiredString, typedArg, remoteOf, botReplyInput, automationsWatchPrInput } from './tools-shared.ts'
+import { type HubToolDeps, fail, requiredString, typedArg, remoteOf, botReplyInput, automationsWatchPrInput, optionalJsonConfig } from './tools-shared.ts'
 import { isAbsolute as pathIsAbsolute, relative as pathRelative, resolve as pathResolve, join as pathJoin, dirname as pathDirname } from 'node:path'
 import { homedir as osHomedir, tmpdir as osTmpdir } from 'node:os'
 import { realpathSync as fsRealpathSync } from 'node:fs'
@@ -603,16 +603,16 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
         }
         case 'bot-composio-setup':
           if (args.confirm !== true) return fail('invalid-argument', 'bot composio setup configures a Composio app connection for the bot (external integration write) — pass confirm:true to proceed'); { const app = typedArg<string>(args, 'app', 'string', action), name = typedArg<string>(args, 'name', 'string', action); return { ok: true, action, data: await deps.hub.botComposioSetup({ app, name, ...remoteOf(args) }) } }
+        case 'bot-composio-events':
+          if (args.confirm !== true) return fail('invalid-argument', 'bot composio events enables a Composio trigger and stores its signing secret (external integration write) — pass confirm:true to proceed'); return { ok: true, action, data: await deps.hub.botComposioEvents({ hook: requiredString(args, 'hook'), trigger: requiredString(args, 'trigger'), config: args.config === undefined ? undefined : optionalJsonConfig(args, action), ...remoteOf(args) }) }
         case 'bot-post': {
-          if (args.confirm !== true) return fail('invalid-argument', 'bot-post sends a message to the bot owner in their paired chat (external send) — pass confirm:true to proceed')
-          const text = typedArg<string>(args, 'text', 'string', action), textFile = typedArg<string>(args, 'textFile', 'string', action), bot = typedArg<string>(args, 'bot', 'string', action)
+          if (args.confirm !== true) return fail('invalid-argument', 'bot-post sends a message to the bot owner in their paired chat (external send) — pass confirm:true to proceed'); const text = typedArg<string>(args, 'text', 'string', action), textFile = typedArg<string>(args, 'textFile', 'string', action), bot = typedArg<string>(args, 'bot', 'string', action)
           if ((text !== undefined) === (textFile !== undefined)) return fail('invalid-argument', 'bot-post requires exactly one of text or textFile')
           return { ok: true, action, data: await deps.hub.botPost({ text, textFile, bot, ...remoteOf(args) }) }
         }
         case 'bot-reply': {
           if (args.confirm !== true) return fail('invalid-argument', 'bot-reply posts a reply to the external thread that woke the bot (external send) — pass confirm:true to proceed')
-          const text = typedArg<string>(args, 'text', 'string', action), textFile = typedArg<string>(args, 'textFile', 'string', action)
-          const react = typedArg<string>(args, 'react', 'string', action), cardFile = typedArg<string>(args, 'cardFile', 'string', action), leaveThread = typedArg<boolean>(args, 'leaveThread', 'boolean', action)
+          const text = typedArg<string>(args, 'text', 'string', action), textFile = typedArg<string>(args, 'textFile', 'string', action), react = typedArg<string>(args, 'react', 'string', action), cardFile = typedArg<string>(args, 'cardFile', 'string', action), leaveThread = typedArg<boolean>(args, 'leaveThread', 'boolean', action)
           return { ok: true, action, data: await deps.hub.botReply({ text, textFile, react, cardFile, leaveThread, choice: args.choice as string | string[] | undefined, ...botReplyInput(args, action), ...remoteOf(args) }) }
         }
         case 'docs-create':

@@ -38,6 +38,13 @@ export function typedArg<T extends string | boolean>(args: Record<string, unknow
   return value as T
 }
 
+export function optionalJsonConfig(args: Record<string, unknown>, action: string): string | undefined {
+  const value = typedArg<string>(args, 'config', 'string', action)
+  if (value === undefined) return undefined
+  try { JSON.parse(value) } catch { throw new OrcaHubError('invalid-argument', `${action} config must be valid JSON`) }
+  return value
+}
+
 /** W2283 Batch 1：编排动作的远端目标（--pairing-code/--environment），从 args 统一取值。 */
 export function remoteOf(args: Record<string, unknown>): { pairingCode?: string; environment?: string } {
   return {
