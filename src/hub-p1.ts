@@ -279,6 +279,11 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('bot-posted', ledgerInput, () => this.adapter.botPost(input))
   }
 
+  async botReply(input: Parameters<OrcaAdapter['botReply']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('bot-replied', ledgerInput, () => this.adapter.botReply(input))
+  }
+
   async botImportPlan(input: Parameters<OrcaAdapter['botImportPlan']>[0]): Promise<Record<string, unknown>> {
     return this.mutating('bot-import-plan-card', { ...input }, () => this.adapter.botImportPlan(input))
   }

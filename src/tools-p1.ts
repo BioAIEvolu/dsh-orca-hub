@@ -1,4 +1,4 @@
-import { type HubToolDeps, fail, requiredString, typedArg, remoteOf } from './tools-shared.ts'
+import { type HubToolDeps, fail, requiredString, typedArg, remoteOf, botReplyInput } from './tools-shared.ts'
 import { isAbsolute as pathIsAbsolute, relative as pathRelative, resolve as pathResolve, join as pathJoin, dirname as pathDirname } from 'node:path'
 import { homedir as osHomedir, tmpdir as osTmpdir } from 'node:os'
 import { realpathSync as fsRealpathSync } from 'node:fs'
@@ -564,10 +564,7 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             try { JSON.parse(act) } catch { return fail('invalid-argument', 'plugin-shot act must be valid JSON') }
           }
           if (out !== undefined && !isAllowedWriteRoot(out)) return fail('policy-denied', 'plugin-shot --out must be inside an authorized output root (Orca workspaces, the current workspace, the temp dir, or ORCA_ALLOWED_OUTPUT_ROOTS); got ' + out)
-          return { ok: true, action, data: await deps.hub.pluginShot({
-            plugin, panel, editor, statusBar, window, theme: theme as 'light' | 'dark' | undefined,
-            width: width as number | undefined, height: height as number | undefined, act, inPlace, scenario, out, ...remoteOf(args),
-          }) }
+          return { ok: true, action, data: await deps.hub.pluginShot({ plugin, panel, editor, statusBar, window, theme: theme as 'light' | 'dark' | undefined, width: width as number | undefined, height: height as number | undefined, act, inPlace, scenario, out, ...remoteOf(args) }) }
         }
         // ---- W2127 B2 branches ----
         case 'terminal-show':
@@ -627,6 +624,12 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           const bot = typedArg<string>(args, 'bot', 'string', action)
           if ((text !== undefined) === (textFile !== undefined)) return fail('invalid-argument', 'bot-post requires exactly one of text or textFile')
           return { ok: true, action, data: await deps.hub.botPost({ text, textFile, bot, ...remoteOf(args) }) }
+        }
+        case 'bot-reply': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot-reply posts a reply to the external thread that woke the bot (external send) — pass confirm:true to proceed')
+          const text = typedArg<string>(args, 'text', 'string', action), textFile = typedArg<string>(args, 'textFile', 'string', action)
+          const react = typedArg<string>(args, 'react', 'string', action), cardFile = typedArg<string>(args, 'cardFile', 'string', action), leaveThread = typedArg<boolean>(args, 'leaveThread', 'boolean', action)
+          return { ok: true, action, data: await deps.hub.botReply({ text, textFile, react, cardFile, leaveThread, choice: args.choice as string | string[] | undefined, ...botReplyInput(args, action), ...remoteOf(args) }) }
         }
         case 'bot-import-plan': {
           typedArg<boolean>(args, 'confirm', 'boolean', action)
