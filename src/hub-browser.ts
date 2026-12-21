@@ -257,6 +257,15 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
     return (await this.adapter.browserIdentityGet()).result
   }
 
+  async storageLocalGet(input: { key: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    // Storage key names can identify credentials, so they stay out of the ledger.
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('storage-local-read', ledgerInput, () => this.adapter.storageLocalGet(input))
+  }
+
   async cookieGet(input: { url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     const kind = 'cookies-read'
     const ledgerInput = {

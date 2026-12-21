@@ -472,6 +472,23 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
     return this.call('browser-identity-get', ['get'])
   }
 
+  async storageLocalGet(input: { key: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({
+      key: input.key, worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if ((name === 'key' && value === undefined) || (value !== undefined && (typeof value !== 'string' || value.trim() === ''))) {
+        throw new OrcaHubError('invalid-argument', 'storage-local-get ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags = ['get', '--key', input.key, ...(input.worktree === undefined ? [] : ['--worktree', input.worktree]), ...this.remoteTargetFlags(input)]
+    try {
+      const call = await this.call('storage-local-get', flags)
+      return { verb: call.verb, args: call.args, result: { read: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'storage-local-get failed')
+    }
+  }
+
   async cookieGet(input: { url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     for (const [name, value] of Object.entries(input)) {
       if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {

@@ -341,6 +341,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'terminal-daemon-status': ['environment', 'pairingCode'],
   'cookie-sources': ['environment', 'pairingCode'],
   'cookie-get': ['confirm', 'environment', 'pairingCode', 'url', 'worktree'],
+  'storage-local-get': ['confirm', 'environment', 'key', 'pairingCode', 'worktree'],
   'cookie-set': ['confirm', 'domain', 'environment', 'expires', 'httpOnly', 'name', 'pairingCode', 'path', 'sameSite', 'secure', 'value', 'worktree'],
   'cookie-delete': ['confirm', 'confirmDestructive', 'domain', 'environment', 'name', 'pairingCode', 'url', 'worktree'],
   'cookie-import': ['browserProfile', 'confirm', 'domain', 'environment', 'from', 'page', 'pairingCode', 'profile', 'worktree'],
