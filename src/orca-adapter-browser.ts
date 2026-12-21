@@ -7,7 +7,7 @@ import type { OrcaCall, OrcaVerb } from './orca-adapter-core.ts'
  * verified against the archived 1.4.312 help). Reads plain; writes (click/type/
  * navigate/download/tab ops/state toggles) confirm-gated at the tools layer and
  * ledgered. Security-sensitive paths are NOT wired and stay that way until a
- * dedicated gate design exists: eval/exec, cookie read/write, storage
+ * dedicated gate design exists: eval/exec, cookie read, storage
  * read/write/clear, network + intercept, and wait --fn (page-context JS).
  */
 const SCREENSHOT_FORMATS: readonly string[] = ['png', 'jpeg']
@@ -486,6 +486,40 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
       return await this.call('cookie-get', flags)
     } catch {
       throw new OrcaHubError('runtime-error', 'cookie-get failed')
+    }
+  }
+
+  async cookieSet(input: { name: string; value: string; domain?: string; path?: string; secure?: boolean; httpOnly?: boolean; sameSite?: string; expires?: number; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({
+      name: input.name, value: input.value, domain: input.domain, path: input.path,
+      sameSite: input.sameSite, worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if ((name === 'name' || name === 'value') && value === undefined || value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'cookie-set ' + name + ' must be a non-empty string')
+      }
+    }
+    for (const name of ['secure', 'httpOnly'] as const) {
+      if (input[name] !== undefined && typeof input[name] !== 'boolean') {
+        throw new OrcaHubError('invalid-argument', 'cookie-set ' + name + ' must be a boolean')
+      }
+    }
+    if (input.expires !== undefined && (typeof input.expires !== 'number' || !Number.isFinite(input.expires))) {
+      throw new OrcaHubError('invalid-argument', 'cookie-set expires must be a finite number')
+    }
+    const flags = ['--name', input.name, '--value', input.value]
+    if (input.domain !== undefined) flags.push('--domain', input.domain)
+    if (input.path !== undefined) flags.push('--path', input.path)
+    if (input.secure === true) flags.push('--secure')
+    if (input.httpOnly === true) flags.push('--httpOnly')
+    if (input.sameSite !== undefined) flags.push('--sameSite', input.sameSite)
+    if (input.expires !== undefined) flags.push('--expires', String(input.expires))
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      const call = await this.call('cookie-set', flags)
+      return { verb: call.verb, args: call.args, result: { stored: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'cookie-set failed')
     }
   }
 

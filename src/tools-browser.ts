@@ -342,6 +342,22 @@ export async function browserSwitch(action: string, args: Record<string, unknown
       typedArg<string>(args, 'environment', 'string', action)
       return { ok: true, action, data: await deps.hub.cookieGet({ url, worktree, ...remoteOf(args) }) }
     }
+    case 'cookie-set': {
+      if (args.confirm !== true) return fail('invalid-argument', 'cookie set writes a browser cookie (credential write) — pass confirm:true to proceed')
+      const name = requiredString(args, 'name')
+      const value = requiredString(args, 'value')
+      const domain = typedArg<string>(args, 'domain', 'string', action)
+      const path = typedArg<string>(args, 'path', 'string', action)
+      const secure = typedArg<boolean>(args, 'secure', 'boolean', action)
+      const httpOnly = typedArg<boolean>(args, 'httpOnly', 'boolean', action)
+      const sameSite = typedArg<string>(args, 'sameSite', 'string', action)
+      if (args.expires !== undefined && typeof args.expires !== 'number') return fail('invalid-argument', 'cookie-set expires must be a number')
+      const expires = typeof args.expires === 'number' ? args.expires : undefined
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.cookieSet({ name, value, domain, path, secure, httpOnly, sameSite, expires, worktree, ...remoteOf(args) }) }
+    }
     case 'browser-identity-set': {
       if (args.confirm !== true) return fail('invalid-argument', 'browser identity set changes which browser the Orca host renders pages with (write) — pass confirm:true to proceed')
       return { ok: true, action, data: await deps.hub.browserIdentitySet({ mode: requiredString(args, 'mode'), reset: args.reset === true }) }

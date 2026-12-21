@@ -242,8 +242,8 @@ export const ORCA_VERBS = {
   'skills-list': { group: 'skills', verb: 'list' },
   'skills-share': { group: 'skills', verb: 'share' },
   // W2147 B4: top-level browser automation (43 commands, flags verified against
-  // the archived 1.4.312 help). eval/exec/cookie/storage-write/network-intercept
-  // and wait --fn are NOT wired — security-sensitive, separate gate design.
+  // the archived 1.4.312 help). eval/exec/storage-read-write-clear/network-intercept
+  // and wait --fn stay unwired; cookie get/set use dedicated confirmation gates.
   'browser-get': { group: null, verb: 'get' },
   'browser-is': { group: null, verb: 'is' },
   'browser-snapshot': { group: null, verb: 'snapshot' },
@@ -362,6 +362,7 @@ export const ORCA_VERBS = {
   'terminal-daemon-status': { group: 'terminal-daemon', verb: 'status' },
   'cookie-sources': { group: 'cookie', verb: 'sources' },
   'cookie-get': { group: 'cookie', verb: 'get' },
+  'cookie-set': { group: 'cookie', verb: 'set' },
   'ports': { group: null, verb: 'ports' },
   'host-list': { group: 'host', verb: 'list' },
   'host-name': { group: 'host', verb: 'name' },

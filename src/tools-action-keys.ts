@@ -341,6 +341,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'terminal-daemon-status': ['environment', 'pairingCode'],
   'cookie-sources': ['environment', 'pairingCode'],
   'cookie-get': ['confirm', 'environment', 'pairingCode', 'url', 'worktree'],
+  'cookie-set': ['confirm', 'domain', 'environment', 'expires', 'httpOnly', 'name', 'pairingCode', 'path', 'sameSite', 'secure', 'value', 'worktree'],
   'ports': ['all', 'environment', 'pairingCode', 'worktree'],
   'host-list': ['includeWsl'],
   'host-name': ['confirm', 'environment', 'name', 'pairingCode'],
