@@ -348,6 +348,11 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('bot-google-setup-done', ledgerInput, () => this.adapter.botGoogleSetupDone(input))
   }
 
+  async botGoogleSetupFail(input: Parameters<OrcaAdapter['botGoogleSetupFail']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('bot-google-setup-failed', ledgerInput, () => this.adapter.botGoogleSetupFail(input))
+  }
+
   async automationsWatchPr(input: Parameters<OrcaAdapter['automationsWatchPr']>[0]): Promise<Record<string, unknown>> {
     const { pairingCode: _pairingCode, ...ledgerInput } = input
     return this.mutating('automation-watch-pr-created', ledgerInput, () => this.adapter.automationsWatchPr(input))
