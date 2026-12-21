@@ -166,6 +166,7 @@ export const ORCA_VERBS = {
   'drive-mkdir': { group: 'drive', verb: 'mkdir' },
   'drive-move': { group: 'drive', verb: 'move' },
   'drive-share': { group: 'drive', verb: 'share' },
+  'drive-upload': { group: 'drive', verb: 'upload' },
   'docs-read': { group: 'docs', verb: 'read' },
   'docs-create': { group: 'docs', verb: 'create' },
   'docs-append': { group: 'docs', verb: 'append' },

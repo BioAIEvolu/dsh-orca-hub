@@ -372,4 +372,5 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'docs-append': ['account', 'body', 'bodyFile', 'confirm', 'doc', 'environment', 'pairingCode'],
   'sheets-create': ['account', 'confirm', 'environment', 'pairingCode', 'title'],
   'sheets-append': ['account', 'confirm', 'environment', 'formulas', 'pairingCode', 'sheet', 'tab', 'values', 'valuesFile'],
+  'drive-upload': ['account', 'confirm', 'convert', 'environment', 'folder', 'pairingCode', 'path'],
 }

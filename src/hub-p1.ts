@@ -307,6 +307,11 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('sheet-appended', ledgerInput, () => this.adapter.sheetsAppend(input))
   }
 
+  async driveUpload(input: Parameters<OrcaAdapter['driveUpload']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('drive-uploaded', ledgerInput, () => this.adapter.driveUpload(input))
+  }
+
   async botGoogleSetupNeedUser(input: Parameters<OrcaAdapter['botGoogleSetupNeedUser']>[0]): Promise<Record<string, unknown>> {
     const ledgerInput = { step: input.step, note: input.note }
     return this.mutating('bot-google-setup-need-user', ledgerInput, () => this.adapter.botGoogleSetupNeedUser(input))
