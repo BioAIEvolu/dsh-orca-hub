@@ -572,6 +572,7 @@ export class OrcaAdapter extends OrcaAdapterCore {
     if (typeof input.file !== 'string' || input.file.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-import-plan requires a non-empty file string')
     return this.call('bot-import-plan', ['plan', '--file', input.file])
   }
+  async botImportDone(input: { file: string }): Promise<OrcaCall> { if (typeof input.file !== 'string' || input.file.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-import-done requires a non-empty file string'); return this.call('bot-import-done', ['done', '--file', input.file]) }
   async botGoogleSetupNeedUser(input: { step: string; note: string }): Promise<OrcaCall> { if (typeof input.step !== 'string' || input.step.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-google-setup-need-user requires a non-empty step string'); if (typeof input.note !== 'string' || input.note.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-google-setup-need-user requires a non-empty note string'); return this.call('bot-google-setup-need-user', ['need-user', input.step, '--note', input.note]) }
   async tabProfileCreate(input: { label: string; scope?: 'isolated' | 'imported' }): Promise<OrcaCall> {
     if (typeof input.label !== 'string' || input.label.trim() === '') {
