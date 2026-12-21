@@ -431,6 +431,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'clipboard-write': { text: 'hello clipboard', worktree: 'name:wt', page: 'page-1', confirm: true },
   'speech-openai-key-status': {},
   'speech-openai-key-set': { key: 'fake-openai-key', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
+  'speech-openai-key-clear': { confirm: true, confirmDestructive: true, pairingCode: 'fake-pair-code', environment: 'env1' },
   'bot-import-sources': {},
   'bot-import-read': { path: './import' },
   'bot-import-plan': { file: './plan.json' },
@@ -1778,7 +1779,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 379, 'HUB_ACTIONS.length must be 379 after W2511 T3C speech-openai-key-set, got ' + actions.size)
+  assert.equal(actions.size, 380, 'HUB_ACTIONS.length must be 380 after W2511 T3C speech-openai-key-clear, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3522,7 +3523,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1685, 'total read pairs: ' + totalPairs + ' (linear-connect reads key, pairingCode, environment, and confirm; speech-openai-key-set reads key, pairingCode, environment, and confirm; google-connect reads services, account, pairingCode, environment, and confirm; google-disconnect reads account, revoke, pairingCode, environment, confirm, and confirmDestructive; google-client-export reads out, pairingCode, environment, and confirm; google-client-import reads file, pairingCode, environment, and confirm; auth-login reads org, switch, pairingCode, environment, and confirm; auth-logout reads pairingCode, environment, confirm, and confirmDestructive; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
+  assert.equal(totalPairs, 1689, 'total read pairs: ' + totalPairs + ' (linear-connect reads key, pairingCode, environment, and confirm; speech-openai-key-set reads key, pairingCode, environment, and confirm; speech-openai-key-clear reads pairingCode, environment, confirm, and confirmDestructive; google-connect reads services, account, pairingCode, environment, and confirm; google-disconnect reads account, revoke, pairingCode, environment, confirm, and confirmDestructive; google-client-export reads out, pairingCode, environment, and confirm; google-client-import reads file, pairingCode, environment, and confirm; auth-login reads org, switch, pairingCode, environment, and confirm; auth-logout reads pairingCode, environment, confirm, and confirmDestructive; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -8896,4 +8897,64 @@ test('W2511 T3C: failed speech-openai-key-set hides CLI credential text and reco
   assert.ok(!JSON.stringify(ledger).includes(pairingCode))
   assert.ok(!JSON.stringify(ledgerEvents).includes(key))
   assert.ok(!JSON.stringify(ledgerEvents).includes(pairingCode))
+})
+
+test('W2511 T3C: speech-openai-key-clear builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.speechOpenaiKeyClear({ pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(result.args, [
+    'speech', 'openai-key', 'clear', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: speech-openai-key-clear requires both confirmations before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const primary = await handler({ action: 'speech-openai-key-clear', confirm: false, confirmDestructive: true, environment: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(primary.ok, false)
+  assert.equal(primary.error.code, 'invalid-argument')
+  assert.equal(primary.error.message, 'speech openai-key clear removes the stored OpenAI dictation key (destructive credential write) — pass confirm:true to proceed')
+  const secondary = await handler({ action: 'speech-openai-key-clear', confirm: true, confirmDestructive: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(secondary.ok, false)
+  assert.equal(secondary.error.code, 'invalid-argument')
+  assert.equal(secondary.error.message, 'speech-openai-key-clear is destructive: pass confirmDestructive:true as well (second confirmation)')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: speech-openai-key-clear rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'speech-openai-key-clear', confirm: true, confirmDestructive: 'true' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'speech-openai-key-clear is destructive: pass confirmDestructive:true as well (second confirmation)')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: speech-openai-key-clear records success and failure in the ledger', async () => {
+  const success = recordingSpawn()
+  const successEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: success.spawn, statePath: null, onLedger: (event) => successEvents.push(event) }) })
+  const successReceipt = await successHandler({
+    action: 'speech-openai-key-clear', confirm: true, confirmDestructive: true, pairingCode: 'fake-pair-code', environment: 'env1',
+  }) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  assert.equal(success.calls.length, 1)
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'speech-openai-key-cleared' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(successEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"environment":"env1"}'))
+  assert.ok(!JSON.stringify(successLedger).includes('fake-pair-code'))
+  assert.ok(!JSON.stringify(successEvents).includes('fake-pair-code'))
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'speech_key_clear_failed', message: 'clear failed' } }), stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler({ action: 'speech-openai-key-clear', confirm: true, confirmDestructive: true }) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'speech-openai-key-cleared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
 })

@@ -47,7 +47,7 @@ export type HubExternalEvent = {
     | 'jira-label-added' | 'jira-label-removed' | 'jira-label-set' | 'jira-priority-cleared'
     | 'jira-priority-set' | 'jira-status-set'
     | 'mail-archived' | 'mail-drafted' | 'mail-labeled' | 'mail-marked-read' | 'mail-sent' | 'gmail-sent'
-    | 'google-bot-set' | 'google-default-set' | 'google-connected' | 'google-disconnected' | 'google-client-exported' | 'google-client-imported' | 'speech-openai-key-set'
+    | 'google-bot-set' | 'google-default-set' | 'google-connected' | 'google-disconnected' | 'google-client-exported' | 'google-client-imported' | 'speech-openai-key-set' | 'speech-openai-key-cleared'
     | 'calendar-event-created' | 'calendar-event-updated' | 'calendar-event-deleted' | 'calendar-invite-responded'
     | 'drive-folder-created' | 'drive-file-moved' | 'drive-file-shared'
     | 'doc-replaced' | 'doc-commented' | 'sheet-written' | 'sheet-upserted'

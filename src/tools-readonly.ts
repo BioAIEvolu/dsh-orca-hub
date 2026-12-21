@@ -207,6 +207,10 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       typedArg<string>(args, 'pairingCode', 'string', action)
       typedArg<string>(args, 'environment', 'string', action)
       return { ok: true, action, data: await deps.hub.speechOpenaiKeySet({ key, ...remoteOf(args) }) } }
+  case 'speech-openai-key-clear':
+    if (args.confirm !== true) return fail('invalid-argument', 'speech openai-key clear removes the stored OpenAI dictation key (destructive credential write) — pass confirm:true to proceed')
+    if (args.confirmDestructive !== true) return fail('invalid-argument', 'speech-openai-key-clear is destructive: pass confirmDestructive:true as well (second confirmation)')
+    return { ok: true, action, data: await deps.hub.speechOpenaiKeyClear({ ...remoteOf(args) }) }
   case 'bot-import-sources':
     return { ok: true, action, data: await deps.hub.botImportSources(remoteOf(args)) }
   case 'bot-import-read':

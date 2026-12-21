@@ -453,6 +453,11 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     }
   }
 
+  async speechOpenaiKeyClear(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = ['clear', ...this.remoteTargetFlags(input)]
+    return this.call('speech-openai-key-clear', flags)
+  }
+
   async botImportSources(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
     // W2372: 'bot import sources' is three segments — verb table carries
     // [bot, import] and the flags carry the third word only (B1 convention).

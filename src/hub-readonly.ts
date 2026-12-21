@@ -191,6 +191,10 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     const ledgerInput = input.environment === undefined ? {} : { environment: input.environment }
     return this.mutating('speech-openai-key-set', ledgerInput, () => this.adapter.speechOpenaiKeySet(input))
   }
+  async speechOpenaiKeyClear(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    const ledgerInput = input.environment === undefined ? {} : { environment: input.environment }
+    return this.mutating('speech-openai-key-cleared', ledgerInput, () => this.adapter.speechOpenaiKeyClear(input))
+  }
   async botImportSources(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.botImportSources(input)).result
   }

@@ -403,6 +403,7 @@ export const ORCA_VERBS = {
   'plugin-create': { group: 'plugin', verb: 'create' },
   'speech-openai-key-status': { group: 'speech', verb: 'openai-key' },
   'speech-openai-key-set': { group: 'speech', verb: 'openai-key' },
+  'speech-openai-key-clear': { group: 'speech', verb: 'openai-key' },
   'bot-import-sources': { group: 'bot', verb: 'import' },
   'bot-import-read': { group: 'bot', verb: 'import' },
   'bot-import-plan': { group: 'bot', verb: 'import' },
