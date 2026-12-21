@@ -420,12 +420,8 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           if (args.confirm !== true) return fail('invalid-argument', 'pdf saves the active browser tab as a PDF file (write) — pass confirm:true to proceed')
           const worktree = args.worktree
           const page = args.page
-          if (worktree !== undefined && (typeof worktree !== 'string' || worktree.trim() === '')) {
-            return fail('invalid-argument', 'pdf worktree must be a non-empty string')
-          }
-          if (page !== undefined && (typeof page !== 'string' || page.trim() === '')) {
-            return fail('invalid-argument', 'pdf page must be a non-empty string')
-          }
+          if (worktree !== undefined && (typeof worktree !== 'string' || worktree.trim() === '')) return fail('invalid-argument', 'pdf worktree must be a non-empty string')
+          if (page !== undefined && (typeof page !== 'string' || page.trim() === '')) return fail('invalid-argument', 'pdf page must be a non-empty string')
           return { ok: true, action, data: await deps.hub.pdf({ worktree: worktree as string | undefined, page: page as string | undefined }) }
         }
         case 'plugin-types': {
@@ -647,6 +643,8 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           { if (args.confirm !== true) return fail('invalid-argument', 'artifacts-update overwrites an already-shared artifact (external write) — pass confirm:true to proceed'); return { ok: true, action, data: await deps.hub.artifactsUpdate({ file: requiredString(args, 'file'), apiUrl: typedArg<string>(args, 'apiUrl', 'string', action) }) } }
         case 'artifacts-delete':
           { if (args.confirm !== true) return fail('invalid-argument', 'artifacts-delete deletes a shared artifact (DESTRUCTIVE external write) — pass confirm:true to proceed'); if (args.confirmDestructive !== true) return fail('invalid-argument', 'artifacts-delete is destructive: pass confirmDestructive:true as well (second confirmation)'); return { ok: true, action, data: await deps.hub.artifactsDelete({ id: requiredString(args, 'id'), apiUrl: typedArg<string>(args, 'apiUrl', 'string', action) }) } }
+        case 'artifacts-unshare':
+          { if (args.confirm !== true) return fail('invalid-argument', 'artifacts-unshare removes the share link of an artifact (DESTRUCTIVE external write) — pass confirm:true to proceed'); if (args.confirmDestructive !== true) return fail('invalid-argument', 'artifacts-unshare is destructive: pass confirmDestructive:true as well (second confirmation)'); return { ok: true, action, data: await deps.hub.artifactsUnshare({ file: requiredString(args, 'file'), apiUrl: typedArg<string>(args, 'apiUrl', 'string', action) }) } }
         case 'bot-chats-open': {
           if (args.confirm !== true) return fail('invalid-argument', 'bot-chats-open opens a bot chat tab in its tab bar (GUI state change) — pass confirm:true to proceed')
           const chat = args.chat, bot = args.bot, focus = args.focus

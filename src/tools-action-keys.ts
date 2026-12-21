@@ -229,6 +229,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'artifacts-share': ['apiUrl', 'confirm', 'file'],
   'artifacts-update': ['apiUrl', 'confirm', 'file'],
   'artifacts-delete': ['apiUrl', 'confirm', 'confirmDestructive', 'id'],
+  'artifacts-unshare': ['apiUrl', 'confirm', 'confirmDestructive', 'file'],
   'automations-list': [],
   'automations-runs': ['automationId', 'cursor', 'limit'],
   'automations-show': ['automationId'],

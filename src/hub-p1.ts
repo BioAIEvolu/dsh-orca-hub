@@ -214,6 +214,10 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('artifact-deleted', { ...input }, () => this.adapter.artifactsDelete(input))
   }
 
+  async artifactsUnshare(input: Parameters<OrcaAdapter['artifactsUnshare']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('artifact-unshared', { ...input }, () => this.adapter.artifactsUnshare(input))
+  }
+
   async clipboardWrite(input: Parameters<OrcaAdapter['clipboardWrite']>[0]): Promise<Record<string, unknown>> {
     return this.mutating('clipboard-written', { ...input }, () => this.adapter.clipboardWrite(input))
   }
