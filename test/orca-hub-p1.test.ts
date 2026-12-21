@@ -426,6 +426,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'bot-reply': { text: 'Thread update', note: ['src/a.ts:1:first note', 'src/b.ts:2:second note'], file: ['C:/a.pdf', 'C:/b.pdf'], choice: ['Approve', 'Reject'], react: '👍', cardFile: 'C:/card.json', leaveThread: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'docs-create': { title: 'Launch notes', body: '# Launch', folder: 'Product', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'docs-append': { doc: 'doc-123', body: '## Update', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'sheets-create': { title: 'Q4 leads', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-chats-open': { chat: 'chat-123', bot: 'assistant', focus: true, confirm: true },
 }
 
@@ -1755,7 +1756,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 350, 'HUB_ACTIONS.length must be 350 after W2491 T3A docs-append, got ' + actions.size)
+  assert.equal(actions.size, 351, 'HUB_ACTIONS.length must be 351 after W2491 T3A sheets-create, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3495,7 +3496,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1530, 'total read pairs: ' + totalPairs + ' (1523 before docs-append keys W2491 T3A; measured, not estimated)')
+  assert.equal(totalPairs, 1535, 'total read pairs: ' + totalPairs + ' (1530 before sheets-create keys W2491 T3A; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -6607,5 +6608,80 @@ test('W2491 T3A: failed docs-append records failed and planned ledger rows', asy
   const receipt = await handler({ action: 'docs-append', doc: 'doc-123', body: '## Update', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'doc-appended' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: sheets-create builds exact argv with account and remote flags in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.sheetsCreate({ title: 'Q4 leads', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(fullResult.args, [
+    'sheets', 'create', 'Q4 leads', '--account', 'backend@dsh.local',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const minimalResult = await adapter.sheetsCreate({ title: 'Q4 leads' })
+  assert.deepEqual(minimalResult.args, ['sheets', 'create', 'Q4 leads', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: sheets-create requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'sheets-create', title: 'Q4 leads', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'sheets-create creates a new Google Sheet (external write) — pass confirm:true to proceed')
+  }
+  const gateFirst = await handler({ action: 'sheets-create' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(gateFirst.error.message, 'sheets-create creates a new Google Sheet (external write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: sheets-create rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { title: '' }, { title: ' ' }, { title: 7 },
+    { title: 'Q4 leads', account: '' }, { title: 'Q4 leads', account: ' ' }, { title: 'Q4 leads', account: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.sheetsCreate(input as Parameters<typeof adapter.sheetsCreate>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'sheets-create', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful sheets-create records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'sheets-create', title: 'Q4 leads', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'sheets', 'create', 'Q4 leads', '--account', 'backend@dsh.local',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'sheet-created' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed sheets-create records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'sheets_create_failed', message: 'spreadsheet could not be created' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'sheets-create', title: 'Q4 leads', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'sheet-created' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

@@ -63,11 +63,8 @@ function isAllowedWriteRoot(candidate: string): boolean {
   return false
 }
 
-/**
- * W2105/W2125/W2127 P1 branch table (verbs verified against Orca 1.4.312 help).
- * Split from tools.ts in W2127 to respect the 800-line budget; the tools.ts
- * switch falls through to this one when the action is a P1 action.
- */
+/** W2105/W2125/W2127 P1 branch table (verbs verified against Orca 1.4.312 help).
+ * Split from tools.ts in W2127; the tools.ts switch falls through for P1 actions. */
 export async function p1Switch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
         // ---- W2105 P1 branches (verbs verified against Orca 1.4.312 --help) ----
@@ -631,6 +628,9 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
         case 'docs-append':
           if (args.confirm !== true) return fail('invalid-argument', 'docs-append appends markdown to an existing Google Doc (external write) — pass confirm:true to proceed')
           { const doc = requiredString(args, 'doc'), body = typedArg<string>(args, 'body', 'string', action), bodyFile = typedArg<string>(args, 'bodyFile', 'string', action), account = typedArg<string>(args, 'account', 'string', action); if ((body !== undefined) === (bodyFile !== undefined)) return fail('invalid-argument', 'docs-append requires exactly one of body or bodyFile'); return { ok: true, action, data: await deps.hub.docsAppend({ doc, body, bodyFile, account, ...remoteOf(args) }) } }
+        case 'sheets-create':
+          if (args.confirm !== true) return fail('invalid-argument', 'sheets-create creates a new Google Sheet (external write) — pass confirm:true to proceed')
+          return { ok: true, action, data: await deps.hub.sheetsCreate({ title: requiredString(args, 'title'), account: typedArg<string>(args, 'account', 'string', action), ...remoteOf(args) }) }
         case 'bot-import-plan': {
           typedArg<boolean>(args, 'confirm', 'boolean', action)
           const file = requiredString(args, 'file')

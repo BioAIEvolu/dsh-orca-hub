@@ -314,6 +314,7 @@ export const HUB_ACTIONS = [  'status',
   'bot-reply',
   'docs-create',
   'docs-append',
+  'sheets-create',
   // W2335 B2 T1 余量
 ] as const
 
@@ -343,6 +344,7 @@ export const DESCRIPTION = [
   'W2491 T3A: bot-reply posts a reply to the external thread that woke the bot; pass confirm:true and at least one of text/textFile, note, file, choice, react, cardFile, or leaveThread, with remote targeting flags as needed.',
   'W2491 T3A: docs-create creates a new Google Doc from Markdown (external write); pass confirm:true with a title and exactly one of body or bodyFile, with optional folder, account, and remote targeting flags.',
   'W2491 T3A: docs-append appends Markdown to an existing Google Doc (external write); pass confirm:true with a doc and exactly one of body or bodyFile, with optional account and remote targeting flags.',
+  'W2491 T3A: sheets-create creates a new Google Sheet (external write); pass confirm:true with a title, optional account, and remote targeting flags.',
   'W2436 T2 batch 2: bot-chats-open opens a bot chat in the chat tab bar; pass confirm:true for this ledgered GUI state change, with a required chat id and optional bot and focus selectors.',
   'Full ledger set addendum: plugin-created.',
   'Full ledger set addendum: bot-google-setup-need-user.',
@@ -354,6 +356,7 @@ export const DESCRIPTION = [
   'Full ledger set addendum: bot-replied.',
   'Full ledger set addendum: doc-created.',
   'Full ledger set addendum: doc-appended.',
+  'Full ledger set addendum: sheet-created.',
   'W2436 T2: clipboard-write overwrites the local clipboard with supplied text; pass confirm:true for this reversible ledgered write.',
   'W2436 T2 batch 2: tab-profile-create creates a browser session profile; pass confirm:true for this ledgered write, with optional --scope isolated|imported.',
   'W2436 T2 batch 2: tab-profile-set switches a browser tab to another profile (reversible); pass confirm:true and exactly one of --page or --worktree, plus required --profile.',
@@ -382,7 +385,7 @@ export const ORCA_HUB_PARAMETERS = {
   objective: { type: 'string', description: 'run-create: objective text.' },
   runId: { type: 'string', description: 'Run id (run-create output or run-list).' },
   taskId: { type: 'string', description: 'Task id.' },
-  title: { type: 'string', description: 'task-create/worker-start: task title; terminal-rename: new tab title (empty string resets to the auto-generated one); terminal-set-pane-title: pane title (required); docs-create: Google Doc title (required positional).' },
+  title: { type: 'string', description: 'task-create/worker-start: task title; terminal-rename: new tab title (empty string resets to the auto-generated one); terminal-set-pane-title: pane title (required); docs-create: Google Doc title (required positional); sheets-create: Google Sheet title (required positional).' },
   spec: { type: 'string', description: 'task-create/worker-start: self-contained task spec.' },
   displayName: { type: 'string', description: 'Task display name.' },
   deps: { type: 'array', items: { type: 'string' }, description: 'Task dependency ids.' },
@@ -704,8 +707,8 @@ export const ORCA_HUB_PARAMETERS = {
   enabled: { type: 'string', description: 'computer-wait: --enabled <text> — hold once the element contains the text and none containing it is disabled (exclusive with text/windowTitle).' },
   windowTitle: { type: 'string', description: 'computer-wait: --window-title <text> (exclusive with text/enabled).' },
   // W2260 B1：本地纯读批次的六个新参数键（逐一对照 archived 1.4.312 help）。
-  pairingCode: { type: 'string', description: 'diagnostics-memory/mcp-list/terminal-daemon-status/cookie-sources/ports/host-name/reference-add/reference-remove/plugin-shot/bot-post/bot-reply/docs-create/docs-append: run against a remote Orca server using an orca://pair?... code.' },
-  environment: { type: 'string', description: 'remote targeting: diagnostics-memory/mcp-list/terminal-daemon-status/cookie-sources/ports/host-name/reference-add/reference-remove/plugin-shot/bot-post/bot-reply/docs-create/docs-append --environment <selector> (id or name, relayed-wsl:, or local); environment-show: --environment <selector> is the REQUIRED environment to show (different semantics, same flag).' },
+  pairingCode: { type: 'string', description: 'diagnostics-memory/mcp-list/terminal-daemon-status/cookie-sources/ports/host-name/reference-add/reference-remove/plugin-shot/bot-post/bot-reply/docs-create/docs-append/sheets-create: run against a remote Orca server using an orca://pair?... code.' },
+  environment: { type: 'string', description: 'remote targeting: diagnostics-memory/mcp-list/terminal-daemon-status/cookie-sources/ports/host-name/reference-add/reference-remove/plugin-shot/bot-post/bot-reply/docs-create/docs-append/sheets-create --environment <selector> (id or name, relayed-wsl:, or local); environment-show: --environment <selector> is the REQUIRED environment to show (different semantics, same flag).' },
   referenceSite: { type: 'string', description: 'reference-add: --reference-site <id>.' },
   keys: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], description: 'reference-remove: one or more Jira keys to pass as repeated --key flags (string or string array).' },
   recipeId: { type: 'string', description: 'vm-recipe-doctor: <recipe-id> (positional, required).' },
