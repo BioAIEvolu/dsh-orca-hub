@@ -1,8 +1,4 @@
-import { type HubToolDeps, fail, requiredString, typedArg, remoteOf, botReplyInput, automationsWatchPrInput, optionalJsonConfig } from './tools-shared.ts'
-import { isAbsolute as pathIsAbsolute, relative as pathRelative, resolve as pathResolve, join as pathJoin, dirname as pathDirname } from 'node:path'
-import { homedir as osHomedir, tmpdir as osTmpdir } from 'node:os'
-import { realpathSync as fsRealpathSync } from 'node:fs'
-import { PLUGIN_CREATE_TEMPLATES } from './plugin-create-input.ts'
+import { type HubToolDeps, fail, requiredString, typedArg, remoteOf, botReplyInput, automationsWatchPrInput, optionalJsonConfig } from './tools-shared.ts'; import { isAbsolute as pathIsAbsolute, relative as pathRelative, resolve as pathResolve, join as pathJoin, dirname as pathDirname } from 'node:path'; import { homedir as osHomedir, tmpdir as osTmpdir } from 'node:os'; import { realpathSync as fsRealpathSync } from 'node:fs'; import { PLUGIN_CREATE_TEMPLATES } from './plugin-create-input.ts'
 // W2409 P1-2: write targets are allowed only under an Orca workspace, cwd, OS temp, or ORCA_ALLOWED_OUTPUT_ROOTS (semicolon-separated); relative paths resolve against cwd.
 function isAllowedWriteRoot(candidate: string): boolean {
   // W2430 P1-2 (W2427 review): a lexical check passes paths that TRAVEL through a
@@ -27,10 +23,8 @@ function isAllowedWriteRoot(candidate: string): boolean {
       }
     }
   }
-  const normalizedRaw = pathIsAbsolute(candidate) ? candidate : pathResolve(candidate)
-  const normalized = real(normalizedRaw) ?? normalizedRaw
-  const roots: string[] = []
-  const pushReal = (r: string) => { const rr = real(r); if (rr) roots.push(rr) }
+  const normalizedRaw = pathIsAbsolute(candidate) ? candidate : pathResolve(candidate); const normalized = real(normalizedRaw) ?? normalizedRaw
+  const roots: string[] = []; const pushReal = (r: string) => { const rr = real(r); if (rr) roots.push(rr) }
   pushReal(process.cwd())
   pushReal(pathJoin(osHomedir(), 'orca', 'workspaces'))
   if (process.env.ORCA_WORKSPACES_ROOT) pushReal(process.env.ORCA_WORKSPACES_ROOT)
@@ -583,6 +577,12 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           if (args.confirm !== true) return fail('invalid-argument', 'bot google-setup step records a Google setup step status (external auth write) — pass confirm:true to proceed'); const step = requiredString(args, 'step'), status = requiredString(args, 'status'), note = typedArg<string>(args, 'note', 'string', action); if (!['account', 'project', 'apis', 'branding', 'links', 'publish', 'client', 'connect'].includes(step)) return fail('invalid-argument', 'bot-google-setup-step step must be account, project, apis, branding, links, publish, client, or connect'); if (!['active', 'done', 'skipped', 'failed', 'pending'].includes(status)) return fail('invalid-argument', 'bot-google-setup-step status must be active, done, skipped, failed, or pending'); if (note !== undefined && note.trim() === '') return fail('invalid-argument', 'bot-google-setup-step note must be a non-empty string'); return { ok: true, action, data: await deps.hub.botGoogleSetupStep({ step, status, note, ...remoteOf(args) }) } }
         case 'bot-google-setup-set': {
           if (args.confirm !== true) return fail('invalid-argument', 'bot google-setup set writes Google setup answers (account/project/services) (external auth write) — pass confirm:true to proceed'); const account = typedArg<string>(args, 'account', 'string', action), accounts = typedArg<string>(args, 'accounts', 'string', action), kind = typedArg<string>(args, 'kind', 'string', action), project = typedArg<string>(args, 'project', 'string', action), services = typedArg<string>(args, 'services', 'string', action), page = typedArg<string>(args, 'page', 'string', action); for (const [key, value] of Object.entries({ account, accounts, project, services, page })) if (value !== undefined && value.trim() === '') return fail('invalid-argument', `bot-google-setup-set ${key} must be a non-empty string`); if (kind !== undefined && kind !== 'work' && kind !== 'personal') return fail('invalid-argument', 'bot-google-setup-set kind must be work or personal'); return { ok: true, action, data: await deps.hub.botGoogleSetupSet({ account, accounts, kind: kind as 'work' | 'personal' | undefined, project, services, page, ...remoteOf(args) }) } }
+        case 'bot-google-setup-answer': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot google-setup answer records the owner typed answer to a setup card (external auth write) — pass confirm:true to proceed')
+          const path = requiredString(args, 'path'), values = requiredString(args, 'values'), card = typedArg<string>(args, 'card', 'string', action)
+          if (card !== undefined && card.trim() === '') return fail('invalid-argument', 'bot-google-setup-answer card must be a non-empty string')
+          return { ok: true, action, data: await deps.hub.botGoogleSetupAnswer({ path, values, card, ...remoteOf(args) }) }
+        }
         case 'bot-create': {
           const name = requiredString(args, 'name'), purpose = requiredString(args, 'purpose')
           const on = typedArg<string>(args, 'on', 'string', action)
