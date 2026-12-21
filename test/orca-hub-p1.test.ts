@@ -416,6 +416,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'speech-openai-key-status': {},
   'bot-import-sources': {},
   'bot-import-read': { path: './import' },
+  'bot-import-plan': { file: './plan.json' },
   'bot-google-setup-show': {},
   'bot-google-setup-need-user': { step: 'oauth', note: 'Complete browser sign-in', confirm: true },
   'bot-create': { name: 'Triage helper', purpose: 'Routes incoming support requests.', on: 'production', template: 'custom-template', agent: 'codex', model: 'gpt-5.6', effort: 'high', watches: 'new support requests', does: 'routes each request', reports: 'daily queue summary', worktree: ['current', 'name:isolated'] },
@@ -1748,7 +1749,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 343, 'HUB_ACTIONS.length must be 343 after W2480 B0 bot-create, got ' + actions.size)
+  assert.equal(actions.size, 344, 'HUB_ACTIONS.length must be 344 after W2480 B0 bot-import-plan, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1763,7 +1764,7 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
-  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-chats-open', 'bot-create', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-use-default']) {
+  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-chats-open', 'bot-create', 'bot-import-plan', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-use-default']) {
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   // 六条动作的 confirm 要求写明
@@ -3482,7 +3483,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1492, 'total read pairs: ' + totalPairs + ' (1481 before bot-create keys W2480 B0; measured, not estimated)')
+  assert.equal(totalPairs, 1494, 'total read pairs: ' + totalPairs + ' (1492 before bot-import-plan keys W2480 B0; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -3525,6 +3526,7 @@ test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必�
   }
   // handler 本地键：不产生命令行也不改变 ok 状态（数据级过滤/等待控制）——逐条豁免与理由
   const EXEMPT: Record<string, string> = {
+    'bot-import-plan/confirm': 'handler-local optional boolean validated for schema compatibility; the Orca plan card owns approval and confirm is not forwarded',
     'ledger-list/kind': 'handler-local journal kind filter（W2187 建议4 过滤行为专测钉住）——数据级，无 CLI flag',
     'ledger-list/limit': 'handler-local journal row cap——数据级，无 CLI flag',
     'worker-wait/maxWaitMs': 'handler-local wait bound（等待上限语义：maxWaitMs 0 即超时；pollMs 下限 250 由 W2187 建议4 专测钉住；300,000 上限真实 300s 不可测记残余）——非命令行键',
@@ -6085,5 +6087,57 @@ test('W2480 B0: failed bot-create offer is marked failed in the ledger', async (
   const receipt = await handler({ action: 'bot-create', name: 'Triage helper', purpose: 'Routes incoming support requests.' }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'bot-create-offer' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2480 B0: bot-import-plan builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.botImportPlan({ file: 'C:/imports/plan.json' })
+  assert.deepEqual(result.args, ['bot', 'import', 'plan', '--file', 'C:/imports/plan.json', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2480 B0: bot-import-plan rejects missing and empty files before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(() => adapter.botImportPlan({} as never), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.botImportPlan({ file: ' ' }), { code: 'invalid-argument' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const sample of [
+    { action: 'bot-import-plan' },
+    { action: 'bot-import-plan', file: '' },
+    { action: 'bot-import-plan', file: 7 },
+  ]) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(sample))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(sample))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2480 B0: bot-import-plan presents a plan card and records success', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'bot-import-plan', file: 'C:/imports/plan.json' }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['bot', 'import', 'plan', '--file', 'C:/imports/plan.json', '--json'])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-import-plan-card' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2480 B0: failed bot-import-plan is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_import_plan_failed', message: 'plan could not be imported' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-import-plan', file: 'C:/imports/plan.json' }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-import-plan-card' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

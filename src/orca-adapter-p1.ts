@@ -568,6 +568,10 @@ export class OrcaAdapter extends OrcaAdapterCore {
   }
   async botChatsOpen(input: { chat: string; bot?: string; focus?: boolean }): Promise<OrcaCall> { if (typeof input.chat !== 'string' || input.chat.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-chats-open requires a non-empty chat id string'); if (input.bot !== undefined && (typeof input.bot !== 'string' || input.bot.trim() === '')) throw new OrcaHubError('invalid-argument', 'bot-chats-open bot must be a non-empty string'); if (input.focus !== undefined && typeof input.focus !== 'boolean') throw new OrcaHubError('invalid-argument', 'bot-chats-open focus must be a boolean'); const flags: string[] = ['open', input.chat]; if (input.bot !== undefined) flags.push('--bot', input.bot); if (input.focus === true) flags.push('--focus'); return this.call('bot-chats-open', flags) }
   async botCreate(input: BotCreateInput): Promise<OrcaCall> { return this.call('bot-create', botCreateArgs(input)) }
+  async botImportPlan(input: { file: string }): Promise<OrcaCall> {
+    if (typeof input.file !== 'string' || input.file.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-import-plan requires a non-empty file string')
+    return this.call('bot-import-plan', ['plan', '--file', input.file])
+  }
   async botGoogleSetupNeedUser(input: { step: string; note: string }): Promise<OrcaCall> { if (typeof input.step !== 'string' || input.step.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-google-setup-need-user requires a non-empty step string'); if (typeof input.note !== 'string' || input.note.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-google-setup-need-user requires a non-empty note string'); return this.call('bot-google-setup-need-user', ['need-user', input.step, '--note', input.note]) }
   async tabProfileCreate(input: { label: string; scope?: 'isolated' | 'imported' }): Promise<OrcaCall> {
     if (typeof input.label !== 'string' || input.label.trim() === '') {

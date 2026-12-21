@@ -630,6 +630,11 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
             worktree: rawWorktree as string | string[] | undefined,
           }) }
         }
+        case 'bot-import-plan': {
+          typedArg<boolean>(args, 'confirm', 'boolean', action)
+          const file = requiredString(args, 'file')
+          return { ok: true, action, data: await deps.hub.botImportPlan({ file }) }
+        }
         case 'bot-chats-open': {
           if (args.confirm !== true) return fail('invalid-argument', 'bot-chats-open opens a bot chat tab in its tab bar (GUI state change) — pass confirm:true to proceed')
           const chat = args.chat

@@ -382,6 +382,7 @@ export const ORCA_VERBS = {
   'speech-openai-key-status': { group: 'speech', verb: 'openai-key' },
   'bot-import-sources': { group: 'bot', verb: 'import' },
   'bot-import-read': { group: 'bot', verb: 'import' },
+  'bot-import-plan': { group: 'bot', verb: 'import' },
   'bot-google-setup-show': { group: 'bot', verb: 'google-setup' },
   'bot-google-setup-need-user': { group: 'bot', verb: 'google-setup' },
   'bot-create': { group: 'bot', verb: 'create' },
