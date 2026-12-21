@@ -397,6 +397,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'vm-recipe-doctor': { recipeId: 'r1' },
   'terminal-daemon-status': {},
   'cookie-sources': {},
+  'cookie-get': { url: 'https://example.com', worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'ports': {},
   'host-list': {},
   'host-name': {},
@@ -1780,7 +1781,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 381, 'HUB_ACTIONS.length must be 381 after W2511 T3C set-credentials, got ' + actions.size)
+  assert.equal(actions.size, 382, 'HUB_ACTIONS.length must be 382 after W2511 T3C cookie-get, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3524,7 +3525,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1695, 'total read pairs: ' + totalPairs + ' (set-credentials reads user, pass, worktree, pairingCode, environment, and confirm; linear-connect reads key, pairingCode, environment, and confirm; speech-openai-key-set reads key, pairingCode, environment, and confirm; speech-openai-key-clear reads pairingCode, environment, confirm, and confirmDestructive; google-connect reads services, account, pairingCode, environment, and confirm; google-disconnect reads account, revoke, pairingCode, environment, confirm, and confirmDestructive; google-client-export reads out, pairingCode, environment, and confirm; google-client-import reads file, pairingCode, environment, and confirm; auth-login reads org, switch, pairingCode, environment, and confirm; auth-logout reads pairingCode, environment, confirm, and confirmDestructive; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
+  assert.equal(totalPairs, 1700, 'total read pairs: ' + totalPairs + ' (cookie-get reads url, worktree, pairingCode, environment, and confirm; set-credentials reads user, pass, worktree, pairingCode, environment, and confirm; linear-connect reads key, pairingCode, environment, and confirm; speech-openai-key-set reads key, pairingCode, environment, and confirm; speech-openai-key-clear reads pairingCode, environment, confirm, and confirmDestructive; google-connect reads services, account, pairingCode, environment, and confirm; google-disconnect reads account, revoke, pairingCode, environment, confirm, and confirmDestructive; google-client-export reads out, pairingCode, environment, and confirm; google-client-import reads file, pairingCode, environment, and confirm; auth-login reads org, switch, pairingCode, environment, and confirm; auth-logout reads pairingCode, environment, confirm, and confirmDestructive; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -9045,4 +9046,114 @@ test('W2511 T3C: speech-openai-key-clear records success and failure in the ledg
   assert.equal(failureReceipt.ok, false)
   const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'speech-openai-key-cleared' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2511 T3C: cookie-get builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.cookieGet({
+    url: 'https://example.com', worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(fullResult.args, [
+    'cookie', 'get', '--url', 'https://example.com', '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  const minimalResult = await adapter.cookieGet({})
+  assert.deepEqual(minimalResult.args, ['cookie', 'get', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-get requires explicit confirmation before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'cookie get reads browser cookies (sensitive credential read) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'cookie-get', confirm, url: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-get rejects invalid selectors and remote targeting before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { url: '' }, { url: ' ' }, { url: 7 },
+    { worktree: '' }, { worktree: ' ' }, { worktree: 7 },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: '' }, { environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.cookieGet(input as Parameters<typeof adapter.cookieGet>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'cookie-get', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-get returns cookie data but records selectors only', async () => {
+  const cookieResult = { cookies: [{ name: 'session', value: 'fake-cookie-value' }] }
+  const { spawn, calls } = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: cookieResult }), stderr: '',
+  }])
+  const eventRecords: unknown[] = []
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn, statePath: null,
+    onEvent: (event) => eventRecords.push(event),
+    onLedger: (event) => ledgerEvents.push(event),
+  }) })
+  const input = {
+    action: 'cookie-get', url: 'https://example.com', worktree: 'name:wt',
+    pairingCode: 'fake-pair-code', environment: 'env1', confirm: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(receipt.data, cookieResult)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'cookie', 'get', '--url', 'https://example.com', '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'cookies-read' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(eventRecords.map((event) => (event as { kind: string }).kind), ['cookies-read'])
+  const selectors = '{"url":"https://example.com","worktree":"name:wt"}'
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === selectors))
+  assert.ok(eventRecords.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === selectors))
+  assert.ok(!JSON.stringify(ledgerEvents).includes('fake-cookie-value'))
+  assert.ok(!JSON.stringify(eventRecords).includes('fake-cookie-value'))
+  assert.ok(!JSON.stringify(ledgerEvents).includes('fake-pair-code'))
+  assert.ok(!JSON.stringify(eventRecords).includes('fake-pair-code'))
+  assert.ok(!JSON.stringify(ledger).includes('fake-cookie-value'))
+  assert.ok(!JSON.stringify(ledger).includes('fake-pair-code'))
+})
+
+test('W2511 T3C: cookie-get hides CLI cookie data on failure and records failed and planned rows', async () => {
+  const cookieValue = 'fake-cookie-value'
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'cookie_get_failed', message: 'request failed: ' + cookieValue } }),
+    stderr: 'request failed: ' + cookieValue,
+  }])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({
+    action: 'cookie-get', url: 'https://example.com', worktree: 'name:wt', confirm: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error?.message, 'cookie-get failed')
+  const ledger = await handler({ action: 'ledger-list', kind: 'cookies-read' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.ok(!JSON.stringify(receipt).includes(cookieValue))
+  assert.ok(!JSON.stringify(ledger).includes(cookieValue))
+  assert.ok(!JSON.stringify(ledgerEvents).includes(cookieValue))
 })

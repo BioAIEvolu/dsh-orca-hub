@@ -472,6 +472,23 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
     return this.call('browser-identity-get', ['get'])
   }
 
+  async cookieGet(input: { url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries(input)) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'cookie-get ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags: string[] = []
+    if (input.url !== undefined) flags.push('--url', input.url)
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      return await this.call('cookie-get', flags)
+    } catch {
+      throw new OrcaHubError('runtime-error', 'cookie-get failed')
+    }
+  }
+
   async browserIdentitySet(input: { mode: string; reset?: boolean }): Promise<OrcaCall> {
     if (!input.mode) throw new OrcaHubError('invalid-argument', 'browser-identity-set requires --mode <clean|native>')
     enumReject('browser-identity-set --mode', input.mode, ['clean', 'native'])

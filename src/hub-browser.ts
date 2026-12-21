@@ -1,4 +1,6 @@
 import { OrcaHubReadonly } from './hub-readonly.ts'
+import { OrcaHubError } from './errors.ts'
+import type { HubExternalEvent } from './hub-core.ts'
 
 /**
  * W2147 B4: browser surface (43 actions). Reads plain; the 32 writes drive the
@@ -253,6 +255,30 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
 
   async browserIdentityGet(): Promise<Record<string, unknown>> {
     return (await this.adapter.browserIdentityGet()).result
+  }
+
+  async cookieGet(input: { url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const kind = 'cookies-read'
+    const ledgerInput = {
+      ...(input.url === undefined ? {} : { url: input.url }),
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+    }
+    this.emitPlan(kind, ledgerInput)
+    try {
+      const call = await this.adapter.cookieGet(input)
+      const at = Date.now()
+      const safeEvent: HubExternalEvent = { kind, op: call.verb, input: ledgerInput, result: { read: true }, at }
+      this.options.onEvent?.(safeEvent)
+      this.options.onLedger?.({ ...safeEvent, phase: 'done' })
+      this.journal.append({ at, kind, phase: 'done', op: call.verb })
+      return call.result
+    } catch (error) {
+      const safeError = error instanceof OrcaHubError && error.code === 'invalid-argument'
+        ? error
+        : new OrcaHubError('runtime-error', 'cookie-get failed')
+      this.journal.append({ at: Date.now(), kind, phase: 'failed', error: safeError.message })
+      throw safeError
+    }
   }
 
   async browserIdentitySet(input: { mode: string; reset?: boolean }): Promise<Record<string, unknown>> {

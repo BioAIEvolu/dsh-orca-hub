@@ -340,6 +340,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'vm-recipe-doctor': ['recipeId', 'repoPath'],
   'terminal-daemon-status': ['environment', 'pairingCode'],
   'cookie-sources': ['environment', 'pairingCode'],
+  'cookie-get': ['confirm', 'environment', 'pairingCode', 'url', 'worktree'],
   'ports': ['all', 'environment', 'pairingCode', 'worktree'],
   'host-list': ['includeWsl'],
   'host-name': ['confirm', 'environment', 'name', 'pairingCode'],

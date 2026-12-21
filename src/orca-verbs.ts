@@ -361,6 +361,7 @@ export const ORCA_VERBS = {
   'vm-recipe-doctor': { group: 'vm', verb: 'recipe' },
   'terminal-daemon-status': { group: 'terminal-daemon', verb: 'status' },
   'cookie-sources': { group: 'cookie', verb: 'sources' },
+  'cookie-get': { group: 'cookie', verb: 'get' },
   'ports': { group: null, verb: 'ports' },
   'host-list': { group: 'host', verb: 'list' },
   'host-name': { group: 'host', verb: 'name' },
