@@ -1,4 +1,4 @@
-import { fail, type HubToolDeps, requiredString } from './tools-shared.ts'
+import { fail, type HubToolDeps, requiredString, typedArg } from './tools-shared.ts'
 import { remoteOf } from './tools-shared.ts'
 
 /**
@@ -31,6 +31,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       }) }
     case 'account-list':
       return { ok: true, action, data: await deps.hub.accountList({ agent: typeof args.agent === 'string' ? args.agent : undefined }) }
+    case 'auth-login':
+      if (args.confirm !== true) return fail('invalid-argument', 'auth login signs this Orca host in to the Orca account (prints a sign-in link and code) — pass confirm:true to proceed')
+      { const org = typedArg<string>(args, 'org', 'string', action), useSwitch = typedArg<boolean>(args, 'switch', 'boolean', action)
+        typedArg<string>(args, 'pairingCode', 'string', action)
+        typedArg<string>(args, 'environment', 'string', action)
+        return { ok: true, action, data: await deps.hub.authLogin({ org, switch: useSwitch, ...remoteOf(args) }) } }
     case 'auth-status':
       return { ok: true, action, data: await deps.hub.authStatus() }
     case 'artifacts-list':

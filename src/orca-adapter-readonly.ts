@@ -92,6 +92,25 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('account-list', flags)
   }
 
+  async authLogin(input: { org?: string; switch?: boolean; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (input.org !== undefined && (typeof input.org !== 'string' || input.org.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'auth-login org must be a non-empty string')
+    }
+    if (input.switch !== undefined && typeof input.switch !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'auth-login switch must be a boolean')
+    }
+    for (const [key, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'auth-login ' + key + ' must be a non-empty string')
+      }
+    }
+    const flags: string[] = []
+    if (input.org !== undefined) flags.push('--org', input.org)
+    if (input.switch === true) flags.push('--switch')
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('auth-login', flags)
+  }
+
   async authStatus(): Promise<OrcaCall> {
     return this.call('auth-status')
   }
