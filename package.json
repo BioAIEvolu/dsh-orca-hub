@@ -25,7 +25,7 @@
     "codex",
     "claude-code",
     "kimi",
-    "agent-hub"
+    "agent-orchestration"
   ],
   "main": "lib/index.mjs",
   "exports": {
