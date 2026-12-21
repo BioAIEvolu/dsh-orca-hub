@@ -58,7 +58,7 @@
 
 | 能力 | 说明 |
 |---|---|
-| **一个工具，342 个 action** | `dsh_orca_hub` 一个入口覆盖编排、终端、Worktree、Agent、仓库、Linear、Jira、Google、Slack、Emulator、浏览器与桌面自动化 |
+| **一个工具，346 个 action** | `dsh_orca_hub` 一个入口覆盖编排、终端、Worktree、Agent、仓库、Linear、Jira、Google、Slack、Emulator、浏览器与桌面自动化 |
 | **隔离执行** | Worker 在 Orca 管理的独立 Worktree 上运行，主工作区不被污染 |
 | **决策闸** | `gate-create` / `gate-resolve` 让人工在关键节点拍板；PR 必须经人批准 |
 | **Fail-closed** | 只复制 Orca `--json` 返回的 id，不发明 id；非零退出、空 stdout、非 JSON、`ok:false` 一律抛结构化错误 |
@@ -87,7 +87,7 @@
 | Terminal | 12 | `terminal-list` · `terminal-create` · `terminal-read` · `terminal-send` · `terminal-wait` · `terminal-close` · `terminal-split` · `terminal-rename` |
 | Agent 会话 | 13 | `agent-installed` · `agent-models` · `agent-launch` · `agent-list` · `agent-show` · `agent-read` · `agent-send` · `agent-wait` · `agent-hooks-*` |
 | 仓库 / 项目 / 文件 | 18 | `repo-list` · `repo-show` · `repo-add` · `project-list` · `project-setup-*` · `file-diff` · `file-open` |
-| 只读 / 平台工具 | 52 | `bot-*` · `automations-*` · `artifacts-list` · `account-list` · `auth-status` · `skills-*` · `vm-env-doctor` · `plugin-list` · `plugin-inspect` |
+| 只读 / 平台工具 | 56 | `bot-*` · `automations-*` · `artifacts-list` · `account-list` · `auth-status` · `skills-*` · `vm-env-doctor` · `plugin-list` · `plugin-inspect` |
 | Linear | 33 | `linear-issue` · `linear-list` · `linear-search` · `linear-create` · `linear-save-issue` · `linear-comment-*` · `linear-relation-*` |
 | Jira | 21 | `jira-issue` · `jira-list` · `jira-search` · `jira-create` · `jira-status-set` · `jira-comment-*` |
 | Google 系 | 30 | `gmail-*` · `google-*` · `calendar-*` · `contacts-find` · `drive-*` · `docs-*` · `sheets-*` |

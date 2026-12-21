@@ -1,6 +1,6 @@
 {
   "name": "dsh-orca-hub",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "DS Bot hub plugin for Orca: coordinate Orca runs, tasks, workers, worktrees and multi-agent work through one dsh_orca_hub tool.",
   "type": "module",
   "license": "MIT",

@@ -58,7 +58,7 @@ One `dsh_orca_hub` tool call connects DS Bot to Orca's runs, tasks, workers, wor
 
 | Feature | Description |
 |---|---|
-| **One tool, 342 actions** | A single `dsh_orca_hub` entry covers orchestration, terminals, worktrees, agents, repos, Linear, Jira, Google, Slack, Emulator, browser and desktop automation |
+| **One tool, 346 actions** | A single `dsh_orca_hub` entry covers orchestration, terminals, worktrees, agents, repos, Linear, Jira, Google, Slack, Emulator, browser and desktop automation |
 | **Isolated execution** | Workers run on Orca-managed worktrees, keeping the main workspace clean |
 | **Decision gates** | `gate-create` / `gate-resolve` let a human decide at key points; PRs always need human approval |
 | **Fail-closed** | Only copies ids returned by Orca `--json`; non-zero exit, empty stdout, non-JSON or `ok:false` becomes a structured error |
@@ -87,7 +87,7 @@ One `dsh_orca_hub` tool call connects DS Bot to Orca's runs, tasks, workers, wor
 | Terminal | 12 | `terminal-list` · `terminal-create` · `terminal-read` · `terminal-send` · `terminal-wait` · `terminal-close` · `terminal-split` · `terminal-rename` |
 | Agent sessions | 13 | `agent-installed` · `agent-models` · `agent-launch` · `agent-list` · `agent-show` · `agent-read` · `agent-send` · `agent-wait` · `agent-hooks-*` |
 | Repo / project / file | 18 | `repo-list` · `repo-show` · `repo-add` · `project-list` · `project-setup-*` · `file-diff` · `file-open` |
-| Read-only / platform | 52 | `bot-*` · `automations-*` · `artifacts-list` · `account-list` · `auth-status` · `skills-*` · `vm-env-doctor` · `plugin-list` · `plugin-inspect` |
+| Read-only / platform | 56 | `bot-*` · `automations-*` · `artifacts-list` · `account-list` · `auth-status` · `skills-*` · `vm-env-doctor` · `plugin-list` · `plugin-inspect` |
 | Linear | 33 | `linear-issue` · `linear-list` · `linear-search` · `linear-create` · `linear-save-issue` · `linear-comment-*` · `linear-relation-*` |
 | Jira | 21 | `jira-issue` · `jira-list` · `jira-search` · `jira-create` · `jira-status-set` · `jira-comment-*` |
 | Google | 30 | `gmail-*` · `google-*` · `calendar-*` · `contacts-find` · `drive-*` · `docs-*` · `sheets-*` |
