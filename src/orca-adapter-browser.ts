@@ -489,6 +489,30 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
     }
   }
 
+  async storageLocalSet(input: { key: string; value: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({
+      key: input.key, value: input.value, worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if ((name === 'key' || name === 'value') && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'storage-local-set ' + name + ' must be a non-empty string')
+      }
+      if (name !== 'key' && name !== 'value' && value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'storage-local-set ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags = [
+      'set', '--key', input.key, '--value', input.value,
+      ...(input.worktree === undefined ? [] : ['--worktree', input.worktree]),
+      ...this.remoteTargetFlags(input),
+    ]
+    try {
+      const call = await this.call('storage-local-set', flags)
+      return { verb: call.verb, args: call.args, result: { written: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'storage-local-set failed')
+    }
+  }
+
   async cookieGet(input: { url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     for (const [name, value] of Object.entries(input)) {
       if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {

@@ -266,6 +266,14 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
     return this.mutating('storage-local-read', ledgerInput, () => this.adapter.storageLocalGet(input))
   }
 
+  async storageLocalSet(input: { key: string; value: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('storage-local-write', ledgerInput, () => this.adapter.storageLocalSet(input))
+  }
+
   async cookieGet(input: { url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     const kind = 'cookies-read'
     const ledgerInput = {
