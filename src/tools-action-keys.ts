@@ -376,6 +376,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'plugin-create': ['confirm', 'dir', 'id', 'name', 'publisher', 'template'],
   'speech-openai-key-status': ['environment', 'pairingCode'],
   'speech-openai-key-set': ['confirm', 'environment', 'key', 'pairingCode'],
+  'set-credentials': ['confirm', 'environment', 'pairingCode', 'pass', 'user', 'worktree'],
   'speech-openai-key-clear': ['confirm', 'confirmDestructive', 'environment', 'pairingCode'],
   'bot-import-sources': ['environment', 'pairingCode'],
   'bot-import-read': ['environment', 'pairingCode', 'path'],

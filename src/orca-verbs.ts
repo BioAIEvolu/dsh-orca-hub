@@ -404,6 +404,7 @@ export const ORCA_VERBS = {
   'speech-openai-key-status': { group: 'speech', verb: 'openai-key' },
   'speech-openai-key-set': { group: 'speech', verb: 'openai-key' },
   'speech-openai-key-clear': { group: 'speech', verb: 'openai-key' },
+  'set-credentials': { group: 'set', verb: 'credentials' },
   'bot-import-sources': { group: 'bot', verb: 'import' },
   'bot-import-read': { group: 'bot', verb: 'import' },
   'bot-import-plan': { group: 'bot', verb: 'import' },

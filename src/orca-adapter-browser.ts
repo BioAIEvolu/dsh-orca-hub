@@ -477,4 +477,21 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
     enumReject('browser-identity-set --mode', input.mode, ['clean', 'native'])
     return this.call('browser-identity-set', ['set', '--mode', input.mode, ...(input.reset === true ? ['--reset'] : [])])
   }
+
+  async setCredentials(input: { user: string; pass: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({ user: input.user, pass: input.pass, worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment })) {
+      if ((name === 'user' || name === 'pass') && value === undefined || value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'set-credentials ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags = ['--user', input.user, '--pass', input.pass]
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      const call = await this.call('set-credentials', flags)
+      return { verb: call.verb, args: call.args, result: { stored: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'set-credentials failed')
+    }
+  }
 }

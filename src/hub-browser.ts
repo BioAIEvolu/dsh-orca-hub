@@ -258,4 +258,9 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
   async browserIdentitySet(input: { mode: string; reset?: boolean }): Promise<Record<string, unknown>> {
     return this.mutating('browser-identity-set', { ...input }, () => this.adapter.browserIdentitySet(input))
   }
+
+  async setCredentials(input: { user: string; pass: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = { user: input.user, ...(input.worktree === undefined ? {} : { worktree: input.worktree }) }
+    return this.mutating('credentials-set', ledgerInput, () => this.adapter.setCredentials(input))
+  }
 }

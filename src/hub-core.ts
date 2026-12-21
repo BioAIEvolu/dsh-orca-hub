@@ -33,6 +33,7 @@ export type HubExternalEvent = {
     | 'account-added' | 'account-removed' | 'account-selected' | 'auth-logged-in' | 'auth-logged-out'
     | 'terminal-renamed' | 'chat-renamed' | 'host-name-set' | 'bot-google-setup-need-user' | 'bot-google-setup-started' | 'bot-google-setup-step' | 'bot-google-setup-set' | 'bot-google-setup-answered' | 'bot-google-setup-done' | 'bot-google-setup-failed' | 'bot-composio-setup' | 'bot-composio-events' | 'bot-chat-opened' | 'bot-create-offer' | 'bot-posted' | 'bot-replied' | 'doc-created' | 'doc-appended' | 'sheet-created' | 'sheet-appended' | 'drive-uploaded' | 'skill-shared' | 'artifact-shared' | 'artifact-updated' | 'bot-import-plan-card' | 'bot-import-done-card' | 'automation-watch-pr-created' | 'pane-renamed' | 'terminal-split' | 'terminal-switched' | 'reference-added' | 'reference-removed' | 'clipboard-written' | 'opened' | 'url-opened' | 'pdf-saved' | 'page-reloaded' | 'window-focused' | 'tab-profile-created' | 'tab-profile-set' | 'tab-profile-default' | 'tab-profile-default-set' | 'plugin-types-generated' | 'plugin-dev-inspected' | 'plugin-opened' | 'plugin-shot-captured' | 'plugin-created'
     | 'bot-tools-connected'
+    | 'credentials-set'
     | 'artifact-deleted' | 'artifact-unshared'
     | 'worktree-activated' | 'worktree-metadata-set' | 'agent-hooks-enabled' | 'agent-hooks-disabled'
     | 'file-opened' | 'file-changed-opened'

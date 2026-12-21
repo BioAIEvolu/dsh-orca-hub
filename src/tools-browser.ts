@@ -1,4 +1,4 @@
-import { type HubToolDeps, fail, requiredString } from './tools-shared.ts'
+import { type HubToolDeps, fail, requiredString, remoteOf, typedArg } from './tools-shared.ts'
 
 /**
  * W2147 B4: browser branch table (43 actions). Reads plain; the 32 writes drive
@@ -337,6 +337,15 @@ export async function browserSwitch(action: string, args: Record<string, unknown
     case 'browser-identity-set': {
       if (args.confirm !== true) return fail('invalid-argument', 'browser identity set changes which browser the Orca host renders pages with (write) — pass confirm:true to proceed')
       return { ok: true, action, data: await deps.hub.browserIdentitySet({ mode: requiredString(args, 'mode'), reset: args.reset === true }) }
+    }
+    case 'set-credentials': {
+      if (args.confirm !== true) return fail('invalid-argument', 'set credentials affects browser page login (credential write) - pass confirm:true to proceed')
+      const user = requiredString(args, 'user')
+      const pass = requiredString(args, 'pass')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.setCredentials({ user, pass, worktree, ...remoteOf(args) }) }
     }
     default:
       return undefined

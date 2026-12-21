@@ -254,6 +254,8 @@ export const ORCA_HUB_PARAMETERS = {
   // W2131 C: Jira parameters
   site: { type: 'string', description: 'jira-*: site id (optional; defaults to the connected site).' },
   key: { type: 'string', description: 'linear-connect: required Linear API key sent via stdin; speech-openai-key-set: required OpenAI key sent via stdin and never retained in ledger or returned data; jira-*: issue key (positional, required for most jira verbs); browser-keypress: --key <name> (required); computer-hotkey: --key <key-combo>; computer-press-key: --key <key> (both required).' },
+  user: { type: 'string', description: 'set-credentials: required --user value for a browser page login.' },
+  pass: { type: 'string', description: 'set-credentials: required --pass value; excluded from ledger input and CLI error text.' },
   fieldsJson: { type: 'string', description: 'jira-create: --fields-json raw JSON for custom fields.' },
   userField: { type: 'string', description: 'jira-create: --user-field key=value (one string per call; the CLI flag is repeatable, repeat the call for more).' },
   jql: { type: 'string', description: 'jira-search: JQL query (positional, required).' },
