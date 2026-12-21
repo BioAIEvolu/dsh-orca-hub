@@ -103,6 +103,20 @@ export class OrcaAdapterGoogle extends OrcaAdapterJira {
     return this.call('google-status', flags)
   }
 
+  async googleConnect(input: { services?: string; account?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [key, value] of Object.entries({ services: input.services, account: input.account, pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `google-connect ${key} must be a non-empty string`)
+      }
+    }
+    const flags = [
+      ...(input.services !== undefined ? ['--services', input.services] : []),
+      ...(input.account !== undefined ? ['--account', input.account] : []),
+      ...this.remoteTargetFlags(input),
+    ]
+    return this.call('google-connect', flags)
+  }
+
   async googleClientExport(input: { out: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     if (typeof input.out !== 'string' || input.out.trim() === '') throw new OrcaHubError('invalid-argument', 'google client export requires a non-empty out path')
     const remoteFlags = this.remoteTargetFlags(input)

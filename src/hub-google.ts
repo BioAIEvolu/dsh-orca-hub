@@ -49,6 +49,11 @@ export class OrcaHubGoogle extends OrcaHubJira {
     return (await this.adapter.googleStatus(input)).result
   }
 
+  async googleConnect(input: { services?: string; account?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('google-connected', ledgerInput, () => this.adapter.googleConnect(input))
+  }
+
   async googleClientExport(input: { out: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     const ledgerInput = input.environment === undefined ? {} : { environment: input.environment }
     return this.mutating('google-client-exported', ledgerInput, () => this.adapter.googleClientExport(input))
