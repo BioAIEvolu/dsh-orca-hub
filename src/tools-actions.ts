@@ -222,6 +222,7 @@ export const HUB_ACTIONS = [  'status',
   // flags verified against the archived 1.4.312 help). automations watch-pr is
   // not wired: its help says it creates a one-shot automation (server-side
   // effect), not a pure read — it stays with the write-batch design.
+  'account-add',
   'account-list',
   'auth-status',
   'artifacts-list',
@@ -384,6 +385,7 @@ export const DESCRIPTION = [
   'Full ledger set addendum: artifact-updated.',
   'Full ledger set addendum: artifact-deleted.',
   'Full ledger set addendum: artifact-unshared.',
+  'W2511 T3C: account-add starts an Orca agent account sign-in and writes credentials; pass confirm:true with optional agent, label, integration, method, and repeatable answer values. Answer values are excluded from the ledger. Ledger kind: account-added. Full ledger set addendum: account-added.',
   'W2436 T2: clipboard-write overwrites the local clipboard with supplied text; pass confirm:true for this reversible ledgered write.',
   'W2436 T2 batch 2: tab-profile-create creates a browser session profile; pass confirm:true for this ledgered write, with optional --scope isolated|imported.',
   'W2436 T2 batch 2: tab-profile-set switches a browser tab to another profile (reversible); pass confirm:true and exactly one of --page or --worktree, plus required --profile.',

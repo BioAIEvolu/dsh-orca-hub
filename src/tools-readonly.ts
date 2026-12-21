@@ -1,11 +1,21 @@
-import { type HubToolDeps, requiredString } from './tools-shared.ts'
+import { fail, type HubToolDeps, requiredString } from './tools-shared.ts'
 import { remoteOf } from './tools-shared.ts'
 
 /**
  * W2145 B3: read-only branch table (15 actions). Pure reads — no confirm, no ledger.
+ * W2511 T3C: account-add is the confirmed-write exception in this family module.
  */
 export async function readonlySwitch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
+    case 'account-add':
+      if (args.confirm !== true) return fail('invalid-argument', 'account add starts an Orca agent account sign-in (credential write) — pass confirm:true to proceed')
+      return { ok: true, action, data: await deps.hub.accountAdd({
+        agent: args.agent as string | undefined,
+        label: args.label as string | undefined,
+        integration: args.integration as string | undefined,
+        method: args.method as string | undefined,
+        answer: args.answer as string | string[] | undefined,
+      }) }
     case 'account-list':
       return { ok: true, action, data: await deps.hub.accountList({ agent: typeof args.agent === 'string' ? args.agent : undefined }) }
     case 'auth-status':

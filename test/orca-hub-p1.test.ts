@@ -278,6 +278,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'emulator-tap': { tapX: 0.5, tapY: 0.25, device: 'd1', confirm: true },
   'emulator-type': { typeText: 't', device: 'd1', confirm: true },
   'account-list': {},
+  'account-add': { agent: 'codex', label: 'Personal', integration: 'openai', method: 'oauth', answer: ['user=demo@example.invalid', 'code=sample-value'], confirm: true },
   'auth-status': {},
   'artifacts-list': {},
   'artifacts-share': { file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api', confirm: true },
@@ -1773,7 +1774,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 368, 'HUB_ACTIONS.length must be 368 after W2491 T3A bot-google-setup-fail, got ' + actions.size)
+  assert.equal(actions.size, 369, 'HUB_ACTIONS.length must be 369 after W2511 T3C account-add, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2833,10 +2834,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 357/357（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 357。
+test('W2169 建议2：参数键覆盖 359/359（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 359。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 357, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 359, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2854,7 +2855,7 @@ test('W2169 建议2：参数键覆盖 357/357（除 action；算法=运行时样
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
   // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 334 → 本测试红。
-  assert.equal(covered.size, 357, 'covered ' + covered.size + '/357 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  assert.equal(covered.size, 359, 'covered ' + covered.size + '/359 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3515,7 +3516,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1636, 'total read pairs: ' + totalPairs + ' (bot-google-setup-fail adds error, confirm, and remote targeting keys, measured)')
+  assert.equal(totalPairs, 1642, 'total read pairs: ' + totalPairs + ' (account-add reads agent, label, integration, method, answer, and confirm, measured)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -8021,4 +8022,94 @@ test('W2491 T3A: failed bot-google-setup-fail records failed and planned ledger 
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-failed' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2511 T3C: account-add builds exact argv with repeated answers in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.accountAdd({
+    agent: 'codex', label: 'Personal', integration: 'openai', method: 'oauth',
+    answer: ['user=demo@example.invalid', 'code=sample-value'],
+  })
+  assert.deepEqual(result.args, [
+    'account', 'add', '--agent', 'codex', '--label', 'Personal', '--integration', 'openai', '--method', 'oauth',
+    '--answer', 'user=demo@example.invalid', '--answer', 'code=sample-value', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-add requires confirmation before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'account-add', agent: 'invalid', confirm: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'account add starts an Orca agent account sign-in (credential write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-add rejects invalid and remote args before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  for (const input of [
+    { agent: 'antigravity' }, { label: ' ' }, { label: ['Personal'] }, { integration: '' }, { method: 7 },
+    { answer: '' }, { answer: ['user=demo@example.invalid', ' '] }, { answer: ['user=demo@example.invalid', 7] }, { answer: 7 },
+  ]) {
+    await assert.rejects(() => adapter.accountAdd(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    { agent: 'antigravity' }, { label: ' ' }, { label: ['Personal'] }, { integration: '' }, { method: 7 },
+    { answer: ['user=demo@example.invalid', ' '] }, { answer: ['user=demo@example.invalid', 7] },
+    { pairingCode: 'remote-selector' }, { environment: 'remote-selector' },
+  ]) {
+    const receipt = await handler({ action: 'account-add', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-add records only non-secret selectors in the ledger', async () => {
+  const { spawn, calls } = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { answer: 'sample-value', note: 'received code=sample-value' } }), stderr: '',
+  }])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = {
+    action: 'account-add', agent: 'codex', label: 'Personal', integration: 'openai', method: 'oauth',
+    answer: ['user=demo@example.invalid', 'code=sample-value'], confirm: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.ok(!JSON.stringify(receipt).includes('sample-value'))
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'account', 'add', '--agent', 'codex', '--label', 'Personal', '--integration', 'openai', '--method', 'oauth',
+    '--answer', 'user=demo@example.invalid', '--answer', 'code=sample-value', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'account-added' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(ledger.data.every((row) => row.input?.answer === undefined))
+  assert.ok(!JSON.stringify(ledger.data).includes('sample-value'))
+  assert.ok(!JSON.stringify(ledgerEvents).includes('sample-value'))
+})
+
+test('W2511 T3C: failed account-add records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'account_add_failed', message: 'account sign-in failed for code=sample-value' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({
+    action: 'account-add', agent: 'codex', answer: 'user=demo@example.invalid', confirm: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  assert.ok(!JSON.stringify(receipt).includes('sample-value'))
+  const ledger = await handler({ action: 'ledger-list', kind: 'account-added' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.ok(ledger.data.every((row) => row.input?.answer === undefined))
+  assert.ok(!JSON.stringify(ledger.data).includes('sample-value'))
 })

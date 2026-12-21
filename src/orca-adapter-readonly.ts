@@ -1,5 +1,5 @@
 import { OrcaAdapterEmulator } from './orca-adapter-emulator.ts'
-import { OrcaHubError } from './errors.ts'
+import { OrcaHubError, redactDeep } from './errors.ts'
 import { resolveOrcaBinary, defaultSpawn } from './orca-adapter-core.ts'
 import type { OrcaCall } from './orca-adapter-core.ts'
 
@@ -7,11 +7,60 @@ import type { OrcaCall } from './orca-adapter-core.ts'
  * Every flag verified against the archived 1.4.312 help in w2123-orca-full-cli.
  * automations watch-pr is NOT wired: its help says it creates a one-shot automation
  * ("runs once, on the first of them, and is then deleted") — a server-side effect,
- * not a pure read, so it stays with the write-batch design. */
+ * not a pure read, so it stays with the write-batch design. W2511 T3C adds the
+ * confirmed credential-writing account-add command to this family module. */
 const ACCOUNT_AGENTS: readonly string[] = ['claude', 'codex', 'opencode', 'devin', 'antigravity']
+const ACCOUNT_ADD_AGENTS: readonly string[] = ['claude', 'codex', 'opencode', 'devin']
 const TRIGGER_SOURCES: readonly string[] = ['slack', 'github', 'linear']
 
+function redactAccountAddOutput(value: unknown, answers: readonly string[]): unknown {
+  const sensitiveValues = answers.flatMap((answer) => {
+    const equals = answer.indexOf('=')
+    return equals > 0 && equals < answer.length - 1 ? [answer, answer.slice(equals + 1)] : [answer]
+  }).sort((a, b) => b.length - a.length)
+  if (typeof value === 'string') {
+    return sensitiveValues.reduce((result, sensitive) => result.split(sensitive).join('[REDACTED]'), value)
+  }
+  if (Array.isArray(value)) return value.map((item) => redactAccountAddOutput(item, sensitiveValues))
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+      key, /^(answers?|credentials?)$/i.test(key) ? '[REDACTED]' : redactAccountAddOutput(item, sensitiveValues),
+    ]))
+  }
+  return value
+}
+
 export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
+  async accountAdd(input: { agent?: string; label?: string; integration?: string; method?: string; answer?: string | string[] }): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.agent !== undefined) {
+      if (typeof input.agent !== 'string' || !ACCOUNT_ADD_AGENTS.includes(input.agent)) {
+        throw new OrcaHubError('invalid-argument', 'account-add --agent must be one of claude|codex|opencode|devin')
+      }
+      flags.push('--agent', input.agent)
+    }
+    for (const [flag, value] of [['--label', input.label], ['--integration', input.integration], ['--method', input.method]] as const) {
+      if (value !== undefined) {
+        if (typeof value !== 'string' || value.trim() === '') {
+          throw new OrcaHubError('invalid-argument', `account-add ${flag} must be a non-empty string`)
+        }
+        flags.push(flag, value)
+      }
+    }
+    const answers = input.answer === undefined ? [] : typeof input.answer === 'string' ? [input.answer] : Array.isArray(input.answer) ? input.answer : null
+    if (answers === null || answers.some((answer) => typeof answer !== 'string' || answer.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'account-add --answer entries must be non-empty strings')
+    }
+    for (const answer of answers) flags.push('--answer', answer)
+    try {
+      const call = await this.call('account-add', flags)
+      return { verb: call.verb, args: call.args, result: redactAccountAddOutput(redactDeep(call.result), answers) as Record<string, unknown> }
+    } catch (error) {
+      const code = error instanceof OrcaHubError ? error.code : 'runtime-error'
+      throw new OrcaHubError(code, 'Orca account add failed; command details were omitted because answers may contain credentials')
+    }
+  }
+
   async accountList(input: { agent?: string } = {}): Promise<OrcaCall> {
     const flags: string[] = []
     if (input.agent !== undefined) {

@@ -210,6 +210,7 @@ export const ORCA_VERBS = {
   'emulator-type': { group: 'emulator', verb: 'type' },
   // W2145 B3: read-only surface (15 commands, flags verified against archived help).
   'account-list': { group: 'account', verb: 'list' },
+  'account-add': { group: 'account', verb: 'add' },
   'auth-status': { group: 'auth', verb: 'status' },
   'artifacts-list': { group: 'artifacts', verb: 'list' },
   'artifacts-share': { group: 'artifacts', verb: 'share' },

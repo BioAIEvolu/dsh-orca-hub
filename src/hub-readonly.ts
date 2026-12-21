@@ -2,6 +2,12 @@ import { OrcaHubEmulator } from './hub-emulator.ts'
 
 /** W2145 B3: read-only surface (15 actions) — plain reads, no ledger entries. */
 export class OrcaHubReadonly extends OrcaHubEmulator {
+  /** W2511 T3C: confirmed-write exception in the account/read-only family. */
+  async accountAdd(input: { agent?: string; label?: string; integration?: string; method?: string; answer?: string | string[] }): Promise<Record<string, unknown>> {
+    const ledgerInput = { agent: input.agent, label: input.label, integration: input.integration, method: input.method }
+    return this.mutating('account-added', ledgerInput, () => this.adapter.accountAdd(input))
+  }
+
   async accountList(input: { agent?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.accountList(input)).result
   }
