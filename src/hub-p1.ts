@@ -202,6 +202,10 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('reference-removed', { ...input }, () => this.adapter.referenceRemove(input))
   }
 
+  async artifactsShare(input: Parameters<OrcaAdapter['artifactsShare']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('artifact-shared', { ...input }, () => this.adapter.artifactsShare(input))
+  }
+
   async clipboardWrite(input: Parameters<OrcaAdapter['clipboardWrite']>[0]): Promise<Record<string, unknown>> {
     return this.mutating('clipboard-written', { ...input }, () => this.adapter.clipboardWrite(input))
   }

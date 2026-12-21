@@ -226,6 +226,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'account-list': ['agent'],
   'auth-status': [],
   'artifacts-list': ['cursor'],
+  'artifacts-share': ['apiUrl', 'confirm', 'file'],
   'automations-list': [],
   'automations-runs': ['automationId', 'cursor', 'limit'],
   'automations-show': ['automationId'],
