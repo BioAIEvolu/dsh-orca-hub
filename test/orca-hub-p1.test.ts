@@ -418,6 +418,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'bot-import-read': { path: './import' },
   'bot-google-setup-show': {},
   'bot-google-setup-need-user': { step: 'oauth', note: 'Complete browser sign-in', confirm: true },
+  'bot-create': { name: 'Triage helper', purpose: 'Routes incoming support requests.', on: 'production', template: 'custom-template', agent: 'codex', model: 'gpt-5.6', effort: 'high', watches: 'new support requests', does: 'routes each request', reports: 'daily queue summary', worktree: ['current', 'name:isolated'] },
   'bot-chats-open': { chat: 'chat-123', bot: 'assistant', focus: true, confirm: true },
 }
 
@@ -1747,7 +1748,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 342, 'HUB_ACTIONS.length must be 342 after W2436 T2 batch 2 bot-chats-open, got ' + actions.size)
+  assert.equal(actions.size, 343, 'HUB_ACTIONS.length must be 343 after W2480 B0 bot-create, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1762,7 +1763,7 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
-  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-chats-open', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-use-default']) {
+  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-chats-open', 'bot-create', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-use-default']) {
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   // 六条动作的 confirm 要求写明
@@ -2799,10 +2800,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 329/329（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 329。
+test('W2169 建议2：参数键覆盖 333/333（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 333。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 329, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 333, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2820,7 +2821,7 @@ test('W2169 建议2：参数键覆盖 329/329（除 action；算法=运行时样
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
   // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 295 → 本测试红。
-  assert.equal(covered.size, 329, 'covered ' + covered.size + '/329 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  assert.equal(covered.size, 333, 'covered ' + covered.size + '/333 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3481,7 +3482,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1481, 'total read pairs: ' + totalPairs + ' (1477 before bot-chats-open keys W2436 T2 batch 2; measured, not estimated)')
+  assert.equal(totalPairs, 1492, 'total read pairs: ' + totalPairs + ' (1481 before bot-create keys W2480 B0; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -5984,5 +5985,105 @@ test('W2436 T2 batch 2: failed bot-chats-open is marked failed in the ledger', a
   const receipt = await handler({ action: 'bot-chats-open', chat: 'chat-123', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'bot-chat-opened' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2480 B0: bot-create builds exact offer argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.botCreate({
+    name: 'Triage helper',
+    purpose: 'Routes incoming support requests.',
+    on: 'production',
+    template: 'custom-template',
+    agent: 'codex',
+    model: 'gpt-5.6',
+    effort: 'high',
+    watches: 'new support requests',
+    does: 'routes each request',
+    reports: 'daily queue summary',
+    worktree: ['current', 'name:isolated'],
+  })
+  assert.deepEqual(result.args, [
+    'bot', 'create', '--offer', '--name', 'Triage helper', '--purpose', 'Routes incoming support requests.',
+    '--on', 'production', '--template', 'custom-template', '--agent', 'codex', '--model', 'gpt-5.6', '--effort', 'high',
+    '--watches', 'new support requests', '--does', 'routes each request', '--reports', 'daily queue summary',
+    '--worktree', 'current', '--worktree', 'name:isolated', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  const single = await adapter.botCreate({ name: 'Helper', purpose: 'Routes requests.', worktree: 'current' })
+  assert.deepEqual(single.args, ['bot', 'create', '--offer', '--name', 'Helper', '--purpose', 'Routes requests.', '--worktree', 'current', '--json'])
+  assert.equal(calls.length, 0)
+})
+
+test('W2480 B0: bot-create rejects missing and empty values before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { purpose: 'Routes requests.' },
+    { name: 'Helper' },
+    { name: '', purpose: 'Routes requests.' },
+    { name: 'Helper', purpose: ' ' },
+    { name: 'Helper', purpose: 'Routes requests.', on: '' },
+    { name: 'Helper', purpose: 'Routes requests.', template: ' ' },
+    { name: 'Helper', purpose: 'Routes requests.', agent: '' },
+    { name: 'Helper', purpose: 'Routes requests.', model: '' },
+    { name: 'Helper', purpose: 'Routes requests.', effort: '' },
+    { name: 'Helper', purpose: 'Routes requests.', watches: '' },
+    { name: 'Helper', purpose: 'Routes requests.', does: '' },
+    { name: 'Helper', purpose: 'Routes requests.', reports: '' },
+    { name: 'Helper', purpose: 'Routes requests.', worktree: ['current', ' '] },
+    { name: 'Helper', purpose: 'Routes requests.', worktree: ['current', 7] },
+    { name: 'Helper', purpose: 'Routes requests.', worktree: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.botCreate(input as Parameters<typeof adapter.botCreate>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidCalls: Array<Record<string, unknown>> = [
+    { action: 'bot-create', purpose: 'Routes requests.' },
+    { action: 'bot-create', name: 'Helper' },
+    { action: 'bot-create', name: ' ', purpose: 'Routes requests.' },
+    { action: 'bot-create', name: 'Helper', purpose: '' },
+    { action: 'bot-create', name: 'Helper', purpose: 'Routes requests.', on: '' },
+    { action: 'bot-create', name: 'Helper', purpose: 'Routes requests.', template: 7 },
+    { action: 'bot-create', name: 'Helper', purpose: 'Routes requests.', worktree: ['current', ' '] },
+    { action: 'bot-create', name: 'Helper', purpose: 'Routes requests.', offer: true },
+    { action: 'tab-profile-set', worktree: ['current'], profile: 'work-profile', confirm: true },
+  ]
+  for (const input of invalidCalls) {
+    if (input.action === 'tab-profile-set') assert.deepEqual(schemaErrors(input), [], 'the shared worktree schema accepts arrays')
+    const receipt = await handler(input) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2480 B0: bot-create accepts repeated worktrees in the schema and needs no confirm gate', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'bot-create', name: 'Triage helper', purpose: 'Routes incoming support requests.', worktree: ['current', 'name:isolated'] }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'create', '--offer', '--name', 'Triage helper', '--purpose', 'Routes incoming support requests.',
+    '--worktree', 'current', '--worktree', 'name:isolated', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-create-offer' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2480 B0: failed bot-create offer is marked failed in the ledger', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_create_failed', message: 'offer could not be created' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-create', name: 'Triage helper', purpose: 'Routes incoming support requests.' }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-create-offer' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

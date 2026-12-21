@@ -270,6 +270,10 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('bot-chat-opened', ledgerInput, () => this.adapter.botChatsOpen(input))
   }
 
+  async botCreate(input: Parameters<OrcaAdapter['botCreate']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('bot-create-offer', { ...input }, () => this.adapter.botCreate(input))
+  }
+
   async botGoogleSetupNeedUser(input: Parameters<OrcaAdapter['botGoogleSetupNeedUser']>[0]): Promise<Record<string, unknown>> {
     const ledgerInput = { step: input.step, note: input.note }
     return this.mutating('bot-google-setup-need-user', ledgerInput, () => this.adapter.botGoogleSetupNeedUser(input))

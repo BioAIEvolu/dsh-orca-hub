@@ -48,6 +48,9 @@ export function createOrcaHubHandler(deps: HubToolDeps) {
         return { ok: false, error: { code: 'invalid-argument', message: action + ' does not read: ' + unknown.join(', ') } }
       }
     }
+    if (action !== 'bot-create' && Array.isArray(args.worktree)) {
+      return { ok: false, error: { code: 'invalid-argument', message: action + ' worktree must be a string' } }
+    }
     try {
       // W2127/W2129: P1 branches live in tools-p1.ts, Linear in tools-linear.ts — line budget.
       const p1 = typeof action === 'string' ? await p1Switch(action, args, deps) : undefined

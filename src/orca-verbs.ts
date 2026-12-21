@@ -384,6 +384,7 @@ export const ORCA_VERBS = {
   'bot-import-read': { group: 'bot', verb: 'import' },
   'bot-google-setup-show': { group: 'bot', verb: 'google-setup' },
   'bot-google-setup-need-user': { group: 'bot', verb: 'google-setup' },
+  'bot-create': { group: 'bot', verb: 'create' },
 } as const
 
 export type OrcaVerb = keyof typeof ORCA_VERBS

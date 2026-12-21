@@ -609,6 +609,27 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           const note = requiredString(args, 'note')
           return { ok: true, action, data: await deps.hub.botGoogleSetupNeedUser({ step, note }) }
         }
+        case 'bot-create': {
+          const name = requiredString(args, 'name')
+          const purpose = requiredString(args, 'purpose')
+          const on = typedArg<string>(args, 'on', 'string', action)
+          const template = typedArg<string>(args, 'template', 'string', action)
+          const agent = typedArg<string>(args, 'agent', 'string', action)
+          const model = typedArg<string>(args, 'model', 'string', action)
+          const effort = typedArg<string>(args, 'effort', 'string', action)
+          const watches = typedArg<string>(args, 'watches', 'string', action)
+          const does = typedArg<string>(args, 'does', 'string', action)
+          const reports = typedArg<string>(args, 'reports', 'string', action)
+          const rawWorktree = args.worktree
+          if (rawWorktree !== undefined) {
+            const worktrees = Array.isArray(rawWorktree) ? rawWorktree : [rawWorktree]
+            if (worktrees.some((worktree) => typeof worktree !== 'string' || worktree.trim() === '')) return fail('invalid-argument', 'bot-create worktree entries must be non-empty strings')
+          }
+          return { ok: true, action, data: await deps.hub.botCreate({
+            name, purpose, on, template, agent, model, effort, watches, does, reports,
+            worktree: rawWorktree as string | string[] | undefined,
+          }) }
+        }
         case 'bot-chats-open': {
           if (args.confirm !== true) return fail('invalid-argument', 'bot-chats-open opens a bot chat tab in its tab bar (GUI state change) — pass confirm:true to proceed')
           const chat = args.chat
