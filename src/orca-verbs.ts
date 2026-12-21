@@ -6,6 +6,7 @@
  */
 export const ORCA_VERBS = {
   status: { group: null, direct: true },
+  network: { group: null, direct: true },
   open: { group: null, direct: true },
   'open-url': { group: null, direct: true },
   pdf: { group: null, direct: true },

@@ -470,6 +470,15 @@ export async function browserSwitch(action: string, args: Record<string, unknown
       typedArg<string>(args, 'environment', 'string', action)
       return { ok: true, action, data: await deps.hub.interceptList({ worktree, ...remoteOf(args) }) }
     }
+    case 'network': {
+      if (args.confirm !== true) return fail('invalid-argument', 'network reads captured browser network requests (sensitive read — may contain auth headers) — pass confirm:true to proceed')
+      const limit = args.limit
+      if (limit !== undefined && (typeof limit !== 'number' || !Number.isInteger(limit) || limit <= 0)) return fail('invalid-argument', 'network limit must be a positive integer')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.network({ limit: limit as number | undefined, worktree, ...remoteOf(args) }) }
+    }
     case 'set-credentials': {
       if (args.confirm !== true) return fail('invalid-argument', 'set credentials affects browser page login (credential write) - pass confirm:true to proceed')
       const user = requiredString(args, 'user')

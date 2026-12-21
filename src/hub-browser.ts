@@ -401,6 +401,15 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
     return this.mutating('intercept-listed', ledgerInput, () => this.adapter.interceptList(input))
   }
 
+  async network(input: { limit?: number; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.limit === undefined ? {} : { limit: input.limit }),
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('network-read', ledgerInput, () => this.adapter.network(input))
+  }
+
   async setCredentials(input: { user: string; pass: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     const ledgerInput = { user: input.user, ...(input.worktree === undefined ? {} : { worktree: input.worktree }) }
     return this.mutating('credentials-set', ledgerInput, () => this.adapter.setCredentials(input))

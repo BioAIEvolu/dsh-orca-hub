@@ -35,7 +35,7 @@ export const ORCA_HUB_PARAMETERS = {
   dispatchId: { type: 'string', description: 'worker-*: Orca dispatch id.' },
   source: { type: 'string', description: 'worker-read: auto|transcript|terminal; automations-trigger-options: slack|github|linear.' },
   cursor: { type: 'string', description: 'worker-read: opaque cursor; automations-runs/artifacts-list: cursor from a previous page.' },
-  limit: { type: 'number', description: 'worker-read: max rows; slack-read/slack-find: message/result cap; automations-runs: max rows per page.' },
+  limit: { type: 'number', description: 'worker-read: max rows; slack-read/slack-find: message/result cap; automations-runs: max rows per page; network: positive integer captured-request cap.' },
   question: { type: 'string', description: 'gate-create: question text.' },
   options: { type: 'array', items: { type: 'string' }, description: 'gate-create: answer options.' },
   gateId: { type: 'string', description: 'gate-resolve: gate id.' },

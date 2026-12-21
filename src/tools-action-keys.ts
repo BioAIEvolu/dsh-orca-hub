@@ -321,6 +321,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'intercept-enable': ['confirm', 'environment', 'pairingCode', 'patterns', 'worktree'],
   'intercept-disable': ['confirm', 'confirmDestructive', 'environment', 'pairingCode', 'worktree'],
   'intercept-list': ['confirm', 'environment', 'pairingCode', 'worktree'],
+  'network': ['confirm', 'environment', 'limit', 'pairingCode', 'worktree'],
   'computer-capabilities': [],
   'computer-list-apps': [],
   'computer-list-windows': ['app'],

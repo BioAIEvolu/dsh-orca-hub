@@ -23,7 +23,7 @@ const OFFLINE_STATES: readonly string[] = ['on', 'off']
 function redactInterceptListResult(value: unknown): unknown {
   const redacted = redactDeep(value)
   if (Array.isArray(redacted)) return redacted.map(redactInterceptListResult)
-  if (redacted !== null && typeof redacted === 'object') return Object.fromEntries(Object.entries(redacted).map(([key, child]) => [key, /header|authorization|cookie|token|api[-_]?key|pass(word)?|secret/i.test(key) ? '[REDACTED]' : redactInterceptListResult(child)]))
+  if (redacted !== null && typeof redacted === 'object') return Object.fromEntries(Object.entries(redacted).map(([key, child]) => [key, /header|authorization|cookie|token|api[-_]?key|pass(word)?|secret|body|payload|post[-_]?data|request[-_]?data|response[-_]?data/i.test(key) ? '[REDACTED]' : redactInterceptListResult(child)]))
   return redacted
 }
 
@@ -776,6 +776,8 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
       return { ...call, result: redactInterceptListResult(call.result) as Record<string, unknown> }
     } catch { throw new OrcaHubError('runtime-error', 'intercept-list failed') }
   }
+
+  async network(input: { limit?: number; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> { if (input.limit !== undefined && (typeof input.limit !== 'number' || !Number.isInteger(input.limit) || input.limit <= 0)) throw new OrcaHubError('invalid-argument', 'network limit must be a positive integer'); for (const [name, value] of Object.entries({ worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment })) if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) throw new OrcaHubError('invalid-argument', 'network ' + name + ' must be a non-empty string'); const flags: string[] = []; if (input.limit !== undefined) flags.push('--limit', String(input.limit)); if (input.worktree !== undefined) flags.push('--worktree', input.worktree); flags.push(...this.remoteTargetFlags(input)); try { const call = await this.call('network', flags); return { ...call, result: redactInterceptListResult(call.result) as Record<string, unknown> } } catch { throw new OrcaHubError('runtime-error', 'network failed') } }
 
   async setCredentials(input: { user: string; pass: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     for (const [name, value] of Object.entries({ user: input.user, pass: input.pass, worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment })) {
