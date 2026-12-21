@@ -16,7 +16,7 @@ export const ORCA_HUB_PARAMETERS = {
   ready: { type: 'boolean', description: 'task-list: only ready tasks.' },
   brief: { type: 'boolean', description: 'task-list: brief output.' },
   result: { type: 'string', description: 'task-update result text.' },
-  agent: { type: 'string', description: 'worker-start: agent id such as codex, claude, kimi, dsh; account-list/account-rm: --agent claude|codex|opencode|devin|antigravity; account-add: optional --agent claude|codex|opencode|devin; bot-create: optional agent id; automations-watch-pr: optional --agent <agent>.' },
+  agent: { type: 'string', description: 'worker-start: agent id such as codex, claude, kimi, dsh; account-list/account-rm/account-select: --agent claude|codex|opencode|devin|antigravity; account-add: optional --agent claude|codex|opencode|devin; bot-create: optional agent id; automations-watch-pr: optional --agent <agent>.' },
   model: { type: 'string', description: 'worker-start/bot-create: optional model id; automations-watch-pr: optional --model <id>.' },
   effort: { type: 'string', description: 'worker-start/bot-create: optional reasoning effort; automations-watch-pr: optional --effort <level>.' },
   worktree: { oneOf: [{ type: 'string', description: 'Single worktree selector.' }, { type: 'array', items: { type: 'string' }, description: 'Repeated worktree selectors (bot-create only).' }], description: 'open: --worktree <selector> (requires newWindow:true); open-url/reload: optional --worktree <selector>; worker-start: Orca worktree selector (current|new-child|new-top-level|...); reference-add/reference-remove: selected worktree (required); bot-create: one or more repeatable --worktree selectors.' },
@@ -179,7 +179,7 @@ export const ORCA_HUB_PARAMETERS = {
   attachFile: { type: 'string', description: 'slack-attach: --file path (required).' },
   canvasTitle: { type: 'string', description: 'slack-canvas: --title (required).' },
   // W2135 B3 Google parameters (flags verified against archived + fresh 1.4.312 help)
-  account: { type: 'string', description: 'account-rm: required Orca account selector (ID, email, or label); gmail-*/calendar-*/contacts/drive/docs/sheets: connected Google account email (optional).' },
+  account: { type: 'string', description: 'account-rm/account-select: required Orca account selector (ID, email, or label); gmail-*/calendar-*/contacts/drive/docs/sheets: connected Google account email (optional).' },
   pageToken: { type: 'string', description: 'gmail-search/calendar-list/drive-search/list: page token from a previous page.' },
   addLabel: { type: 'string', description: 'gmail-label: --add label to add (one string per call; the CLI flag is repeatable, repeat the call to add more).' },
   removeLabel: { type: 'string', description: 'gmail-label: --remove label to remove (one string per call; the CLI flag is repeatable, repeat the call to remove more).' },

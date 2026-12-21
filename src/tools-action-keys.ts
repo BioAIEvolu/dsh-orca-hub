@@ -225,6 +225,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'emulator-type': ['confirm', 'device', 'typeText', 'worktreeSel'],
   'account-add': ['agent', 'answer', 'confirm', 'integration', 'label', 'method'],
   'account-rm': ['account', 'agent', 'confirm', 'confirmDestructive'],
+  'account-select': ['account', 'agent', 'confirm'],
   'account-list': ['agent'],
   'auth-status': [],
   'artifacts-list': ['cursor'],

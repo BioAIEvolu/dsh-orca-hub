@@ -280,6 +280,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'account-list': {},
   'account-add': { agent: 'codex', label: 'Personal', integration: 'openai', method: 'oauth', answer: ['user=demo@example.invalid', 'code=sample-value'], confirm: true },
   'account-rm': { agent: 'codex', account: 'account-42', confirm: true, confirmDestructive: true },
+  'account-select': { agent: 'codex', account: 'account-42', confirm: true },
   'auth-status': {},
   'artifacts-list': {},
   'artifacts-share': { file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api', confirm: true },
@@ -1775,7 +1776,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 370, 'HUB_ACTIONS.length must be 370 after W2511 T3C account-rm, got ' + actions.size)
+  assert.equal(actions.size, 371, 'HUB_ACTIONS.length must be 371 after W2511 T3C account-select, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3518,7 +3519,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1646, 'total read pairs: ' + totalPairs + ' (account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive, measured)')
+  assert.equal(totalPairs, 1649, 'total read pairs: ' + totalPairs + ' (account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -8109,6 +8110,76 @@ test('W2511 T3C: failed account-rm records failed and planned ledger rows', asyn
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
   assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
   assert.equal(JSON.stringify((ledgerEvents[0] as { input?: Record<string, unknown> }).input), JSON.stringify({ agent: 'codex', account: 'account-42' }))
+})
+
+test('W2511 T3C: account-select builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.accountSelect({ agent: 'codex', account: 'account-42' })
+  assert.deepEqual(result.args, ['account', 'select', '--agent', 'codex', '--account', 'account-42', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-select requires confirmation before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'account-select', agent: 'invalid', account: '', confirm: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'account select switches the active Orca agent account (changes the identity of later calls) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-select rejects invalid selectors and remote targeting before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  for (const input of [
+    { agent: 'invalid', account: 'account-42' }, { agent: 'codex', account: '' }, { agent: 'codex', account: ' ' },
+    { agent: 7, account: 'account-42' }, { agent: 'codex', account: 7 },
+  ]) {
+    await assert.rejects(() => adapter.accountSelect(input as never), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    { agent: 'invalid', account: 'account-42' }, { agent: 'codex', account: '' }, {},
+    { agent: 'codex', account: 'account-42', pairingCode: 'remote-selector' },
+    { agent: 'codex', account: 'account-42', environment: 'remote-selector' },
+  ]) {
+    const receipt = await handler({ action: 'account-select', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-select records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = { action: 'account-select', agent: 'codex', account: 'account-42', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['account', 'select', '--agent', 'codex', '--account', 'account-42', '--json'])
+  const ledger = await handler({ action: 'ledger-list', kind: 'account-selected' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  const expectedInput = JSON.stringify({ agent: 'codex', account: 'account-42' })
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === expectedInput))
+})
+
+test('W2511 T3C: failed account-select records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'account_select_failed', message: 'account could not be selected' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'account-select', agent: 'codex', account: 'account-42', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'account-selected' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })
 
 test('W2511 T3C: account-add builds exact argv with repeated answers in dry-run mode', async () => {
