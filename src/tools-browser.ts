@@ -369,6 +369,20 @@ export async function browserSwitch(action: string, args: Record<string, unknown
       typedArg<string>(args, 'environment', 'string', action)
       return { ok: true, action, data: await deps.hub.cookieDelete({ name, domain, url, worktree, ...remoteOf(args) }) }
     }
+    case 'cookie-import': {
+      if (args.confirm !== true) return fail('invalid-argument', 'cookie import imports site cookies from another browser into an Orca profile (credential write; the owner approves on the browser page) — pass confirm:true to proceed')
+      const from = requiredString(args, 'from')
+      const domainValue = args.domain
+      if (domainValue === undefined) return fail('invalid-argument', 'cookie-import requires at least one --domain')
+      if (typeof domainValue !== 'string' && !Array.isArray(domainValue)) return fail('invalid-argument', 'cookie-import domain must be a string or an array of strings')
+      const browserProfile = typedArg<string>(args, 'browserProfile', 'string', action)
+      const page = typedArg<string>(args, 'page', 'string', action)
+      const profile = typedArg<string>(args, 'profile', 'string', action)
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.cookieImport({ from, domain: domainValue as string | string[], browserProfile, page, profile, worktree, ...remoteOf(args) }) }
+    }
     case 'browser-identity-set': {
       if (args.confirm !== true) return fail('invalid-argument', 'browser identity set changes which browser the Orca host renders pages with (write) — pass confirm:true to proceed')
       return { ok: true, action, data: await deps.hub.browserIdentitySet({ mode: requiredString(args, 'mode'), reset: args.reset === true }) }

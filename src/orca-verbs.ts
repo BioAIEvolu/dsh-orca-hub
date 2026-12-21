@@ -364,6 +364,7 @@ export const ORCA_VERBS = {
   'cookie-get': { group: 'cookie', verb: 'get' },
   'cookie-set': { group: 'cookie', verb: 'set' },
   'cookie-delete': { group: 'cookie', verb: 'delete' },
+  'cookie-import': { group: 'cookie', verb: 'import' },
   'ports': { group: null, verb: 'ports' },
   'host-list': { group: 'host', verb: 'list' },
   'host-name': { group: 'host', verb: 'name' },

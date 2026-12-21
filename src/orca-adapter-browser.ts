@@ -545,6 +545,40 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
     }
   }
 
+  async cookieImport(input: { from: string; domain: string | string[]; browserProfile?: string; page?: string; profile?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (typeof input.from !== 'string' || input.from.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'cookie-import from must be a non-empty string')
+    }
+    const domains = typeof input.domain === 'string' ? [input.domain] : input.domain
+    if (!Array.isArray(domains) || domains.length === 0 || domains.some((domain) => typeof domain !== 'string' || domain.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'cookie-import requires one or more non-empty domain strings')
+    }
+    for (const [name, value] of Object.entries({
+      browserProfile: input.browserProfile, page: input.page, profile: input.profile,
+      worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'cookie-import ' + name + ' must be a non-empty string')
+      }
+    }
+    if (input.page !== undefined && input.profile !== undefined) {
+      throw new OrcaHubError('invalid-argument', 'cookie-import --page and --profile are mutually exclusive')
+    }
+    const flags = ['--from', input.from]
+    if (input.browserProfile !== undefined) flags.push('--browser-profile', input.browserProfile)
+    for (const domain of domains) flags.push('--domain', domain)
+    if (input.page !== undefined) flags.push('--page', input.page)
+    if (input.profile !== undefined) flags.push('--profile', input.profile)
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      const call = await this.call('cookie-import', flags)
+      return { verb: call.verb, args: call.args, result: { imported: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'cookie-import failed')
+    }
+  }
+
   async browserIdentitySet(input: { mode: string; reset?: boolean }): Promise<OrcaCall> {
     if (!input.mode) throw new OrcaHubError('invalid-argument', 'browser-identity-set requires --mode <clean|native>')
     enumReject('browser-identity-set --mode', input.mode, ['clean', 'native'])
