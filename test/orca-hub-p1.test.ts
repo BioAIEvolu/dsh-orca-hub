@@ -431,6 +431,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'bot-google-setup-step': { step: 'apis', status: 'active', note: 'Enable the required APIs', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-google-setup-set': { account: 'backend@dsh.local', accounts: 'backend@dsh.local', kind: 'work', project: 'setup-project', services: 'gmail,calendar,files', page: 'page_42', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-google-setup-answer': { path: 'account', values: 'account,work', card: 'google-setup-42', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'bot-google-setup-done': { pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-composio-setup': { app: 'slack', name: 'Slack', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-composio-events': { hook: 'hook-42', trigger: 'GITHUB_PULL_REQUEST_OPENED', config: '{"repository":"org/repo"}', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-tools-connect': { name: 'slack', finish: 'http://localhost/callback', bot: 'research', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
@@ -1771,7 +1772,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 366, 'HUB_ACTIONS.length must be 366 after W2491 T3A bot-google-setup-answer, got ' + actions.size)
+  assert.equal(actions.size, 367, 'HUB_ACTIONS.length must be 367 after W2491 T3A bot-google-setup-done, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1786,7 +1787,7 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
-  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-google-setup-step', 'bot-google-setup-answer', 'bot-composio-setup', 'bot-chats-open', 'bot-create', 'bot-import-plan', 'automations-watch-pr', 'drive-upload', 'skills-share', 'artifacts-share', 'artifacts-update', 'artifacts-unshare', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-set-default', 'tab-profile-use-default']) {
+  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-google-setup-step', 'bot-google-setup-answer', 'bot-google-setup-done', 'bot-composio-setup', 'bot-chats-open', 'bot-create', 'bot-import-plan', 'automations-watch-pr', 'drive-upload', 'skills-share', 'artifacts-share', 'artifacts-update', 'artifacts-unshare', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-set-default', 'tab-profile-use-default']) {
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   assert.ok(desc.includes('bot-import-done'), 'bot-import-done listed in the description')
@@ -3513,7 +3514,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1629, 'total read pairs: ' + totalPairs + ' (1623 after bot-google-setup-set; bot-google-setup-answer adds six keys, measured)')
+  assert.equal(totalPairs, 1632, 'total read pairs: ' + totalPairs + ' (bot-google-setup-done adds confirm and remote targeting keys, measured)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -7875,5 +7876,72 @@ test('W2491 T3A: failed bot-google-setup-answer records failed and planned ledge
   const receipt = await handler({ action: 'bot-google-setup-answer', path: 'account', values: 'account,work', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-answered' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: bot-google-setup-done builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.botGoogleSetupDone({ pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(result.args, [
+    'bot', 'google-setup', 'done', '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-done requires confirmation before validating or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-done', pairingCode: 7 }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'bot google-setup done completes the Google connection (external auth write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: bot-google-setup-done rejects invalid remote args before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  for (const input of [{ pairingCode: 7 }, { environment: false }]) {
+    await assert.rejects(() => adapter.botGoogleSetupDone(input as never), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    { action: 'bot-google-setup-done', pairingCode: 7, confirm: true },
+    { action: 'bot-google-setup-done', environment: false, confirm: true },
+  ]) {
+    const receipt = await handler(input) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful bot-google-setup-done records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'bot-google-setup-done', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'google-setup', 'done', '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-done' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(ledger.data.every((row) => row.input?.pairingCode === undefined), 'remote pairing code must not be retained in ledger input')
+})
+
+test('W2491 T3A: failed bot-google-setup-done records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_google_setup_done_failed', message: 'Google setup could not be completed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-google-setup-done', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-done' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

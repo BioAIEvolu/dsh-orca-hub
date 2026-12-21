@@ -583,10 +583,10 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           if (card !== undefined && card.trim() === '') return fail('invalid-argument', 'bot-google-setup-answer card must be a non-empty string')
           return { ok: true, action, data: await deps.hub.botGoogleSetupAnswer({ path, values, card, ...remoteOf(args) }) }
         }
+        case 'bot-google-setup-done': {
+          if (args.confirm !== true) return fail('invalid-argument', 'bot google-setup done completes the Google connection (external auth write) — pass confirm:true to proceed'); typedArg<string>(args, 'pairingCode', 'string', action); typedArg<string>(args, 'environment', 'string', action); return { ok: true, action, data: await deps.hub.botGoogleSetupDone({ ...remoteOf(args) }) } }
         case 'bot-create': {
-          const name = requiredString(args, 'name'), purpose = requiredString(args, 'purpose')
-          const on = typedArg<string>(args, 'on', 'string', action)
-          const template = typedArg<string>(args, 'template', 'string', action); const agent = typedArg<string>(args, 'agent', 'string', action)
+          const name = requiredString(args, 'name'), purpose = requiredString(args, 'purpose'); const on = typedArg<string>(args, 'on', 'string', action); const template = typedArg<string>(args, 'template', 'string', action); const agent = typedArg<string>(args, 'agent', 'string', action)
           const model = typedArg<string>(args, 'model', 'string', action); const effort = typedArg<string>(args, 'effort', 'string', action)
           const watches = typedArg<string>(args, 'watches', 'string', action)
           const does = typedArg<string>(args, 'does', 'string', action)
