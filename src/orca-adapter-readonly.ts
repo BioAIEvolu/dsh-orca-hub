@@ -435,6 +435,24 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('speech-openai-key-status', flags)
   }
 
+  async speechOpenaiKeySet(input: { key: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (typeof input.key !== 'string' || input.key.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'speech-openai-key-set requires a non-empty key')
+    }
+    for (const [name, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `speech-openai-key-set ${name} must be a non-empty string`)
+      }
+    }
+    const flags: string[] = ['set', ...this.remoteTargetFlags(input)]
+    try {
+      const call = await this.call('speech-openai-key-set', flags, { stdin: input.key })
+      return { verb: call.verb, args: call.args, result: { stored: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'speech-openai-key-set failed')
+    }
+  }
+
   async botImportSources(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
     // W2372: 'bot import sources' is three segments — verb table carries
     // [bot, import] and the flags carry the third word only (B1 convention).

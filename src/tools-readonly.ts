@@ -201,6 +201,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
     return { ok: true, action, data: await deps.hub.pluginReleaseEntry({ dir: requiredString(args, 'dir') }) }
   case 'speech-openai-key-status':
     return { ok: true, action, data: await deps.hub.speechOpenaiKeyStatus(remoteOf(args)) }
+  case 'speech-openai-key-set':
+    if (args.confirm !== true) return fail('invalid-argument', 'speech openai-key set stores the OpenAI key for cloud voice dictation (credential write, key via stdin) — pass confirm:true to proceed')
+    { const key = requiredString(args, 'key')
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.speechOpenaiKeySet({ key, ...remoteOf(args) }) } }
   case 'bot-import-sources':
     return { ok: true, action, data: await deps.hub.botImportSources(remoteOf(args)) }
   case 'bot-import-read':

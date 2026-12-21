@@ -430,6 +430,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   reload: { confirm: true },
   'clipboard-write': { text: 'hello clipboard', worktree: 'name:wt', page: 'page-1', confirm: true },
   'speech-openai-key-status': {},
+  'speech-openai-key-set': { key: 'fake-openai-key', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'bot-import-sources': {},
   'bot-import-read': { path: './import' },
   'bot-import-plan': { file: './plan.json' },
@@ -1777,7 +1778,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 378, 'HUB_ACTIONS.length must be 378 after W2511 T3C linear-connect, got ' + actions.size)
+  assert.equal(actions.size, 379, 'HUB_ACTIONS.length must be 379 after W2511 T3C speech-openai-key-set, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3342,7 +3343,7 @@ test('W2171 建议1（W2177 建议2 重写）：删键→命令行变 ＋ 改值
     delete fullArgs.dryRun
     const keys = Object.keys(fullArgs).filter((k) => !skip.has(k) && !(k === 'kind' && e.label.endsWith(':ledger-list')))
     for (const key of keys) {
-      if (key === 'key' && e.label.endsWith('MIN_ARGS:linear-connect')) continue
+      if (key === 'key' && (e.label.endsWith('MIN_ARGS:linear-connect') || e.label.endsWith('MIN_ARGS:speech-openai-key-set'))) continue
       // W2110 设计：check 的 terminal 是发件身份参数（映射 --from 身份而非 --terminal
       // 命令行 flag；W2111/W2112 已单独钉住）——对 check 跳过 terminal 的删键比较。
       if (key === 'terminal' && e.label.endsWith(':check')) continue
@@ -3521,7 +3522,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1681, 'total read pairs: ' + totalPairs + ' (linear-connect reads key, pairingCode, environment, and confirm; google-connect reads services, account, pairingCode, environment, and confirm; google-disconnect reads account, revoke, pairingCode, environment, confirm, and confirmDestructive; google-client-export reads out, pairingCode, environment, and confirm; google-client-import reads file, pairingCode, environment, and confirm; auth-login reads org, switch, pairingCode, environment, and confirm; auth-logout reads pairingCode, environment, confirm, and confirmDestructive; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
+  assert.equal(totalPairs, 1685, 'total read pairs: ' + totalPairs + ' (linear-connect reads key, pairingCode, environment, and confirm; speech-openai-key-set reads key, pairingCode, environment, and confirm; google-connect reads services, account, pairingCode, environment, and confirm; google-disconnect reads account, revoke, pairingCode, environment, confirm, and confirmDestructive; google-client-export reads out, pairingCode, environment, and confirm; google-client-import reads file, pairingCode, environment, and confirm; auth-login reads org, switch, pairingCode, environment, and confirm; auth-logout reads pairingCode, environment, confirm, and confirmDestructive; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm, measured)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -3565,6 +3566,7 @@ test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必�
   // handler 本地键：不产生命令行也不改变 ok 状态（数据级过滤/等待控制）——逐条豁免与理由
   const EXEMPT: Record<string, string> = {
     'linear-connect/key': 'secret input is intentionally sent over stdin and covered by the dedicated linear-connect stdin test; argv stays unchanged',
+    'speech-openai-key-set/key': 'secret input is intentionally sent over stdin and covered by the dedicated speech-openai-key-set stdin test; argv stays unchanged',
     'bot-import-plan/confirm': 'handler-local optional boolean validated for schema compatibility; the Orca plan card owns approval and confirm is not forwarded',
     'bot-import-done/confirm': 'handler-local optional boolean validated for schema compatibility; the Orca done card owns approval and confirm is not forwarded',
     'ledger-list/kind': 'handler-local journal kind filter（W2187 建议4 过滤行为专测钉住）——数据级，无 CLI flag',
@@ -8806,4 +8808,92 @@ test('W2511 T3C: failed google-client-import hides CLI credential text and recor
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
   assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
   assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"environment":"env1"}'))
+})
+
+test('W2511 T3C: speech-openai-key-set builds exact remote argv in dry-run mode', async () => {
+  const key = 'fake-openai-key'
+  const adapter = createOrcaAdapter({ dryRun: true })
+  const result = await adapter.speechOpenaiKeySet({
+    key, pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'speech', 'openai-key', 'set', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.equal(result.args.includes(key), false)
+  assert.deepEqual(result.result, { stored: true })
+})
+
+test('W2511 T3C: speech-openai-key-set confirmation gate refuses before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'speech-openai-key-set', key: 7, pairingCode: '', confirm: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'speech openai-key set stores the OpenAI key for cloud voice dictation (credential write, key via stdin) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: speech-openai-key-set rejects invalid key and remote arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { key: '' }, { key: ' ' }, { key: 7 },
+    { key: 'fake-openai-key', pairingCode: '' }, { key: 'fake-openai-key', pairingCode: 7 },
+    { key: 'fake-openai-key', environment: ' ' }, { key: 'fake-openai-key', environment: false },
+  ]
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'speech-openai-key-set', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: speech-openai-key-set sends the key via stdin and records only safe selectors', async () => {
+  const key = 'fake-openai-key'
+  const pairingCode = 'fake-pair-code'
+  const { spawn, calls } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = { action: 'speech-openai-key-set', key, pairingCode, environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0]!.stdin, key)
+  assert.equal(calls[0]!.args.includes(key), false)
+  assert.equal(JSON.stringify(receipt).includes(key), false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'speech-openai-key-set' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"environment":"env1"}'))
+  assert.ok(!JSON.stringify(ledger).includes(key))
+  assert.ok(!JSON.stringify(ledgerEvents).includes(key))
+  assert.ok(!JSON.stringify(ledgerEvents).includes(pairingCode))
+})
+
+test('W2511 T3C: failed speech-openai-key-set hides CLI credential text and records failed and planned rows', async () => {
+  const key = 'fake-openai-key'
+  const pairingCode = 'fake-pair-code'
+  const { spawn, calls } = recordingSpawn([
+    { exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'speech_key_set_failed', message: 'credential rejected: ' + key } }), stderr: 'credential rejected: ' + key },
+  ])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({
+    action: 'speech-openai-key-set', key, pairingCode, environment: 'env1', confirm: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error?.message, 'speech-openai-key-set failed')
+  assert.equal(calls[0]!.stdin, key)
+  assert.equal(calls[0]!.args.includes(key), false)
+  assert.ok(!JSON.stringify(receipt).includes(key))
+  const ledger = await handler({ action: 'ledger-list', kind: 'speech-openai-key-set' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"environment":"env1"}'))
+  assert.ok(!JSON.stringify(ledger).includes(key))
+  assert.ok(!JSON.stringify(ledger).includes(pairingCode))
+  assert.ok(!JSON.stringify(ledgerEvents).includes(key))
+  assert.ok(!JSON.stringify(ledgerEvents).includes(pairingCode))
 })
