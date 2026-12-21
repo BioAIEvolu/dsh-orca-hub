@@ -372,6 +372,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'bot-google-setup-show': ['environment', 'pairingCode'],
   'bot-google-setup-start': ['confirm', 'environment', 'mode', 'newApp', 'page', 'pairingCode'],
   'bot-google-setup-step': ['confirm', 'environment', 'note', 'pairingCode', 'status', 'step'],
+  'bot-google-setup-set': ['account', 'accounts', 'confirm', 'environment', 'kind', 'page', 'pairingCode', 'project', 'services'],
   'bot-google-setup-need-user': ['confirm', 'note', 'step'],
   'bot-composio-setup': ['app', 'confirm', 'environment', 'name', 'pairingCode'],
   'bot-composio-events': ['config', 'confirm', 'environment', 'hook', 'pairingCode', 'trigger'],
