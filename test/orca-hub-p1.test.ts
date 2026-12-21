@@ -596,7 +596,7 @@ test('W2107：schema/handler 一致性闸——handler 读取的每个 args 键�
   const { readFileSync } = await import('node:fs')
   // W2127: P1 branches live in tools-p1.ts — scan both files.
   // W2137: all five branch-table files are gated (tools-google was missed in W2135).
-  const srcText = ['tools.ts', 'tools-actions.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
+  const srcText = ['tools.ts', 'tools-actions.ts', 'tools-schema.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
   const paramsBlock = srcText.match(/export const ORCA_HUB_PARAMETERS = \{([\s\S]*?)\n\} as const/)
   assert.ok(paramsBlock, 'ORCA_HUB_PARAMETERS block must exist')
   const paramKeys = new Set([...paramsBlock![1].matchAll(/^  ([a-zA-Z][a-zA-Z0-9]*): \{/gm)].map((m) => m[1]))
@@ -1080,7 +1080,7 @@ test('W2127 A1：kind 描述集合 == hub 实际写入 ledger 的 kind 全集（
   const { readFileSync } = await import('node:fs')
   // W2129: the hub is split — scan all three files for ledger-writing calls.
   const hubSrc = ['hub-core.ts', 'hub-p1.ts', 'hub-linear.ts', 'hub-jira.ts', 'hub-google.ts', 'hub-slack.ts', 'hub-emulator.ts', 'hub-readonly.ts', 'hub-browser.ts', 'hub-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
-  const toolsSrc = readFileSync(new URL('../src/tools-actions.ts', import.meta.url), 'utf8')
+  const toolsSrc = ['tools-actions.ts', 'tools-schema.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
   // 实际写入 = hub 里 mutating/emit/emitPlan/failJournal 调用的 kind 字面量
   const used = new Set<string>()
   for (const m of hubSrc.matchAll(/(?:mutating|emit|emitPlan|failJournal)\('([a-z0-9-]+)'/g)) used.add(m[1])
@@ -1261,7 +1261,7 @@ test('W2129 B3：写动作 confirm 闸拒绝且不 spawn；ledger 记 linear kin
 test('W2131 A1 变异锚：tools-linear/tools-jira 里的参数也被闸覆盖（抽查两个）', async () => {
   const { readFileSync } = await import('node:fs')
   // W2137: all five branch-table files are gated (tools-google was missed in W2135).
-  const srcText = ['tools.ts', 'tools-actions.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
+  const srcText = ['tools.ts', 'tools-actions.ts', 'tools-schema.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
   for (const key of ['comments', 'children', 'activity', 'delegate', 'createdAt', 'updatedAt', 'includeArchived', 'site', 'key', 'fieldsJson', 'userField']) {
     assert.ok(new RegExp(`\\n  ${key}: \\{`).test(srcText), `parameter ${key} must be declared in the table`)
   }
@@ -1627,7 +1627,7 @@ test('W2135 B3：18 个 Google 写动作 confirm 循环（无 confirm 拒且不 
 
 test('W2137 阻断：13 个 Google 键已登记（含必填 sheet/range/bot），attachment 形状 oneOf', async () => {
   const { readFileSync } = await import('node:fs')
-  const srcText = readFileSync(new URL('../src/tools-actions.ts', import.meta.url), 'utf8')
+  const srcText = readFileSync(new URL('../src/tools-schema.ts', import.meta.url), 'utf8')
   for (const key of ['offset', 'replyAll', 'forward', 'draft', 'cc', 'bcc', 'attachment', 'check', 'calendars', 'without', 'range', 'bot', 'sheet']) {
     assert.ok(new RegExp(`\\n  ${key}: \\{`).test(srcText), `parameter ${key} must be declared`)
   }
