@@ -234,6 +234,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'automations-runs': ['automationId', 'cursor', 'limit'],
   'automations-show': ['automationId'],
   'automations-trigger-options': ['bot', 'source'],
+  'automations-watch-pr': ['agent', 'bot', 'by', 'confirm', 'effort', 'environment', 'for', 'model', 'name', 'pairingCode', 'pr', 'prompt', 'resultsTo', 'runsIn'],
   'bot-asks': [],
   'bot-chats': ['all', 'bot'],
   'bot-chats-open': ['bot', 'chat', 'confirm', 'focus'],

@@ -46,6 +46,24 @@ export function remoteOf(args: Record<string, unknown>): { pairingCode?: string;
   }
 }
 
+export function automationsWatchPrInput(args: Record<string, unknown>, action: string) {
+  const pr = requiredString(args, 'pr')
+  const bot = requiredString(args, 'bot')
+  const by = typedArg<string>(args, 'by', 'string', action)
+  const forValue = typedArg<string>(args, 'for', 'string', action)
+  if (by !== undefined && forValue !== undefined) throw new OrcaHubError('invalid-argument', 'automations-watch-pr --by and --for are mutually exclusive')
+  const prompt = typedArg<string>(args, 'prompt', 'string', action)
+  const name = typedArg<string>(args, 'name', 'string', action)
+  const agent = typedArg<string>(args, 'agent', 'string', action)
+  const model = typedArg<string>(args, 'model', 'string', action)
+  const effort = typedArg<string>(args, 'effort', 'string', action)
+  const runsIn = typedArg<string>(args, 'runsIn', 'string', action)
+  const resultsTo = typedArg<string>(args, 'resultsTo', 'string', action)
+  typedArg<string>(args, 'pairingCode', 'string', action)
+  typedArg<string>(args, 'environment', 'string', action)
+  return { pr, bot, by, for: forValue, prompt, name, agent, model, effort, runsIn, resultsTo }
+}
+
 export function botReplyInput(args: Record<string, unknown>, action: string) {
   for (const key of ['note', 'file', 'choice']) {
     const value = args[key]

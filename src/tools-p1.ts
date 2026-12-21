@@ -1,11 +1,9 @@
-import { type HubToolDeps, fail, requiredString, typedArg, remoteOf, botReplyInput } from './tools-shared.ts'
+import { type HubToolDeps, fail, requiredString, typedArg, remoteOf, botReplyInput, automationsWatchPrInput } from './tools-shared.ts'
 import { isAbsolute as pathIsAbsolute, relative as pathRelative, resolve as pathResolve, join as pathJoin, dirname as pathDirname } from 'node:path'
 import { homedir as osHomedir, tmpdir as osTmpdir } from 'node:os'
 import { realpathSync as fsRealpathSync } from 'node:fs'
 import { PLUGIN_CREATE_TEMPLATES } from './plugin-create-input.ts'
-
-// W2409 P1-2: write targets are allowed only under an Orca workspace, cwd, OS temp,
-// or ORCA_ALLOWED_OUTPUT_ROOTS (semicolon-separated); relative paths resolve against cwd.
+// W2409 P1-2: write targets are allowed only under an Orca workspace, cwd, OS temp, or ORCA_ALLOWED_OUTPUT_ROOTS (semicolon-separated); relative paths resolve against cwd.
 function isAllowedWriteRoot(candidate: string): boolean {
   // W2430 P1-2 (W2427 review): a lexical check passes paths that TRAVEL through a
   // symlink/junction pointing outside the root (a junction inside an authorized
@@ -633,10 +631,12 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
         case 'skills-share':
           if (args.confirm !== true) return fail('invalid-argument', 'skills-share publishes a skill bundle as an unlisted share link (external publish) — pass confirm:true to proceed')
           { const rawSkills = args.skill; const skills = rawSkills === undefined ? [] : Array.isArray(rawSkills) ? rawSkills : [rawSkills]; if (skills.length === 0 || skills.some((skill) => typeof skill !== 'string' || skill.trim() === '')) return fail('invalid-argument', 'skills-share requires one or more non-empty skill selectors'); const bundleName = requiredString(args, 'bundleName'); const releaseNotes = typedArg<string>(args, 'releaseNotes', 'string', action); return { ok: true, action, data: await deps.hub.skillsShare({ skill: skills as string[], bundleName, releaseNotes, ...remoteOf(args) }) } }
-        case 'bot-import-plan': {
-          typedArg<boolean>(args, 'confirm', 'boolean', action); return { ok: true, action, data: await deps.hub.botImportPlan({ file: requiredString(args, 'file') }) } }
-        case 'bot-import-done': {
-          typedArg<boolean>(args, 'confirm', 'boolean', action); return { ok: true, action, data: await deps.hub.botImportDone({ file: requiredString(args, 'file') }) } }
+        case 'bot-import-plan':
+          typedArg<boolean>(args, 'confirm', 'boolean', action); return { ok: true, action, data: await deps.hub.botImportPlan({ file: requiredString(args, 'file') }) }
+        case 'bot-import-done':
+          typedArg<boolean>(args, 'confirm', 'boolean', action); return { ok: true, action, data: await deps.hub.botImportDone({ file: requiredString(args, 'file') }) }
+        case 'automations-watch-pr':
+          if (args.confirm !== true) return fail('invalid-argument', 'automations-watch-pr creates a one-shot watcher automation on a GitHub PR (persistent side effect) — pass confirm:true to proceed'); typedArg<string>(args, 'by', 'string', action); typedArg<string>(args, 'runsIn', 'string', action); typedArg<string>(args, 'resultsTo', 'string', action); return { ok: true, action, data: await deps.hub.automationsWatchPr({ ...automationsWatchPrInput(args, action), ...remoteOf(args) }) };
         case 'artifacts-share':
           { if (args.confirm !== true) return fail('invalid-argument', 'artifacts-share uploads and shares an HTML/Markdown artifact (external publish) — pass confirm:true to proceed'); return { ok: true, action, data: await deps.hub.artifactsShare({ file: requiredString(args, 'file'), apiUrl: typedArg<string>(args, 'apiUrl', 'string', action) }) } }
         case 'artifacts-update':

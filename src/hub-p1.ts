@@ -308,6 +308,11 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('bot-import-done-card', { ...input }, () => this.adapter.botImportDone(input))
   }
 
+  async automationsWatchPr(input: Parameters<OrcaAdapter['automationsWatchPr']>[0]): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('automation-watch-pr-created', ledgerInput, () => this.adapter.automationsWatchPr(input))
+  }
+
   async docsAppend(input: Parameters<OrcaAdapter['docsAppend']>[0]): Promise<Record<string, unknown>> {
     const { pairingCode: _pairingCode, ...ledgerInput } = input
     return this.mutating('doc-appended', ledgerInput, () => this.adapter.docsAppend(input))
