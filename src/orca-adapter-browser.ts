@@ -744,6 +744,22 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
     }
   }
 
+  async interceptDisable(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries(input)) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'intercept-disable ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags: string[] = []
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      return await this.call('intercept-disable', flags)
+    } catch {
+      throw new OrcaHubError('runtime-error', 'intercept-disable failed')
+    }
+  }
+
   async setCredentials(input: { user: string; pass: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     for (const [name, value] of Object.entries({ user: input.user, pass: input.pass, worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment })) {
       if ((name === 'user' || name === 'pass') && value === undefined || value !== undefined && (typeof value !== 'string' || value.trim() === '')) {

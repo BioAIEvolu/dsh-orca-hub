@@ -1,7 +1,7 @@
 import { type HubToolDeps, fail, requiredString, remoteOf, typedArg } from './tools-shared.ts'
 
 /**
- * W2147 B4: browser branch table (45 actions). Reads plain; the 34 writes drive
+ * W2147 B4: browser branch table (46 actions). Reads plain; the 35 writes drive
  * the Orca embedded browser — confirm strict gate (=== true) + ledger.
  */
 function browserCtx(args: Record<string, unknown>): { worktreeSel?: string; pageId?: string; expectUrl?: string } {
@@ -454,6 +454,14 @@ export async function browserSwitch(action: string, args: Record<string, unknown
       typedArg<string>(args, 'pairingCode', 'string', action)
       typedArg<string>(args, 'environment', 'string', action)
       return { ok: true, action, data: await deps.hub.interceptEnable({ patterns, worktree, ...remoteOf(args) }) }
+    }
+    case 'intercept-disable': {
+      if (args.confirm !== true) return fail('invalid-argument', 'intercept disable releases paused browser requests (may trigger held side effects) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'intercept-disable is destructive: pass confirmDestructive:true as well (second confirmation)')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.interceptDisable({ worktree, ...remoteOf(args) }) }
     }
     case 'set-credentials': {
       if (args.confirm !== true) return fail('invalid-argument', 'set credentials affects browser page login (credential write) - pass confirm:true to proceed')

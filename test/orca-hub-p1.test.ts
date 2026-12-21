@@ -450,6 +450,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'bot-import-done': { file: './done.json' },
   'automations-watch-pr': { pr: 'owner/repo#1', bot: 'reviewer', by: '2026-12-22T10:00:00+08:00', runsIn: 'new', resultsTo: 'thread', confirm: true },
   'intercept-enable': { patterns: '**/api/**,**/auth/**', worktree: 'current', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'intercept-disable': { worktree: 'current', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true },
   'bot-google-setup-show': {},
   'bot-google-setup-need-user': { step: 'oauth', note: 'Complete browser sign-in', confirm: true },
   'bot-google-setup-start': { mode: 'guide-browser', page: 'page_42', newApp: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
@@ -1792,7 +1793,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 393, 'HUB_ACTIONS.length must be 393 after W2511 T3C-2 intercept-enable, got ' + actions.size)
+  assert.equal(actions.size, 394, 'HUB_ACTIONS.length must be 394 after W2511 T3C-2 intercept-enable and intercept-disable, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3537,7 +3538,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1773, 'total read pairs: ' + totalPairs + ' (storage-local-get and storage-session-get read confirm, key, worktree, pairingCode, and environment; storage-session-set and storage-local-set read confirm, key, value, worktree, pairingCode, and environment; storage-local-clear and storage-session-clear read confirm, confirmDestructive, worktree, pairingCode, and environment; cookie-get reads url, worktree, pairingCode, environment, and confirm; cookie-set reads name, value, domain, path, secure, httpOnly, sameSite, expires, worktree, pairingCode, environment, and confirm; cookie-delete reads name, domain, url, worktree, pairingCode, environment, confirm, and confirmDestructive; cookie-import reads from, domain, browserProfile, page, profile, worktree, pairingCode, environment, and confirm; cookie-refresh reads page, profile, includeChanged, worktree, pairingCode, environment, and confirm; set-credentials reads user, pass, worktree, pairingCode, environment, and confirm; linear-connect reads key, pairingCode, environment, and confirm; speech-openai-key-set reads key, pairingCode, environment, and confirm; speech-openai-key-clear reads pairingCode, environment, confirm, and confirmDestructive; google-connect reads services, account, pairingCode, environment, and confirm; google-disconnect reads account, revoke, pairingCode, environment, confirm, and confirmDestructive; google-client-export reads out, pairingCode, environment, and confirm; google-client-import reads file, pairingCode, environment, and confirm; auth-login reads org, switch, pairingCode, environment, and confirm; auth-logout reads pairingCode, environment, confirm, and confirmDestructive; account-add reads agent, label, integration, method, answer, and confirm; account-rm reads agent, account, confirm, and confirmDestructive; account-select reads agent, account, and confirm; intercept-enable reads patterns, worktree, pairingCode, environment, and confirm, measured)')
+  assert.equal(totalPairs, 1778, 'total read pairs: ' + totalPairs + ' (measured after adding intercept-disable)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -10257,6 +10258,96 @@ test('W2511 T3C-2: storage-session-clear records done/planned and failed/planned
   assert.equal(failureReceipt.ok, false)
   assert.equal(failureReceipt.error?.message, 'storage-session-clear failed')
   const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'storage-session-cleared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.deepEqual(failureEvents, [])
+  assert.ok(!JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents }).includes(pairingCode))
+})
+
+test('W2511 T3C-2: intercept-disable builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.interceptDisable({
+    worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'intercept', 'disable', '--worktree', 'name:wt', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: intercept-disable requires both confirmations in order before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const firstGate = 'intercept disable releases paused browser requests (may trigger held side effects) — pass confirm:true to proceed'
+  const secondGate = 'intercept-disable is destructive: pass confirmDestructive:true as well (second confirmation)'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'intercept-disable', confirm, confirmDestructive: true, worktree: 7, pairingCode: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, firstGate)
+  }
+  for (const confirmDestructive of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'intercept-disable', confirm: true, confirmDestructive, worktree: '', pairingCode: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, secondGate)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: intercept-disable rejects invalid optional strings before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { worktree: '' }, { worktree: ' ' }, { worktree: 7 },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: '' }, { environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.interceptDisable(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ action: 'intercept-disable', ...invalid, confirm: true, confirmDestructive: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: intercept-disable records done/planned and failed/planned ledger rows', async () => {
+  const pairingCode = 'fake-pair-code'
+  const selectors = { worktree: 'name:wt', environment: 'env1' }
+  const success = recordingSpawn([{ exitCode: 0, stdout: JSON.stringify({ ok: true, result: { disabled: true } }), stderr: '' }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({ action: 'intercept-disable', ...selectors, pairingCode, confirm: true, confirmDestructive: true }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { disabled: true })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'intercept-disabled' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.ok(!JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents }).includes(pairingCode))
+
+  const failure = recordingSpawn([{ exitCode: 1, stdout: JSON.stringify({ ok: false }), stderr: 'failed' }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({ action: 'intercept-disable', ...selectors, pairingCode, confirm: true, confirmDestructive: true }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'intercept-disable failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'intercept-disabled' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
   assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
   assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
