@@ -463,6 +463,13 @@ export async function browserSwitch(action: string, args: Record<string, unknown
       typedArg<string>(args, 'environment', 'string', action)
       return { ok: true, action, data: await deps.hub.interceptDisable({ worktree, ...remoteOf(args) }) }
     }
+    case 'intercept-list': {
+      if (args.confirm !== true) return fail('invalid-argument', 'intercept list lists held browser requests (sensitive read — may contain auth headers) — pass confirm:true to proceed')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.interceptList({ worktree, ...remoteOf(args) }) }
+    }
     case 'set-credentials': {
       if (args.confirm !== true) return fail('invalid-argument', 'set credentials affects browser page login (credential write) - pass confirm:true to proceed')
       const user = requiredString(args, 'user')

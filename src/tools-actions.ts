@@ -279,6 +279,8 @@ export const HUB_ACTIONS = [  'status',
   'intercept-enable',
   // W2511 T3C-2: explicitly double-confirm-gated interception-disable exception.
   'intercept-disable',
+  // W2511 T3C-2: explicitly confirm-gated sensitive interception-list read.
+  'intercept-list',
   // W2154 B4-3: computer automation (15 of 16 — permissions is a user-config
   // action, single-listed unwired; --allow-system-shortcut trimmed, see adapter).
   'computer-capabilities', 'computer-list-apps', 'computer-list-windows', 'computer-get-app-state', 'computer-wait',
@@ -359,6 +361,7 @@ export const DESCRIPTION = [
   'W2511 T3C: google-client-import loads a Google OAuth client config file (credential write); pass confirm:true with required file and optional remote targeting. The returned data and ledger omit imported credentials. Ledger kind: google-client-imported.',
   'Full ledger set addendum: google-client-imported.',
   'W2511 T3C: cookie-get is the explicit confirm-gated exception for browser cookie reads (sensitive credential read); pass confirm:true with optional url, worktree, and remote targeting selectors. The result is returned to the caller, while event and ledger inputs contain only selectors. Ledger kind: cookies-read.',
+  'W2511 T3C-2: intercept-list lists held browser requests (sensitive read; may contain auth headers); pass confirm:true with optional worktree and remote targeting selectors. Returned data is redacted, and ledger inputs contain only worktree/environment selectors. Ledger kind: intercept-listed. Full ledger set addendum: intercept-listed.',
   'W2511 T3C: cookie-set stores a browser cookie (credential write); pass confirm:true with required name and value and optional domain, path, secure, httpOnly, sameSite, expires, worktree, and remote targeting. The cookie value and remote pairing code are omitted from returned data, events, and ledger inputs. Ledger kind: cookies-set.',
   'W2511 T3C: cookie-delete removes a browser cookie (destructive credential write); pass confirm:true and confirmDestructive:true with required name and optional domain, url, worktree, and remote targeting. The response is sanitized; ledger inputs contain only cookie selectors, never pairing codes. Ledger kind: cookies-deleted.',
   'W2511 T3C: cookie-import imports site cookies from another browser into an Orca profile (credential write); pass confirm:true with required from and one or more domains, optional browserProfile and either page or profile, worktree, and remote targeting. Returned data and ledger inputs omit cookie values and pairing codes. Ledger kind: cookies-imported.',

@@ -1,5 +1,5 @@
 import { OrcaAdapterReadonly } from './orca-adapter-readonly.ts'
-import { OrcaHubError } from './errors.ts'
+import { OrcaHubError, redactDeep } from './errors.ts'
 import type { OrcaCall, OrcaVerb } from './orca-adapter-core.ts'
 
 /**
@@ -19,6 +19,13 @@ const COLOR_SCHEMES: readonly string[] = ['dark', 'light']
 const REDUCED_MOTION: readonly string[] = ['reduce', 'no-preference']
 const TAB_SPLITS: readonly string[] = ['right', 'left', 'down', 'up']
 const OFFLINE_STATES: readonly string[] = ['on', 'off']
+
+function redactInterceptListResult(value: unknown): unknown {
+  const redacted = redactDeep(value)
+  if (Array.isArray(redacted)) return redacted.map(redactInterceptListResult)
+  if (redacted !== null && typeof redacted === 'object') return Object.fromEntries(Object.entries(redacted).map(([key, child]) => [key, /header|authorization|cookie|token|api[-_]?key|pass(word)?|secret/i.test(key) ? '[REDACTED]' : redactInterceptListResult(child)]))
+  return redacted
+}
 
 interface BrowserContext {
   worktreeSel?: string
@@ -758,6 +765,16 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
     } catch {
       throw new OrcaHubError('runtime-error', 'intercept-disable failed')
     }
+  }
+
+  async interceptList(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries(input)) if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) throw new OrcaHubError('invalid-argument', 'intercept-list ' + name + ' must be a non-empty string')
+    const flags: string[] = input.worktree === undefined ? [] : ['--worktree', input.worktree]
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      const call = await this.call('intercept-list', flags)
+      return { ...call, result: redactInterceptListResult(call.result) as Record<string, unknown> }
+    } catch { throw new OrcaHubError('runtime-error', 'intercept-list failed') }
   }
 
   async setCredentials(input: { user: string; pass: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
