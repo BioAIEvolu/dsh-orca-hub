@@ -313,6 +313,16 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
     return this.mutating('cookies-imported', ledgerInput, () => this.adapter.cookieImport(input))
   }
 
+  async cookieRefresh(input: { page?: string; profile?: string; includeChanged?: boolean; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.page === undefined ? {} : { page: input.page }),
+      ...(input.profile === undefined ? {} : { profile: input.profile }),
+      ...(input.includeChanged === undefined ? {} : { includeChanged: input.includeChanged }),
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+    }
+    return this.mutating('cookies-refreshed', ledgerInput, () => this.adapter.cookieRefresh(input))
+  }
+
   async browserIdentitySet(input: { mode: string; reset?: boolean }): Promise<Record<string, unknown>> {
     return this.mutating('browser-identity-set', { ...input }, () => this.adapter.browserIdentitySet(input))
   }

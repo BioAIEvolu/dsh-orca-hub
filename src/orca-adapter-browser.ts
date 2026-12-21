@@ -579,6 +579,35 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
     }
   }
 
+  async cookieRefresh(input: { page?: string; profile?: string; includeChanged?: boolean; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({
+      page: input.page, profile: input.profile, worktree: input.worktree,
+      pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'cookie-refresh ' + name + ' must be a non-empty string')
+      }
+    }
+    if (input.page !== undefined && input.profile !== undefined) {
+      throw new OrcaHubError('invalid-argument', 'cookie-refresh --page and --profile are mutually exclusive')
+    }
+    if (input.includeChanged !== undefined && typeof input.includeChanged !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'cookie-refresh includeChanged must be a boolean')
+    }
+    const flags: string[] = []
+    if (input.page !== undefined) flags.push('--page', input.page)
+    if (input.profile !== undefined) flags.push('--profile', input.profile)
+    if (input.includeChanged === true) flags.push('--include-changed')
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      const call = await this.call('cookie-refresh', flags)
+      return { verb: call.verb, args: call.args, result: { refreshed: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'cookie-refresh failed')
+    }
+  }
+
   async browserIdentitySet(input: { mode: string; reset?: boolean }): Promise<OrcaCall> {
     if (!input.mode) throw new OrcaHubError('invalid-argument', 'browser-identity-set requires --mode <clean|native>')
     enumReject('browser-identity-set --mode', input.mode, ['clean', 'native'])
