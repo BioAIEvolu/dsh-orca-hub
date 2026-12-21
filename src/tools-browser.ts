@@ -376,6 +376,14 @@ export async function browserSwitch(action: string, args: Record<string, unknown
       typedArg<string>(args, 'environment', 'string', action)
       return { ok: true, action, data: await deps.hub.storageLocalClear({ worktree, ...remoteOf(args) }) }
     }
+    case 'storage-session-clear': {
+      if (args.confirm !== true) return fail('invalid-argument', 'storage session clear wipes all sessionStorage for the page (destructive credential write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'storage-session-clear is destructive: pass confirmDestructive:true as well (second confirmation)')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.storageSessionClear({ worktree, ...remoteOf(args) }) }
+    }
     case 'cookie-get': {
       if (args.confirm !== true) return fail('invalid-argument', 'cookie get reads browser cookies (sensitive credential read) — pass confirm:true to proceed')
       const url = typedArg<string>(args, 'url', 'string', action)

@@ -298,6 +298,14 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
     return this.mutating('storage-local-cleared', ledgerInput, () => this.adapter.storageLocalClear(input))
   }
 
+  async storageSessionClear(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('storage-session-cleared', ledgerInput, () => this.adapter.storageSessionClear(input))
+  }
+
   async cookieGet(input: { url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     const kind = 'cookies-read'
     const ledgerInput = {

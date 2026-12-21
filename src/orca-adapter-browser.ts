@@ -569,6 +569,21 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
     }
   }
 
+  async storageSessionClear(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries(input)) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'storage-session-clear ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags = ['clear', ...(input.worktree === undefined ? [] : ['--worktree', input.worktree]), ...this.remoteTargetFlags(input)]
+    try {
+      const call = await this.call('storage-session-clear', flags)
+      return { verb: call.verb, args: call.args, result: { cleared: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'storage-session-clear failed')
+    }
+  }
+
   async cookieGet(input: { url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     for (const [name, value] of Object.entries(input)) {
       if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {

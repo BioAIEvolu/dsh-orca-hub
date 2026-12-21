@@ -371,6 +371,7 @@ export const ORCA_VERBS = {
   'storage-session-set': { group: 'storage', verb: 'session' },
   'storage-local-set': { group: 'storage', verb: 'local' },
   'storage-local-clear': { group: 'storage', verb: 'local' },
+  'storage-session-clear': { group: 'storage', verb: 'session' },
   'ports': { group: null, verb: 'ports' },
   'host-list': { group: 'host', verb: 'list' },
   'host-name': { group: 'host', verb: 'name' },
