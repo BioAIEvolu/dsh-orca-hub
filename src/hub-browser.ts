@@ -3,7 +3,7 @@ import { OrcaHubError } from './errors.ts'
 import type { HubExternalEvent } from './hub-core.ts'
 
 /**
- * W2147 B4: browser surface (43 actions). Reads plain; the 32 writes drive the
+ * W2147 B4: browser surface (44 actions). Reads plain; the 33 writes drive the
  * Orca embedded browser — ledgered here, confirm-gated in tools-browser.ts.
  */
 export class OrcaHubBrowser extends OrcaHubReadonly {
@@ -272,6 +272,14 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
       ...(input.environment === undefined ? {} : { environment: input.environment }),
     }
     return this.mutating('storage-local-write', ledgerInput, () => this.adapter.storageLocalSet(input))
+  }
+
+  async storageLocalClear(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('storage-local-cleared', ledgerInput, () => this.adapter.storageLocalClear(input))
   }
 
   async cookieGet(input: { url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {

@@ -1,7 +1,7 @@
 import { type HubToolDeps, fail, requiredString, remoteOf, typedArg } from './tools-shared.ts'
 
 /**
- * W2147 B4: browser branch table (43 actions). Reads plain; the 32 writes drive
+ * W2147 B4: browser branch table (44 actions). Reads plain; the 33 writes drive
  * the Orca embedded browser — confirm strict gate (=== true) + ledger.
  */
 function browserCtx(args: Record<string, unknown>): { worktreeSel?: string; pageId?: string; expectUrl?: string } {
@@ -350,6 +350,14 @@ export async function browserSwitch(action: string, args: Record<string, unknown
       typedArg<string>(args, 'pairingCode', 'string', action)
       typedArg<string>(args, 'environment', 'string', action)
       return { ok: true, action, data: await deps.hub.storageLocalSet({ key, value, worktree, ...remoteOf(args) }) }
+    }
+    case 'storage-local-clear': {
+      if (args.confirm !== true) return fail('invalid-argument', 'storage local clear wipes all localStorage for the page (destructive credential write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'storage-local-clear is destructive: pass confirmDestructive:true as well (second confirmation)')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.storageLocalClear({ worktree, ...remoteOf(args) }) }
     }
     case 'cookie-get': {
       if (args.confirm !== true) return fail('invalid-argument', 'cookie get reads browser cookies (sensitive credential read) — pass confirm:true to proceed')

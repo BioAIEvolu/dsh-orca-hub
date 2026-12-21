@@ -3,8 +3,8 @@ import { OrcaHubError } from './errors.ts'
 import type { OrcaCall, OrcaVerb } from './orca-adapter-core.ts'
 
 /**
- * W2147 B4: top-level browser automation surface (43 commands; every flag
- * verified against the archived 1.4.312 help). Reads plain; writes (click/type/
+ * W2147 B4: top-level browser automation surface (44 commands; legacy flags
+ * verified against archived 1.4.312 help, storage-local-clear against 1.4.315). Reads plain; writes (click/type/
  * navigate/download/tab ops/state toggles) confirm-gated at the tools layer and
  * ledgered. Security-sensitive paths are NOT wired and stay that way until a
  * dedicated gate design exists: eval/exec, cookie read, storage
@@ -510,6 +510,21 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
       return { verb: call.verb, args: call.args, result: { written: true } }
     } catch {
       throw new OrcaHubError('runtime-error', 'storage-local-set failed')
+    }
+  }
+
+  async storageLocalClear(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries(input)) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'storage-local-clear ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags = ['clear', ...(input.worktree === undefined ? [] : ['--worktree', input.worktree]), ...this.remoteTargetFlags(input)]
+    try {
+      const call = await this.call('storage-local-clear', flags)
+      return { verb: call.verb, args: call.args, result: { cleared: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'storage-local-clear failed')
     }
   }
 
