@@ -6,11 +6,7 @@ import { botReplyArgs, type BotReplyInput } from './bot-reply-input.ts'
 import { parseOrcaJson } from './parse.ts'
 import type { OrcaAdapterOptions, OrcaCall, OrcaSpawnInput, OrcaSpawnOutput } from './orca-adapter-core.ts'
 
-/**
- * W2105 P1 typed surface (each flag verified against 1.4.312 --help).
- * Split from the core adapter in W2108 to keep both files inside the
- * 800-line simplicity budget; the class chain keeps every method on 'this'.
- */
+/** W2105 P1 typed surface (each flag verified against 1.4.312 --help); the class chain keeps every method on 'this'. */
 export class OrcaAdapter extends OrcaAdapterCore {
   // ---- W2105 P1 typed surface (each flag verified against 1.4.312 --help) ----
 
@@ -573,6 +569,7 @@ export class OrcaAdapter extends OrcaAdapterCore {
   async botReply(input: BotReplyInput): Promise<OrcaCall> { return this.call('bot-reply', [...botReplyArgs(input), ...this.remoteTargetFlags(input)]) }
   async botImportPlan(input: { file: string }): Promise<OrcaCall> { if (typeof input.file !== 'string' || input.file.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-import-plan requires a non-empty file string'); return this.call('bot-import-plan', ['plan', '--file', input.file]) }
   async botImportDone(input: { file: string }): Promise<OrcaCall> { if (typeof input.file !== 'string' || input.file.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-import-done requires a non-empty file string'); return this.call('bot-import-done', ['done', '--file', input.file]) }
+  async docsAppend(input: { doc: string; body?: string; bodyFile?: string; account?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> { if (typeof input.doc !== 'string' || input.doc.trim() === '') throw new OrcaHubError('invalid-argument', 'docs-append requires a non-empty doc string'); const hasBody = input.body !== undefined, hasBodyFile = input.bodyFile !== undefined; if (hasBody === hasBodyFile) throw new OrcaHubError('invalid-argument', 'docs-append requires exactly one of body or bodyFile'); for (const [key, value] of Object.entries({ body: input.body, bodyFile: input.bodyFile, account: input.account })) { if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) throw new OrcaHubError('invalid-argument', `docs-append ${key} must be a non-empty string`) } return this.call('docs-append', [input.doc, ...(hasBody ? ['--body', input.body!] : ['--body-file', input.bodyFile!]), ...(input.account ? ['--account', input.account] : []), ...this.remoteTargetFlags(input)]) }
   async botGoogleSetupNeedUser(input: { step: string; note: string }): Promise<OrcaCall> { if (typeof input.step !== 'string' || input.step.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-google-setup-need-user requires a non-empty step string'); if (typeof input.note !== 'string' || input.note.trim() === '') throw new OrcaHubError('invalid-argument', 'bot-google-setup-need-user requires a non-empty note string'); return this.call('bot-google-setup-need-user', ['need-user', input.step, '--note', input.note]) }
   async tabProfileCreate(input: { label: string; scope?: 'isolated' | 'imported' }): Promise<OrcaCall> {
     if (typeof input.label !== 'string' || input.label.trim() === '') {

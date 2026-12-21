@@ -168,6 +168,7 @@ export const ORCA_VERBS = {
   'drive-share': { group: 'drive', verb: 'share' },
   'docs-read': { group: 'docs', verb: 'read' },
   'docs-create': { group: 'docs', verb: 'create' },
+  'docs-append': { group: 'docs', verb: 'append' },
   'docs-replace': { group: 'docs', verb: 'replace' },
   'docs-comment': { group: 'docs', verb: 'comment' },
   'sheets-read': { group: 'sheets', verb: 'read' },

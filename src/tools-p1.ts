@@ -4,12 +4,8 @@ import { homedir as osHomedir, tmpdir as osTmpdir } from 'node:os'
 import { realpathSync as fsRealpathSync } from 'node:fs'
 import { PLUGIN_CREATE_TEMPLATES } from './plugin-create-input.ts'
 
-// W2409 P1-2 (161-orca-tier-plan: plugin shot "限授权输出目录" / plugin types "插件工作区"):
-// a write target (screenshot --out, types dir) is allowed only under an authorized
-// root — the Orca workspaces root (~/orca/workspaces, overridable via ORCA_WORKSPACES_ROOT),
-// the process cwd (the Orca workspace the CLI runs in), the OS temp dir, and extra
-// roots from ORCA_ALLOWED_OUTPUT_ROOTS (semicolon-separated). Relative paths resolve
-// against cwd first, so "shot.png" lands in the workspace.
+// W2409 P1-2: write targets are allowed only under an Orca workspace, cwd, OS temp,
+// or ORCA_ALLOWED_OUTPUT_ROOTS (semicolon-separated); relative paths resolve against cwd.
 function isAllowedWriteRoot(candidate: string): boolean {
   // W2430 P1-2 (W2427 review): a lexical check passes paths that TRAVEL through a
   // symlink/junction pointing outside the root (a junction inside an authorized
@@ -632,6 +628,9 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
         case 'docs-create':
           if (args.confirm !== true) return fail('invalid-argument', 'docs-create creates a new Google Doc (external write) — pass confirm:true to proceed')
           return { ok: true, action, data: await deps.hub.docsCreate({ title: requiredString(args, 'title'), body: typedArg<string>(args, 'body', 'string', action), bodyFile: typedArg<string>(args, 'bodyFile', 'string', action), folder: typedArg<string>(args, 'folder', 'string', action), account: typedArg<string>(args, 'account', 'string', action), ...remoteOf(args) }) }
+        case 'docs-append':
+          if (args.confirm !== true) return fail('invalid-argument', 'docs-append appends markdown to an existing Google Doc (external write) — pass confirm:true to proceed')
+          { const doc = requiredString(args, 'doc'), body = typedArg<string>(args, 'body', 'string', action), bodyFile = typedArg<string>(args, 'bodyFile', 'string', action), account = typedArg<string>(args, 'account', 'string', action); if ((body !== undefined) === (bodyFile !== undefined)) return fail('invalid-argument', 'docs-append requires exactly one of body or bodyFile'); return { ok: true, action, data: await deps.hub.docsAppend({ doc, body, bodyFile, account, ...remoteOf(args) }) } }
         case 'bot-import-plan': {
           typedArg<boolean>(args, 'confirm', 'boolean', action)
           const file = requiredString(args, 'file')

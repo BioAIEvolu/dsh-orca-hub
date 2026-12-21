@@ -369,4 +369,5 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'bot-post': ['bot', 'confirm', 'environment', 'pairingCode', 'text', 'textFile'],
   'bot-reply': ['cardFile', 'choice', 'confirm', 'environment', 'file', 'leaveThread', 'note', 'pairingCode', 'react', 'text', 'textFile'],
   'docs-create': ['account', 'body', 'bodyFile', 'confirm', 'environment', 'folder', 'pairingCode', 'title'],
+  'docs-append': ['account', 'body', 'bodyFile', 'confirm', 'doc', 'environment', 'pairingCode'],
 }
