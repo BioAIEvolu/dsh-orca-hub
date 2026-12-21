@@ -144,6 +144,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'linear-comment-delete': ['commentId', 'confirm', 'workspace'],
   'linear-relation-add': ['confirm', 'current', 'issueId', 'related', 'type', 'workspace'],
   'linear-relation-remove': ['confirm', 'current', 'issueId', 'related', 'type', 'workspace'],
+  'linear-connect': ['confirm', 'environment', 'key', 'pairingCode'],
   'jira-issue': ['key', 'site'],
   'jira-comment-list': ['key', 'site'],
   'jira-comment-add': ['body', 'confirm', 'key', 'site'],

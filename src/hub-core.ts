@@ -42,7 +42,7 @@ export type HubExternalEvent = {
     | 'linear-assignee-set' | 'linear-assignee-cleared' | 'linear-label-set' | 'linear-label-added' | 'linear-label-removed'
     | 'linear-due-date-set' | 'linear-due-date-cleared' | 'linear-estimate-set' | 'linear-estimate-cleared'
     | 'linear-attached' | 'linear-comment-added' | 'linear-comment-edited' | 'linear-comment-deleted'
-    | 'linear-relation-added' | 'linear-relation-removed'
+    | 'linear-relation-added' | 'linear-relation-removed' | 'linear-connected'
     | 'jira-assignee-set' | 'jira-assignee-cleared' | 'jira-comment-added' | 'jira-issue-created'
     | 'jira-label-added' | 'jira-label-removed' | 'jira-label-set' | 'jira-priority-cleared'
     | 'jira-priority-set' | 'jira-status-set'

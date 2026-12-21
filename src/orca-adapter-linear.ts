@@ -3,13 +3,29 @@ import { OrcaHubError } from './errors.ts'
 import type { OrcaCall, OrcaVerb } from './orca-adapter-core.ts'
 
 /**
- * W2129 B3: Linear typed surface (34 CLI commands; connect skipped — it reads a
- * key file from stdin, which is a credential path). Every flag verified against
+ * W2129 B3: Linear typed surface (34 CLI commands, including connect). Every flag verified against
  * the archived 1.4.312 help in workspace/w2123-orca-full-cli/help/linear_*.txt.
  * Third command segments (clear/set/add/remove/list/issues/...) ride the flags.
  * Long bodies ride stdin (--body-file -), same as mail verbs.
  */
 export class OrcaAdapterLinear extends OrcaAdapter {
+  async linearConnect(input: { key: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (typeof input.key !== 'string' || input.key.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'linear-connect requires a non-empty key')
+    }
+    for (const [name, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `linear-connect ${name} must be a non-empty string`)
+      }
+    }
+    try {
+      const call = await this.call('linear-connect', [...this.remoteTargetFlags(input)], { stdin: input.key })
+      return { verb: call.verb, args: call.args, result: { connected: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'linear-connect failed')
+    }
+  }
+
   private targetFlags(input: { issueId?: string; current?: boolean }): string[] {
     const flags: string[] = []
     if (input.issueId) flags.push(input.issueId)

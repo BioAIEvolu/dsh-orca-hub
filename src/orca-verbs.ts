@@ -117,8 +117,9 @@ export const ORCA_VERBS = {
   'linear-comment-delete': { group: 'linear', verb: 'comment' },
   'linear-relation-add': { group: 'linear', verb: 'relation' },
   'linear-relation-remove': { group: 'linear', verb: 'relation' },
+  'linear-connect': { group: 'linear', verb: 'connect' },
   // W2131 C: Jira integration (21 CLI commands; jira connection is a read-only
-  // connection-status probe, not a credential input — no linear-connect analogue).
+  // connection-status probe, not a credential input).
   'jira-issue': { group: 'jira', verb: 'issue' },
   'jira-comment-list': { group: 'jira', verb: 'comment' },
   'jira-comment-add': { group: 'jira', verb: 'comment' },
