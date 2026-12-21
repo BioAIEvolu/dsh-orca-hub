@@ -3529,7 +3529,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1498, 'total read pairs: ' + totalPairs + ' (1496 before tab-profile-set-default keys W2480 B0; measured, not estimated)')
+  assert.equal(totalPairs, 1496, 'total read pairs: ' + totalPairs + ' (1498 before bot-import confirm cleanup W2487 B0; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -3572,8 +3572,6 @@ test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必�
   }
   // handler 本地键：不产生命令行也不改变 ok 状态（数据级过滤/等待控制）——逐条豁免与理由
   const EXEMPT: Record<string, string> = {
-    'bot-import-plan/confirm': 'handler-local optional boolean validated for schema compatibility; the Orca plan card owns approval and confirm is not forwarded',
-    'bot-import-done/confirm': 'handler-local optional boolean validated for schema compatibility; the Orca done card owns approval and confirm is not forwarded',
     'ledger-list/kind': 'handler-local journal kind filter（W2187 建议4 过滤行为专测钉住）——数据级，无 CLI flag',
     'ledger-list/limit': 'handler-local journal row cap——数据级，无 CLI flag',
     'worker-wait/maxWaitMs': 'handler-local wait bound（等待上限语义：maxWaitMs 0 即超时；pollMs 下限 250 由 W2187 建议4 专测钉住；300,000 上限真实 300s 不可测记残余）——非命令行键',

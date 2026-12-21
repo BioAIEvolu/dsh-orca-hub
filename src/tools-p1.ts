@@ -633,12 +633,10 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           }) }
         }
         case 'bot-import-plan': {
-          typedArg<boolean>(args, 'confirm', 'boolean', action)
           const file = requiredString(args, 'file')
           return { ok: true, action, data: await deps.hub.botImportPlan({ file }) }
         }
         case 'bot-import-done': {
-          typedArg<boolean>(args, 'confirm', 'boolean', action)
           const file = requiredString(args, 'file')
           return { ok: true, action, data: await deps.hub.botImportDone({ file }) }
         }
