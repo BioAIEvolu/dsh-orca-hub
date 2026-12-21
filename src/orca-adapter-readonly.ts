@@ -235,6 +235,7 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
   }
 
   async tabProfileShow(input: { page: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (typeof input.page !== 'string' || input.page.trim() === '') throw new OrcaHubError('invalid-argument', 'tab-profile-show --page must be a non-empty string')
     const flags: string[] = ['show', '--page', input.page]
     if (input.worktree) flags.push('--worktree', input.worktree)
     flags.push(...this.remoteTargetFlags(input))

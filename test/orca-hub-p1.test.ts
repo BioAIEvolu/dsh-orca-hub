@@ -2994,6 +2994,29 @@ test('W2487 B0：5 个别名与 canonical 动作的 dry-run handler argv 完全�
   assert.equal(calls.length, 10)
 })
 
+test('W2490：browser-tab-profile-show 别名缺 page / 空 page 拒且不 spawn（W2489 阻断回归）＋canonical 行为不变', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const sample of [{ action: 'browser-tab-profile-show' }, { action: 'browser-tab-profile-show', page: '' }, { action: 'browser-tab-profile-show', page: '   ' }]) {
+    const r = await handler(sample) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false, JSON.stringify(sample) + ' must be refused')
+    assert.equal(r.error.code, 'invalid-argument')
+    assert.match(r.error.message, /--page must be a non-empty string/)
+  }
+  // canonical 侧行为不变：缺 page 由 tools 层 requiredString 拒；空 page（trim 后空）同样拒
+  for (const sample of [{ action: 'tab-profile-show' }, { action: 'tab-profile-show', page: '   ' }]) {
+    const r = await handler(sample) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(r.ok, false, JSON.stringify(sample) + ' must be refused')
+    assert.equal(r.error.code, 'invalid-argument')
+  }
+  // canonical 带 page 照常放行
+  const ok = await handler({ action: 'tab-profile-show', page: 'p1' }) as { ok: boolean }
+  assert.equal(ok.ok, true)
+  assert.equal(calls.length, 1, 'only the valid canonical call may reach the spawn layer')
+  assert.deepEqual(calls[0]!.args.slice(1), ['tab', 'profile', 'show', '--page', 'p1', '--json'])
+})
+
+
 test('W2152 B4-2：16 个写动作 confirm 循环（无 confirm 拒且不 spawn）', async () => {
   const { spawn, calls } = recordingSpawn()
   const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
