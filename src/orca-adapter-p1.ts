@@ -596,6 +596,7 @@ export class OrcaAdapter extends OrcaAdapterCore {
     const flags: string[] = ['set', ...(hasPage ? ['--page', input.page!] : []), ...(hasWorktree ? ['--worktree', input.worktree!] : []), '--profile', input.profile]
     return this.call('tab-profile-set', flags)
   }
+  async tabProfileSetDefault(input: { profile: string }): Promise<OrcaCall> { if (typeof input.profile !== 'string' || input.profile.trim() === '') throw new OrcaHubError('invalid-argument', 'tab-profile-set-default requires a non-empty profile string'); return this.call('tab-profile-set-default', ['set-default', '--profile', input.profile]) }
 
   async tabProfileUseDefault(input: { page: string; worktree?: string }): Promise<OrcaCall> {
     if (typeof input.page !== 'string' || input.page.trim() === '') throw new OrcaHubError('invalid-argument', 'tab-profile-use-default --page must be a non-empty string')

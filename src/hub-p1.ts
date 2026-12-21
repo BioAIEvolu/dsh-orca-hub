@@ -295,6 +295,10 @@ export class OrcaHubP1 extends OrcaHubCore {
     return this.mutating('tab-profile-set', { ...input }, () => this.adapter.tabProfileSet(input))
   }
 
+  async tabProfileSetDefault(input: Parameters<OrcaAdapter['tabProfileSetDefault']>[0]): Promise<Record<string, unknown>> {
+    return this.mutating('tab-profile-default-set', { ...input }, () => this.adapter.tabProfileSetDefault(input))
+  }
+
   async tabProfileUseDefault(input: Parameters<OrcaAdapter['tabProfileUseDefault']>[0]): Promise<Record<string, unknown>> {
     return this.mutating('tab-profile-default', { ...input }, () => this.adapter.tabProfileUseDefault(input))
   }

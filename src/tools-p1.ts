@@ -499,6 +499,8 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           if (hasWorktree && (typeof worktree !== 'string' || worktree.trim() === '')) return fail('invalid-argument', 'tab-profile-set worktree must be a non-empty string')
           return { ok: true, action, data: await deps.hub.tabProfileSet({ page: page as string | undefined, worktree: worktree as string | undefined, profile }) }
         }
+        case 'tab-profile-set-default': {
+          if (args.confirm !== true) return fail('invalid-argument', 'tab-profile-set-default sets the default browser profile for new tabs (reversible write) — pass confirm:true to proceed'); const profile = args.profile; if (typeof profile !== 'string' || profile.trim() === '') return fail('invalid-argument', 'tab-profile-set-default requires a non-empty profile string'); return { ok: true, action, data: await deps.hub.tabProfileSetDefault({ profile }) } }
         case 'tab-profile-use-default': {
           if (args.confirm !== true) return fail('invalid-argument', 'tab-profile-use-default switches a browser tab back to the default profile — pass confirm:true to proceed')
           const page = args.page
