@@ -619,9 +619,7 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
         }
         case 'bot-post': {
           if (args.confirm !== true) return fail('invalid-argument', 'bot-post sends a message to the bot owner in their paired chat (external send) — pass confirm:true to proceed')
-          const text = typedArg<string>(args, 'text', 'string', action)
-          const textFile = typedArg<string>(args, 'textFile', 'string', action)
-          const bot = typedArg<string>(args, 'bot', 'string', action)
+          const text = typedArg<string>(args, 'text', 'string', action), textFile = typedArg<string>(args, 'textFile', 'string', action), bot = typedArg<string>(args, 'bot', 'string', action)
           if ((text !== undefined) === (textFile !== undefined)) return fail('invalid-argument', 'bot-post requires exactly one of text or textFile')
           return { ok: true, action, data: await deps.hub.botPost({ text, textFile, bot, ...remoteOf(args) }) }
         }
@@ -631,6 +629,9 @@ export async function p1Switch(action: string, args: Record<string, unknown>, de
           const react = typedArg<string>(args, 'react', 'string', action), cardFile = typedArg<string>(args, 'cardFile', 'string', action), leaveThread = typedArg<boolean>(args, 'leaveThread', 'boolean', action)
           return { ok: true, action, data: await deps.hub.botReply({ text, textFile, react, cardFile, leaveThread, choice: args.choice as string | string[] | undefined, ...botReplyInput(args, action), ...remoteOf(args) }) }
         }
+        case 'docs-create':
+          if (args.confirm !== true) return fail('invalid-argument', 'docs-create creates a new Google Doc (external write) — pass confirm:true to proceed')
+          return { ok: true, action, data: await deps.hub.docsCreate({ title: requiredString(args, 'title'), body: typedArg<string>(args, 'body', 'string', action), bodyFile: typedArg<string>(args, 'bodyFile', 'string', action), folder: typedArg<string>(args, 'folder', 'string', action), account: typedArg<string>(args, 'account', 'string', action), ...remoteOf(args) }) }
         case 'bot-import-plan': {
           typedArg<boolean>(args, 'confirm', 'boolean', action)
           const file = requiredString(args, 'file')

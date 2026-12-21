@@ -424,6 +424,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'bot-create': { name: 'Triage helper', purpose: 'Routes incoming support requests.', on: 'production', template: 'custom-template', agent: 'codex', model: 'gpt-5.6', effort: 'high', watches: 'new support requests', does: 'routes each request', reports: 'daily queue summary', worktree: ['current', 'name:isolated'] },
   'bot-post': { text: 'Owner update', bot: 'assistant', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-reply': { text: 'Thread update', note: ['src/a.ts:1:first note', 'src/b.ts:2:second note'], file: ['C:/a.pdf', 'C:/b.pdf'], choice: ['Approve', 'Reject'], react: '👍', cardFile: 'C:/card.json', leaveThread: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'docs-create': { title: 'Launch notes', body: '# Launch', folder: 'Product', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-chats-open': { chat: 'chat-123', bot: 'assistant', focus: true, confirm: true },
 }
 
@@ -1753,7 +1754,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 348, 'HUB_ACTIONS.length must be 348 after W2491 T3A bot-reply, got ' + actions.size)
+  assert.equal(actions.size, 349, 'HUB_ACTIONS.length must be 349 after W2491 T3A docs-create, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2628,6 +2629,7 @@ function universalSpawn() {
 /** W2151 建议1：改过类型的键与互斥形态在 MIN_ARGS 里放不下的，用额外合规样本补覆盖
  * （每个样本本身也要过 schema 校验并走通 handler）。 */
 const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
+  { action: 'docs-create', title: 'Launch notes', bodyFile: '-', confirm: true },
   { action: 'bot-post', textFile: '-', confirm: true },
   { action: 'bot-reply', textFile: '-', confirm: true },
   { action: 'bot-reply', leaveThread: true, confirm: true },
@@ -2809,10 +2811,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 338/338（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 338。
+test('W2169 建议2：参数键覆盖 339/339（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 339。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 338, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 339, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2830,7 +2832,7 @@ test('W2169 建议2：参数键覆盖 338/338（除 action；算法=运行时样
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
   // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 334 → 本测试红。
-  assert.equal(covered.size, 338, 'covered ' + covered.size + '/338 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  assert.equal(covered.size, 339, 'covered ' + covered.size + '/339 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3491,7 +3493,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1515, 'total read pairs: ' + totalPairs + ' (1504 before bot-reply keys W2491 T3A; measured, not estimated)')
+  assert.equal(totalPairs, 1523, 'total read pairs: ' + totalPairs + ' (1515 before docs-create keys W2491 T3A; measured, not estimated)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -6431,5 +6433,92 @@ test('W2491 T3A: failed bot-reply records failed and planned ledger rows', async
   const receipt = await handler({ action: 'bot-reply', text: 'Thread update', confirm: true }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'bot-replied' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2491 T3A: docs-create builds exact argv for both input forms in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const bodyResult = await adapter.docsCreate({ title: 'Launch notes', body: '# Launch', folder: 'Product', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(bodyResult.args, [
+    'docs', 'create', 'Launch notes', '--body', '# Launch', '--folder', 'Product', '--account', 'backend@dsh.local',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const fileResult = await adapter.docsCreate({ title: 'Launch notes', bodyFile: '-' })
+  assert.deepEqual(fileResult.args, ['docs', 'create', 'Launch notes', '--body-file', '-', '--json'])
+  assert.deepEqual(bodyResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: docs-create requires explicit confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'docs-create', title: 'Launch notes', body: '# Launch', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'docs-create creates a new Google Doc (external write) — pass confirm:true to proceed')
+  }
+  const gateFirst = await handler({ action: 'docs-create' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(gateFirst.error.message, 'docs-create creates a new Google Doc (external write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: docs-create rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {},
+    { body: '# Launch' },
+    { title: ' ', body: '# Launch' },
+    { title: 7, body: '# Launch' },
+    { title: 'Launch notes' },
+    { title: 'Launch notes', body: '# Launch', bodyFile: '-' },
+    { title: 'Launch notes', body: '' },
+    { title: 'Launch notes', bodyFile: ' ' },
+    { title: 'Launch notes', body: 7 },
+    { title: 'Launch notes', bodyFile: 7 },
+    { title: 'Launch notes', body: '# Launch', folder: ' ' },
+    { title: 'Launch notes', body: '# Launch', account: '' },
+    { title: 'Launch notes', body: '# Launch', folder: 7 },
+    { title: 'Launch notes', body: '# Launch', account: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.docsCreate(input as Parameters<typeof adapter.docsCreate>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'docs-create', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2491 T3A: successful docs-create records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const input = { action: 'docs-create', title: 'Launch notes', bodyFile: 'C:/docs/launch.md', folder: 'Product', account: 'backend@dsh.local', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'docs', 'create', 'Launch notes', '--body-file', 'C:/docs/launch.md', '--folder', 'Product', '--account', 'backend@dsh.local',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'doc-created' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+})
+
+test('W2491 T3A: failed docs-create records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'docs_create_failed', message: 'document could not be created' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'docs-create', title: 'Launch notes', body: '# Launch', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'doc-created' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })
