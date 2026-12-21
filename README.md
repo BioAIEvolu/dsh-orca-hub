@@ -87,10 +87,10 @@
 | Terminal | 12 | `terminal-list` · `terminal-create` · `terminal-read` · `terminal-send` · `terminal-wait` · `terminal-close` · `terminal-split` · `terminal-rename` |
 | Agent 会话 | 13 | `agent-installed` · `agent-models` · `agent-launch` · `agent-list` · `agent-show` · `agent-read` · `agent-send` · `agent-wait` · `agent-hooks-*` |
 | 仓库 / 项目 / 文件 | 18 | `repo-list` · `repo-show` · `repo-add` · `project-list` · `project-setup-*` · `file-diff` · `file-open` |
-| 只读 / 平台工具 | 56 | `bot-*` · `automations-*` · `artifacts-list` · `account-list` · `auth-status` · `skills-*` · `vm-env-doctor` · `plugin-list` · `plugin-inspect` |
+| 只读 / 平台工具 | 73 | `bot-*` · `automations-*` · `artifacts-list` · `account-list` · `auth-status` · `skills-*` · `vm-env-doctor` · `plugin-list` · `plugin-inspect` |
 | Linear | 33 | `linear-issue` · `linear-list` · `linear-search` · `linear-create` · `linear-save-issue` · `linear-comment-*` · `linear-relation-*` |
 | Jira | 21 | `jira-issue` · `jira-list` · `jira-search` · `jira-create` · `jira-status-set` · `jira-comment-*` |
-| Google 系 | 30 | `gmail-*` · `google-*` · `calendar-*` · `contacts-find` · `drive-*` · `docs-*` · `sheets-*` |
+| Google 系 | 35 | `gmail-*` · `google-*` · `calendar-*` · `contacts-find` · `drive-*` · `docs-*` · `sheets-*` |
 | Slack | 12 | `slack-post` · `slack-read` · `slack-find` · `slack-list` · `slack-edit` · `slack-react` · `slack-scheduled` |
 | Android Emulator | 16 | `emulator-devices` · `emulator-launch` · `emulator-ax` · `emulator-tap` · `emulator-type` · `emulator-logcat` |
 | 内嵌浏览器自动化 | 63 | `browser-get` · `browser-snapshot` · `browser-screenshot` · `browser-click` · `browser-type` · `browser-tab-*` |
