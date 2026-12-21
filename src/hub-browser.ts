@@ -3,7 +3,7 @@ import { OrcaHubError } from './errors.ts'
 import type { HubExternalEvent } from './hub-core.ts'
 
 /**
- * W2147 B4: browser surface (44 actions). Reads plain; the 33 writes drive the
+ * W2147 B4: browser surface (45 actions). Reads plain; the 34 writes drive the
  * Orca embedded browser — ledgered here, confirm-gated in tools-browser.ts.
  */
 export class OrcaHubBrowser extends OrcaHubReadonly {
@@ -374,6 +374,15 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
 
   async browserIdentitySet(input: { mode: string; reset?: boolean }): Promise<Record<string, unknown>> {
     return this.mutating('browser-identity-set', { ...input }, () => this.adapter.browserIdentitySet(input))
+  }
+
+  async interceptEnable(input: { patterns?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.patterns === undefined ? {} : { patterns: input.patterns }),
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('intercept-enabled', ledgerInput, () => this.adapter.interceptEnable(input))
   }
 
   async setCredentials(input: { user: string; pass: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {

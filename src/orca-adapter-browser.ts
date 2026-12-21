@@ -8,7 +8,8 @@ import type { OrcaCall, OrcaVerb } from './orca-adapter-core.ts'
  * navigate/download/tab ops/state toggles) confirm-gated at the tools layer and
  * ledgered. Security-sensitive paths are NOT wired and stay that way until a
  * dedicated gate design exists: eval/exec, cookie read, storage
- * read/write/clear, network + intercept, and wait --fn (page-context JS).
+ * read/write/clear, network controls beyond confirm-gated intercept-enable,
+ * and wait --fn (page-context JS).
  */
 const SCREENSHOT_FORMATS: readonly string[] = ['png', 'jpeg']
 const WAIT_STATES: readonly string[] = ['hidden', 'visible']
@@ -724,6 +725,23 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
     if (!input.mode) throw new OrcaHubError('invalid-argument', 'browser-identity-set requires --mode <clean|native>')
     enumReject('browser-identity-set --mode', input.mode, ['clean', 'native'])
     return this.call('browser-identity-set', ['set', '--mode', input.mode, ...(input.reset === true ? ['--reset'] : [])])
+  }
+
+  async interceptEnable(input: { patterns?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries(input)) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'intercept-enable ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags: string[] = []
+    if (input.patterns !== undefined) flags.push('--patterns', input.patterns)
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      return await this.call('intercept-enable', flags)
+    } catch {
+      throw new OrcaHubError('runtime-error', 'intercept-enable failed')
+    }
   }
 
   async setCredentials(input: { user: string; pass: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {

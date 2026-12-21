@@ -310,6 +310,7 @@ export const ORCA_VERBS = {
   'browser-extension-reload': { group: 'extension', verb: 'reload' },
   'browser-identity-get': { group: 'browser', verb: 'identity' },
   'browser-identity-set': { group: 'browser', verb: 'identity' },
+  'intercept-enable': { group: 'intercept', verb: 'enable' },
   // W2154 B4-3: computer automation (15 of 16 commands — permissions is a user
   // settings action, single-listed unwired; flags verified against archived help).
   'computer-capabilities': { group: 'computer', verb: 'capabilities' },

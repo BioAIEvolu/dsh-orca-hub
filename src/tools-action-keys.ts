@@ -318,6 +318,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'browser-extension-reload': ['confirm', 'extensionId', 'path'],
   'browser-identity-get': [],
   'browser-identity-set': ['confirm', 'mode', 'reset'],
+  'intercept-enable': ['confirm', 'environment', 'pairingCode', 'patterns', 'worktree'],
   'computer-capabilities': [],
   'computer-list-apps': [],
   'computer-list-windows': ['app'],
