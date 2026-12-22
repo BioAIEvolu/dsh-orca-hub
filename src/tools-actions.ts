@@ -376,6 +376,7 @@ export const HUB_ACTIONS = [  'status',
   'plugin-install',
   'plugin-uninstall',
   'plugin-update',
+  'plugin-system-on',
   // W2335 B2 T1 余量
 ] as const
 
@@ -580,6 +581,8 @@ export const DESCRIPTION = [
   'Full ledger set addendum: plugin-uninstalled.',
   'W2549 T3D: plugin-update updates one installed plugin or all plugins (new code/access, supply-chain risk); pass confirm:true with exactly one of plugin or all:true, optional --approve fingerprint, and optional pairingCode/environment remote targeting. Pairing codes are omitted from ledger inputs. Ledger kind: plugin-updated.',
   'Full ledger set addendum: plugin-updated.',
+  'W2549 T3D: plugin-system-on enables previously approved plugin workers for the Orca host; pass confirm:true with optional pairingCode/environment remote targeting. Pairing codes are omitted from ledger inputs. Ledger kind: plugin-system-enabled.',
+  'Full ledger set addendum: plugin-system-enabled.',
   'Full ledger set addendum: browser-command-executed.',
   'Selector verbs (gate-list/task-list/inbox) resolve the Orca workspace from the working directory when runId is absent; pass runId (see run-bindings) or configure the cwd option / ORCA_CWD when Orca reports selector_ambiguous.',
   'Deprecated aliases (still accepted; use the canonical action): browser-tab-profile-list -> tab-profile-list; browser-tab-profile-show -> tab-profile-show; browser-tab-profile-create -> tab-profile-create; browser-tab-profile-set -> tab-profile-set; browser-tab-profile-use-default -> tab-profile-use-default.',

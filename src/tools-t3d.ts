@@ -283,6 +283,16 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.pluginUpdate(input) }
     }
+    case 'plugin-system-on': {
+      if (args.confirm !== true) return fail('invalid-argument', 'plugin system on turns plugins on for the Orca host (enables previously approved plugin workers) — pass confirm:true to proceed')
+      const unexpectedKey = Object.keys(args).find((key) => !['action', 'confirm', 'pairingCode', 'environment'].includes(key))
+      if (unexpectedKey !== undefined) return fail('invalid-argument', `plugin-system-on does not accept ${unexpectedKey}`)
+      const input = {
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.pluginSystemOn(input) }
+    }
     default:
       return undefined
   }
