@@ -144,6 +144,10 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return this.mutating('environment-removed', { environment: input.environment }, () => this.adapter.environmentRm(input))
   }
 
+  async environmentRollback(input: { environment: string }): Promise<Record<string, unknown>> {
+    return this.mutating('environment-rolled-back', { environment: input.environment }, () => this.adapter.environmentRollback(input))
+  }
+
   async environmentUpdate(input: { environment: string; force?: boolean; yes?: boolean }): Promise<Record<string, unknown>> {
     const ledgerInput = {
       environment: input.environment,

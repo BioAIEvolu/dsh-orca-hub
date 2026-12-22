@@ -416,6 +416,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'environment-show': { environment: 'env1' },
   'environment-add': { name: 'runtime-east', pairingCode: 'fake-pairing-code', confirm: true },
   'environment-rm': { environment: 'runtime-east', confirm: true, confirmDestructive: true },
+  'environment-rollback': { environment: 'runtime-east', confirm: true, confirmDestructive: true },
   'environment-update': { environment: 'runtime-east', force: true, yes: true, confirm: true },
   'environment-recover': { environment: 'runtime-east', acceptChangedState: true, yes: true, confirm: true },
   'profile-state-exports': {},
@@ -1802,7 +1803,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 403, 'HUB_ACTIONS.length must be 403 after W2524 T3B environment-recover, got ' + actions.size)
+  assert.equal(actions.size, 404, 'HUB_ACTIONS.length must be 404 after W2524 T3B environment-rollback, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3549,7 +3550,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1814, 'total read pairs: ' + totalPairs + ' (measured after adding environment-recover)')
+  assert.equal(totalPairs, 1817, 'total read pairs: ' + totalPairs + ' (measured after adding environment-rollback)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -11077,6 +11078,91 @@ test('W2524 T3B: environment-rm records failed and planned ledger rows on failur
   }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'environment-removed' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2524 T3B: environment-rollback builds exact CLI argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.environmentRollback({ environment: 'runtime-east' })
+  assert.deepEqual(result.args, ['environment', 'rollback', '--environment', 'runtime-east', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: environment-rollback requires both confirmations in order before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const firstMessage = 'environment rollback rolls a managed Orca server back to its previous version (destructive write) — pass confirm:true to proceed'
+  const secondMessage = 'environment-rollback is destructive: pass confirmDestructive:true as well (second confirmation)'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'environment-rollback', environment: '', confirm, confirmDestructive: true }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, firstMessage)
+  }
+  for (const confirmDestructive of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'environment-rollback', environment: '', confirm: true, confirmDestructive }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, secondMessage)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: environment-rollback rejects invalid selectors and remote targeting before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    {}, { environment: '' }, { environment: ' ' }, { environment: 42 },
+    { environment: 'runtime-east', pairingCode: 'remote-selector' },
+    { environment: 'runtime-east', worktree: 'name:wt' },
+  ]) {
+    const receipt = await handler({ action: 'environment-rollback', ...input, confirm: true, confirmDestructive: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  const adapter = createOrcaAdapter({ spawn })
+  for (const environment of [undefined, '', ' ', 42]) {
+    await assert.rejects(() => adapter.environmentRollback({ environment } as never), { code: 'invalid-argument' })
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: environment-rollback records done and planned ledger rows on success', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event),
+  }) })
+  const receipt = await handler({
+    action: 'environment-rollback', environment: 'runtime-east', confirm: true, confirmDestructive: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['environment', 'rollback', '--environment', 'runtime-east', '--json'])
+  const ledger = await handler({ action: 'ledger-list', kind: 'environment-rolled-back' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [
+    { environment: 'runtime-east' }, { environment: 'runtime-east' },
+  ])
+})
+
+test('W2524 T3B: environment-rollback records failed and planned ledger rows on failure', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'environment_rollback_failed', message: 'environment rollback failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({
+    action: 'environment-rollback', environment: 'runtime-east', confirm: true, confirmDestructive: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'environment-rolled-back' }) as {
+    data: Array<{ phase: string }>
+  }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })
 

@@ -364,6 +364,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'environment-show': ['environment'],
   'environment-add': ['confirm', 'name', 'pairingCode'],
   'environment-rm': ['confirm', 'confirmDestructive', 'environment'],
+  'environment-rollback': ['confirm', 'confirmDestructive', 'environment'],
   'environment-update': ['confirm', 'environment', 'force', 'yes'],
   'environment-recover': ['acceptChangedState', 'confirm', 'environment', 'yes'],
   'profile-state-exports': ['profileId'],

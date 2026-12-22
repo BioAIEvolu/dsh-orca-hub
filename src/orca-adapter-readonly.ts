@@ -312,6 +312,13 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('environment-rm', ['--environment', input.environment])
   }
 
+  async environmentRollback(input: { environment: string }): Promise<OrcaCall> {
+    if (typeof input.environment !== 'string' || input.environment.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-rollback --environment must be a non-empty string')
+    }
+    return this.call('environment-rollback', ['--environment', input.environment])
+  }
+
   async environmentUpdate(input: { environment: string; force?: boolean; yes?: boolean }): Promise<OrcaCall> {
     if (typeof input.environment !== 'string' || input.environment.trim() === '') {
       throw new OrcaHubError('invalid-argument', 'environment-update --environment must be a non-empty string')

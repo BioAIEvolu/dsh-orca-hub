@@ -3,7 +3,7 @@ import { remoteOf } from './tools-shared.ts'
 
 /**
  * W2145 B3: read-only branch table (15 actions). Pure reads — no confirm, no ledger.
- * W2511 T3C / W2524 T3B: confirmed-write exceptions in this family module include account-add, account-rm, account-select, environment-add, and environment-rm.
+ * W2511 T3C / W2524 T3B: confirmed-write exceptions in this family module include account-add, account-rm, account-select, environment-add, environment-rm, and environment-rollback.
  */
 export async function readonlySwitch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
@@ -145,6 +145,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       if (args.confirm !== true) return fail('invalid-argument', 'environment rm removes a saved Orca runtime environment (destructive write) — pass confirm:true to proceed')
       if (args.confirmDestructive !== true) return fail('invalid-argument', 'environment-rm is destructive: pass confirmDestructive:true as well (second confirmation)')
       return { ok: true, action, data: await deps.hub.environmentRm({
+        environment: requiredString(args, 'environment'),
+      }) }
+    case 'environment-rollback':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment rollback rolls a managed Orca server back to its previous version (destructive write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'environment-rollback is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.environmentRollback({
         environment: requiredString(args, 'environment'),
       }) }
     case 'environment-update':
