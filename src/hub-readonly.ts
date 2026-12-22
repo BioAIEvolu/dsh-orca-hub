@@ -146,6 +146,10 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return this.mutating('serve-service-installed', ledgerInput, () => this.adapter.serveServiceInstall(input))
   }
 
+  async serveServiceUninstall(): Promise<Record<string, unknown>> {
+    return this.mutating('serve-service-uninstalled', {}, () => this.adapter.serveServiceUninstall())
+  }
+
   async serve(input: OrcaServeInput = {}): Promise<Record<string, unknown>> {
     const ledgerInput = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined))
     return this.mutating('serve-started', ledgerInput, () => this.adapter.serve(input))

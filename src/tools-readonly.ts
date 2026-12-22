@@ -152,6 +152,10 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
         const command = typedArg<string>(args, 'command', 'string', action)
         const dryRun = typedArg<boolean>(args, 'dryRun', 'boolean', action)
         return { ok: true, action, data: await deps.hub.serveServiceInstall({ port, bind, pairingAddress, allowPublic, refusePublic, command, dryRun }) } }
+    case 'serve-service-uninstall':
+      if (args.confirm !== true) return fail('invalid-argument', 'serve service uninstall stops and removes the Orca runtime service (destructive) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'serve-service-uninstall is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.serveServiceUninstall() }
     case 'serve':
       if (args.confirm !== true) return fail('invalid-argument', 'serve starts a long-running Orca runtime server on this machine (new listening endpoint) — pass confirm:true to proceed')
       if (args.pairingCode !== undefined || args.environment !== undefined) return fail('invalid-argument', 'serve is local and does not accept remote target selectors')
