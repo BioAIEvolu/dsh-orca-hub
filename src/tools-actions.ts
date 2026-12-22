@@ -351,6 +351,7 @@ export const HUB_ACTIONS = [  'status',
   'drive-upload',
   'automations-create',
   'automations-edit',
+  'automations-remove',
   // W2335 B2 T1 余量
 ] as const
 
@@ -506,6 +507,8 @@ export const DESCRIPTION = [
   'Full ledger set addendum: automation-created.',
   'automations-edit changes an existing Orca automation; pass confirm:true for this persistent behavior change. Pairing codes are omitted from ledger inputs. Ledger kind: automation-edited.',
   'Full ledger set addendum: automation-edited.',
+  'automations-remove deletes an Orca automation and its run history (destructive); pass confirm:true and confirmDestructive:true with a required automationId and optional remote targeting. Pairing codes are omitted from ledger inputs. Ledger kind: automation-removed.',
+  'Full ledger set addendum: automation-removed.',
   'Selector verbs (gate-list/task-list/inbox) resolve the Orca workspace from the working directory when runId is absent; pass runId (see run-bindings) or configure the cwd option / ORCA_CWD when Orca reports selector_ambiguous.',
   'Deprecated aliases (still accepted; use the canonical action): browser-tab-profile-list -> tab-profile-list; browser-tab-profile-show -> tab-profile-show; browser-tab-profile-create -> tab-profile-create; browser-tab-profile-set -> tab-profile-set; browser-tab-profile-use-default -> tab-profile-use-default.',
 ].join(' ')

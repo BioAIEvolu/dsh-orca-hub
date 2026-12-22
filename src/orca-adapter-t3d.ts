@@ -49,6 +49,12 @@ export interface AutomationsEditInput extends Omit<AutomationsCreateInput, 'name
   item?: number
 }
 
+export interface AutomationsRemoveInput {
+  automationId: string
+  pairingCode?: string
+  environment?: string
+}
+
 /** W2549 T3D: non-plugin T3D adapter methods (14 actions). */
 export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
   async automationsCreate(input: AutomationsCreateInput): Promise<OrcaCall> {
@@ -225,5 +231,18 @@ export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
     if (input.missedRunGraceMinutes !== undefined) flags.push('--missed-run-grace-minutes', String(input.missedRunGraceMinutes))
     flags.push(...this.remoteTargetFlags(input))
     return this.call('automations-edit', flags)
+  }
+
+  async automationsRemove(input: AutomationsRemoveInput): Promise<OrcaCall> {
+    if (typeof input.automationId !== 'string' || input.automationId.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'automations-remove automationId must be a non-empty string')
+    }
+    for (const [key, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `automations-remove ${key} must be a non-empty string`)
+      }
+    }
+    const flags = [input.automationId, ...this.remoteTargetFlags(input)]
+    return this.call('automations-remove', flags)
   }
 }
