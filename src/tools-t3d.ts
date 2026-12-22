@@ -240,6 +240,16 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.pluginDisable(input) }
     }
+    case 'plugin-enable': {
+      if (args.confirm !== true) return fail('invalid-argument', 'plugin enable enables a plugin (code needs --approve fingerprint; may start persistent workers) — pass confirm:true to proceed')
+      const input = {
+        plugin: requiredString(args, 'plugin'),
+        approve: typedArg<string>(args, 'approve', 'string', action),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.pluginEnable(input) }
+    }
     default:
       return undefined
   }

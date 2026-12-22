@@ -25,6 +25,13 @@ export interface PluginDisableInput {
   environment?: string
 }
 
+export interface PluginEnableInput {
+  plugin: string
+  approve?: string
+  pairingCode?: string
+  environment?: string
+}
+
 export interface PluginCheckInput {
   dir?: string
   pairingCode?: string
@@ -94,6 +101,23 @@ export interface PluginDevWatchInput {
 }
 
 export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
+  async pluginEnable(input: PluginEnableInput): Promise<OrcaCall> {
+    if (typeof input.plugin !== 'string' || input.plugin.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'plugin-enable plugin must be a non-empty string')
+    }
+    for (const [key, value] of Object.entries({
+      approve: input.approve, pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `plugin-enable ${key} must be a non-empty string`)
+      }
+    }
+    const flags: string[] = [input.plugin]
+    if (input.approve !== undefined) flags.push('--approve', input.approve)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('plugin-enable', flags)
+  }
+
   async pluginDisable(input: PluginDisableInput): Promise<OrcaCall> {
     if (typeof input.plugin !== 'string' || input.plugin.trim() === '') {
       throw new OrcaHubError('invalid-argument', 'plugin-disable plugin must be a non-empty string')

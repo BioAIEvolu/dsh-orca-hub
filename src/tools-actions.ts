@@ -372,6 +372,7 @@ export const HUB_ACTIONS = [  'status',
   'plugin-dev-unload',
   'plugin-dev-watch',
   'plugin-disable',
+  'plugin-enable',
   // W2335 B2 T1 余量
 ] as const
 
@@ -568,6 +569,8 @@ export const DESCRIPTION = [
   'Full ledger set addendum: plugin-dev-watch-started.',
   'W2549 T3D: plugin-disable disables a plugin and pauses the automations it created (runtime state change); pass confirm:true with a required plugin key and optional pairingCode/environment remote targeting. Pairing codes are omitted from ledger inputs. Ledger kind: plugin-disabled.',
   'Full ledger set addendum: plugin-disabled.',
+  'W2549 T3D: plugin-enable enables a plugin (code needs --approve fingerprint; may start persistent workers); pass confirm:true with a required plugin key, optional --approve fingerprint, and optional pairingCode/environment remote targeting. Pairing codes are omitted from ledger inputs. Ledger kind: plugin-enabled.',
+  'Full ledger set addendum: plugin-enabled.',
   'Full ledger set addendum: browser-command-executed.',
   'Selector verbs (gate-list/task-list/inbox) resolve the Orca workspace from the working directory when runId is absent; pass runId (see run-bindings) or configure the cwd option / ORCA_CWD when Orca reports selector_ambiguous.',
   'Deprecated aliases (still accepted; use the canonical action): browser-tab-profile-list -> tab-profile-list; browser-tab-profile-show -> tab-profile-show; browser-tab-profile-create -> tab-profile-create; browser-tab-profile-set -> tab-profile-set; browser-tab-profile-use-default -> tab-profile-use-default.',
