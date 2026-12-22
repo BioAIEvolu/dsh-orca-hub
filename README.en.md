@@ -19,26 +19,11 @@ One `dsh_orca_hub` tool, 399 actions: Orca's runs, tasks, workers, worktrees, de
   <a href="https://github.com/BioAIEvolu/dsh-orca-hub/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/BioAIEvolu/dsh-orca-hub?style=for-the-badge&logo=github&label=Star&color=4B67B4&labelColor=2B3245"></a>&emsp;<a href="https://github.com/BioAIEvolu/dsh-orca-hub/fork"><img alt="Fork the repo" src="https://img.shields.io/badge/Fork-it-4B67B4?style=for-the-badge&logo=github&labelColor=2B3245"></a>&emsp;<a href="https://github.com/BioAIEvolu/dsh-orca-hub/issues"><img alt="Open an issue" src="https://img.shields.io/badge/Issues-Ask%20anything-4B67B4?style=for-the-badge&logo=github&labelColor=2B3245"></a>&emsp;<a href="https://github.com/BioAIEvolu/dsh-orca-hub/pulls"><img alt="Open a pull request" src="https://img.shields.io/badge/PRs-Welcome-4B67B4?style=for-the-badge&logo=github&labelColor=2B3245"></a>
 </p>
 
+<sub>DS Bot thinks, Orca runs.</sub>
+
 </div>
 
 ---
-
-## Table of Contents
-
-- [What it does for you](#what-it-does-for-you)
-- [Up and running in three minutes](#up-and-running-in-three-minutes)
-- [One tool, 399 actions](#one-tool-399-actions)
-- [How it works](#how-it-works)
-- [Configuration](#configuration)
-- [Security model](#security-model)
-- [Compatibility](#compatibility)
-- [Build and test from source](#build-and-test-from-source)
-- [Contributing](#contributing)
-- [Community and feedback](#community-and-feedback)
-- [Links](#links)
-- [Disclaimer](#disclaimer)
-- [Acknowledgements](#acknowledgements)
-- [License](#license)
 
 ## What it does for you
 
@@ -50,9 +35,15 @@ Create a Run, split it into Tasks, and start Codex / Claude Code / Kimi Code / D
 
 ![Architecture](docs/images/architecture.svg)
 
+---
+
 ### Let a human decide at key points, not the agent
 
 Decision gates let you step in at key moments: a worker finished — merge it or not? Open this PR or not? `gate-create` creates a gate, `gate-resolve` settles it. PRs always need human approval — the plugin never writes to GitHub: no pushes, no PR creation or merging.
+
+![Decision gate](docs/images/decision-gate.svg)
+
+---
 
 ### One entry point for everything Orca can do
 
@@ -60,9 +51,15 @@ Beyond orchestration, the same `dsh_orca_hub` tool gives you Orca's terminals, a
 
 ![Capability map](docs/images/capabilities.svg)
 
+---
+
 ### On failure it stops instead of pretending success
 
 It only copies ids returned by Orca `--json` — never invents them. Non-zero exit, empty stdout, non-JSON output, or `ok:false` all raise a structured error. Destructive actions require `confirm:true`; write actions are recorded in a ledger you can audit. Message return is off by default: no child process, no ledger file when disabled.
+
+![Fail-closed](docs/images/fail-closed.svg)
+
+---
 
 ## Up and running in three minutes
 
@@ -96,26 +93,28 @@ It returns `{ "ok": true, "action": "run-create", "data": { … } }`. Take the r
 
 ![A typical loop](docs/images/workflow.svg)
 
+---
+
 ## One tool, 399 actions
 
 Everything goes through `dsh_orca_hub` with an `action` parameter. Responses are always `{ "ok": true, … }` or `{ "ok": false, "error": { … } }`.
 
 | Group | Count | Representative actions |
 |---|---:|---|
-| Orchestration core | 35 | `status` · `run-create` · `task-create` · `worker-start` · `worker-show` · `worker-wait` · `gate-create` · `gate-resolve` · `send` · `check` · `dispatch` · `approve` |
-| Worktree | 8 | `worktree-list` · `worktree-create` · `worktree-show` · `worktree-rm` · `worktree-activate` · `worktree-current` · `worktree-set` |
-| Terminal | 12 | `terminal-list` · `terminal-create` · `terminal-read` · `terminal-send` · `terminal-wait` · `terminal-close` · `terminal-split` · `terminal-rename` |
-| Agent sessions | 13 | `agent-installed` · `agent-models` · `agent-launch` · `agent-list` · `agent-show` · `agent-read` · `agent-send` · `agent-wait` · `agent-hooks-*` |
-| Repo / project / file | 18 | `repo-list` · `repo-show` · `repo-add` · `project-list` · `project-setup-*` · `file-diff` · `file-open` |
-| Platform / system tools | 99 | `bot-*` · `automations-*` · `artifacts-*` · `account-*` · `auth-*` · `skills-*` · `plugin-*` · `cookie-*` · `storage-*` |
-| Linear | 34 | `linear-issue` · `linear-list` · `linear-search` · `linear-create` · `linear-save-issue` · `linear-comment-*` · `linear-relation-*` |
+| Orchestration core | 35 | `status` · `run-create` · `task-create` · `worker-start` · `gate-create` · `gate-resolve` · `approve` |
+| Worktree | 8 | `worktree-list` · `worktree-create` · `worktree-show` · `worktree-rm` · `worktree-activate` · `worktree-set` |
+| Terminal | 12 | `terminal-list` · `terminal-create` · `terminal-read` · `terminal-send` · `terminal-wait` · `terminal-close` |
+| Agent sessions | 13 | `agent-installed` · `agent-models` · `agent-launch` · `agent-list` · `agent-show` · `agent-read` |
+| Repo / project / file | 18 | `repo-list` · `repo-show` · `repo-add` · `project-list` · `file-diff` · `file-open` |
+| Platform / system tools | 99 | `bot-*` · `automations-*` · `artifacts-*` · `account-*` · `skills-*` · `plugin-*` |
+| Linear | 34 | `linear-issue` · `linear-list` · `linear-search` · `linear-create` · `linear-save-issue` · `linear-comment-*` |
 | Jira | 21 | `jira-issue` · `jira-list` · `jira-search` · `jira-create` · `jira-status-set` · `jira-comment-*` |
 | Google | 39 | `gmail-*` · `google-*` · `calendar-*` · `contacts-find` · `drive-*` · `docs-*` · `sheets-*` |
-| Slack | 12 | `slack-post` · `slack-read` · `slack-find` · `slack-list` · `slack-edit` · `slack-react` · `slack-scheduled` |
+| Slack | 12 | `slack-post` · `slack-read` · `slack-find` · `slack-list` · `slack-edit` · `slack-react` |
 | Android Emulator | 16 | `emulator-devices` · `emulator-launch` · `emulator-ax` · `emulator-tap` · `emulator-type` · `emulator-logcat` |
 | Embedded browser | 63 | `browser-get` · `browser-snapshot` · `browser-screenshot` · `browser-click` · `browser-type` · `browser-tab-*` |
 | Desktop automation | 15 | `computer-get` · `computer-click` · `computer-type` · `computer-key` · `computer-wait` |
-| Other | 14 | `return-pending` · `window-list` · `diagnostics-memory` · `mcp-list` · `ports` · `host-list` · `cookie-sources` |
+| Other | 14 | `return-pending` · `window-list` · `diagnostics-memory` · `mcp-list` · `ports` · `cookie-sources` |
 
 > Full parameter tables live in `src/tools-action-keys.ts` and the tool description; unknown parameters are explicitly rejected (`<action> does not read: …`), never silently dropped.
 
@@ -132,6 +131,8 @@ Everything goes through `dsh_orca_hub` with an `action` parameter. Responses are
 **Waiting actions** (`ask` / `check` / `terminal-wait`) can block for up to ~10.5 minutes; lower `timeoutMs` to shorten.
 **Selector actions** (`gate-list` / `task-list` / `inbox`, etc.) resolve the workspace via `cwd` / `ORCA_CWD` when `runId` is absent; `selector_ambiguous` returns actionable guidance.
 
+---
+
 ## How it works
 
 - **DS Bot (single orchestrator)**: only makes `dsh_orca_hub` calls, never touches the Orca CLI directly.
@@ -141,9 +142,12 @@ Everything goes through `dsh_orca_hub` with an `action` parameter. Responses are
 
 **Single hub**: DS Bot orchestrates; Orca only executes, isolates, tracks state, and gates. The plugin never creates a second set of Bots, memory, or scheduling hub, and never enables Orca's native bot auto-dispatch.
 
+---
+
 ## Configuration
 
-Plugin `apply(ctx, config)` options (also available as same-name environment variables):
+<details>
+<summary><b>Plugin options (apply(ctx, config), also available as same-name environment variables)</b></summary>
 
 | Option | Env var | Default | Description |
 |---|---|---|---|
@@ -162,6 +166,10 @@ Plugin `apply(ctx, config)` options (also available as same-name environment var
 
 `messageReturn` also supports `runs`, `onDelivery`, `onReturnState`, `ledgerFilePath`, `watcher`, and more — see `src/index.ts`.
 
+</details>
+
+---
+
 ## Security model
 
 - **Never invents ids**: only copies ids returned by Orca `--json`; non-zero exit, empty stdout, non-JSON, `ok:false` all raise structured errors.
@@ -172,12 +180,16 @@ Plugin `apply(ctx, config)` options (also available as same-name environment var
 - **Dialog actions carry risk**: `browser-dialog-accept` / `computer` dialog answers confirm the current dialog on your behalf — `confirm:true` only prevents unauthorized action, it cannot judge whether the dialog should be confirmed. Read the dialog content first.
 - **Message return off by default**: no child process, no ledger file when disabled.
 
+---
+
 ## Compatibility
 
 - **DSH**: `0.2.2-rc.5` and above (`engines.dsh`: `>=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.2 <0.4.0-0`).
 - **Node.js**: `>=22.19.0`.
 - **Orca**: a working `orca` CLI (`--json` output); available actions follow the Orca CLI version.
 - **Platforms**: Windows / macOS / Linux; on Windows the adapter probes `%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe` and `%USERPROFILE%\AppData\Local\Programs\orca\resources\bin\orca.exe`.
+
+---
 
 ## Build and test from source
 
@@ -194,6 +206,8 @@ npm run lint
 - `test`: adapter, JSON envelope parsing, sender/verb rules, fail-closed, Hub events, DSH apply, state machine, bundle smoke; `test/live-*.test.ts` is skipped by default and only runs against an **isolated** Orca headless runtime when `ORCA_LIVE_TEST=1` and friends are set.
 - `lint`: line endings / tabs / trailing spaces / line budgets / unknown verbs / forbidden external-write patterns.
 
+---
+
 ## Contributing
 
 If this plugin helps you, a Star ⭐ is welcome. Fork it to change anything, open an [Issue](https://github.com/BioAIEvolu/dsh-orca-hub/issues) for bugs and feature ideas, and send a [PR](https://github.com/BioAIEvolu/dsh-orca-hub/pulls) when it's ready. Before submitting:
@@ -202,16 +216,22 @@ If this plugin helps you, a Star ⭐ is welcome. Fork it to change anything, ope
 2. Explain the goal and blast radius; new actions should come with parameter tables and tests;
 3. Never commit tokens, secrets, personal paths, or private session content.
 
+---
+
 ## Community and feedback
 
 - **Bugs and feature ideas**: [GitHub Issues](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
 - **Intro and discussion**: [Show & Tell on the Orca repo](https://github.com/stablyai/orca/discussions/75211)
+
+---
 
 ## Links
 
 - [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 - [dsh-md-studio](https://github.com/BioAIEvolu/dsh-md-studio) · [dsh-pane-find](https://github.com/BioAIEvolu/dsh-pane-find) · [dsh-superagent-ptc](https://github.com/BioAIEvolu/dsh-superagent-ptc)
 - [awesome-dsh-plugin](https://github.com/BioAIEvolu/awesome-dsh-plugin)
+
+---
 
 ## Disclaimer
 
@@ -220,11 +240,15 @@ If this plugin helps you, a Star ⭐ is welcome. Fork it to change anything, ope
 - Check the authorization scope, billing, and data-compliance requirements of third-party services before use.
 - Provided "as is" under the MIT license, without any express or implied warranty.
 
+---
+
 ## Acknowledgements
 
 - [Orca](https://github.com/BioAIEvolu/orca) for multi-agent orchestration and isolated execution.
 - [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) for the plugin runtime and tool registration.
 - Everyone who opened an issue, sent a PR, or shared feedback.
+
+---
 
 ## License
 

@@ -1,0 +1,26 @@
+<svg width="1280" height="300" viewBox="0 0 1280 300" xmlns="http://www.w3.org/2000/svg" font-family="'Noto Sans CJK SC','Segoe UI',system-ui,sans-serif">
+  <rect width="1280" height="300" fill="#0d1117"/>
+  <defs><marker id="f1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#4d6bfe"/></marker></defs>
+  <text x="40" y="46" font-size="26" font-weight="700" fill="#f0f6fc">出错时它选择停下，而不是假装成功</text>
+  <text x="40" y="72" font-size="14" fill="#8b949e">只复制 Orca --json 返回的 id，不发明 id；任何异常都变成结构化错误，可审计。</text>
+
+  <rect x="40" y="110" width="240" height="86" rx="12" fill="#B5D4F4"/>
+  <text x="160" y="146" font-weight="700" fill="#0C447C" text-anchor="middle">Orca CLI 返回</text>
+  <text x="160" y="170" fill="#0C447C" text-anchor="middle" font-size="12">--json 输出（id / 状态 / 错误）</text>
+  <path d="M 280 153 L 320 153" stroke="#4d6bfe" stroke-width="2" marker-end="url(#f1)"/>
+
+  <rect x="320" y="110" width="240" height="86" rx="12" fill="#B5D4F4"/>
+  <text x="440" y="146" font-weight="700" fill="#0C447C" text-anchor="middle">校验</text>
+  <text x="440" y="170" fill="#0C447C" text-anchor="middle" font-size="12">非零退出 / 空 stdout / 非 JSON / ok:false</text>
+
+  <rect x="600" y="110" width="240" height="86" rx="12" fill="#9FE1CB"/>
+  <text x="720" y="146" font-weight="700" fill="#085041" text-anchor="middle">ok:true</text>
+  <text x="720" y="170" fill="#085041" text-anchor="middle" font-size="12">复制 id，继续下一步</text>
+
+  <rect x="880" y="110" width="240" height="86" rx="12" fill="#FAC775"/>
+  <text x="1000" y="146" font-weight="700" fill="#633806" text-anchor="middle">ok:false</text>
+  <text x="1000" y="170" fill="#633806" text-anchor="middle" font-size="12">抛结构化错误，不发明 id</text>
+
+  <rect x="40" y="230" width="1080" height="40" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="64" y="256" fill="#8b949e" font-size="13">破坏性动作要求 confirm:true；写动作记 ledger。默认不启用消息回流，关闭时不产生子进程、不写账本文件。</text>
+</svg>
