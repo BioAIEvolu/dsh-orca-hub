@@ -153,6 +153,15 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return this.mutating('environment-updated', ledgerInput, () => this.adapter.environmentUpdate(input))
   }
 
+  async environmentRecover(input: { environment: string; acceptChangedState?: boolean; yes?: boolean }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      environment: input.environment,
+      ...(input.acceptChangedState === undefined ? {} : { acceptChangedState: input.acceptChangedState }),
+      ...(input.yes === undefined ? {} : { yes: input.yes }),
+    }
+    return this.mutating('environment-recovered', ledgerInput, () => this.adapter.environmentRecover(input))
+  }
+
   async profileStateExports(input: { profileId?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.profileStateExports(input)).result
   }

@@ -333,6 +333,27 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('environment-update', flags)
   }
 
+  async environmentRecover(input: { environment: string; acceptChangedState?: boolean; yes?: boolean }): Promise<OrcaCall> {
+    if (typeof input.environment !== 'string' || input.environment.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-recover --environment must be a non-empty string')
+    }
+    if (input.acceptChangedState !== undefined && typeof input.acceptChangedState !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'environment-recover --accept-changed-state must be a boolean')
+    }
+    if (input.yes !== undefined && typeof input.yes !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'environment-recover --yes must be a boolean')
+    }
+    if (input.yes === true && input.acceptChangedState !== true) {
+      throw new OrcaHubError('invalid-argument', 'environment-recover --yes requires --accept-changed-state')
+    }
+    const flags = [
+      '--environment', input.environment,
+      ...(input.acceptChangedState === true ? ['--accept-changed-state'] : []),
+      ...(input.yes === true ? ['--yes'] : []),
+    ]
+    return this.call('environment-recover', flags)
+  }
+
   async profileStateExports(input: { profileId?: string } = {}): Promise<OrcaCall> {
     const flags: string[] = ['exports']
     if (input.profileId) flags.push('--profile-id', input.profileId)

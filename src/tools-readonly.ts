@@ -154,6 +154,13 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
         const yes = typedArg<boolean>(args, 'yes', 'boolean', action)
         if (yes === true && force !== true) return fail('invalid-argument', 'environment-update --yes requires force:true')
         return { ok: true, action, data: await deps.hub.environmentUpdate({ environment, force, yes }) } }
+    case 'environment-recover':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment recover restores a managed Orca server to its pre-launch snapshot (may discard changed state with acceptChangedState) — pass confirm:true to proceed')
+      { const environment = requiredString(args, 'environment')
+        const acceptChangedState = typedArg<boolean>(args, 'acceptChangedState', 'boolean', action)
+        const yes = typedArg<boolean>(args, 'yes', 'boolean', action)
+        if (yes === true && acceptChangedState !== true) return fail('invalid-argument', 'environment-recover --yes requires acceptChangedState:true')
+        return { ok: true, action, data: await deps.hub.environmentRecover({ environment, acceptChangedState, yes }) } }
     case 'profile-state-exports':
       return { ok: true, action, data: await deps.hub.profileStateExports({
         profileId: typeof args.profileId === 'string' ? args.profileId : undefined,
