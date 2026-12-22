@@ -231,6 +231,15 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.pluginDevWatch(input) }
     }
+    case 'plugin-disable': {
+      if (args.confirm !== true) return fail('invalid-argument', 'plugin disable disables a plugin and pauses the automations it created (runtime state change) — pass confirm:true to proceed')
+      const input = {
+        plugin: requiredString(args, 'plugin'),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.pluginDisable(input) }
+    }
     default:
       return undefined
   }

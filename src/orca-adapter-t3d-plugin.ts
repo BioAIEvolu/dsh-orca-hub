@@ -19,6 +19,12 @@ export interface PluginCatalogRmInput {
   environment?: string
 }
 
+export interface PluginDisableInput {
+  plugin: string
+  pairingCode?: string
+  environment?: string
+}
+
 export interface PluginCheckInput {
   dir?: string
   pairingCode?: string
@@ -88,6 +94,19 @@ export interface PluginDevWatchInput {
 }
 
 export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
+  async pluginDisable(input: PluginDisableInput): Promise<OrcaCall> {
+    if (typeof input.plugin !== 'string' || input.plugin.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'plugin-disable plugin must be a non-empty string')
+    }
+    for (const [key, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `plugin-disable ${key} must be a non-empty string`)
+      }
+    }
+    const flags = [input.plugin, ...this.remoteTargetFlags(input)]
+    return this.call('plugin-disable', flags)
+  }
+
   async pluginCatalogAdd(input: PluginCatalogAddInput): Promise<OrcaCall> {
     if (typeof input.source !== 'string' || input.source.trim() === '') {
       throw new OrcaHubError('invalid-argument', 'plugin-catalog-add source must be a non-empty string')
