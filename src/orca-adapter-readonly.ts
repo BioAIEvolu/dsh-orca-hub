@@ -292,6 +292,38 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('serve-restore-resume', ['resume'])
   }
 
+  async serveServiceInstall(input: { port?: number; bind?: string; pairingAddress?: string; allowPublic?: boolean; refusePublic?: boolean; command?: string; dryRun?: boolean } = {}): Promise<OrcaCall> {
+    const prefix = 'serve service install'
+    if (input.port !== undefined && (typeof input.port !== 'number' || !Number.isInteger(input.port) || input.port < 1 || input.port > 65535)) {
+      throw new OrcaHubError('invalid-argument', `${prefix} --port must be an integer from 1 to 65535`)
+    }
+    for (const [key, value] of Object.entries({ bind: input.bind, pairingAddress: input.pairingAddress, command: input.command })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `${prefix} ${key} must be a non-empty string`)
+      }
+    }
+    for (const [key, value] of Object.entries({
+      allowPublic: input.allowPublic, refusePublic: input.refusePublic, dryRun: input.dryRun,
+    })) {
+      if (value !== undefined && typeof value !== 'boolean') {
+        throw new OrcaHubError('invalid-argument', `${prefix} ${key} must be a boolean`)
+      }
+    }
+    if (input.allowPublic === true && input.refusePublic === true) {
+      throw new OrcaHubError('invalid-argument', `${prefix} allowPublic and refusePublic are mutually exclusive`)
+    }
+
+    const flags = ['install']
+    if (input.port !== undefined) flags.push('--port', String(input.port))
+    if (input.bind !== undefined) flags.push('--bind', input.bind)
+    if (input.pairingAddress !== undefined) flags.push('--pairing-address', input.pairingAddress)
+    if (input.allowPublic === true) flags.push('--allow-public')
+    if (input.refusePublic === true) flags.push('--refuse-public')
+    if (input.command !== undefined) flags.push('--command', input.command)
+    if (input.dryRun === true) flags.push('--dry-run')
+    return this.call('serve-service-install', flags)
+  }
+
   async serve(input: OrcaServeInput = {}): Promise<OrcaCall> {
     if (input.port !== undefined && (typeof input.port !== 'number' || !Number.isInteger(input.port) || input.port < 1 || input.port > 65535)) {
       throw new OrcaHubError('invalid-argument', 'serve --port must be an integer from 1 to 65535')

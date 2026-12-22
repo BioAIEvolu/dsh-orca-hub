@@ -141,6 +141,11 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return this.mutating('serve-restore-resumed', {}, () => this.adapter.serveRestoreResume())
   }
 
+  async serveServiceInstall(input: { port?: number; bind?: string; pairingAddress?: string; allowPublic?: boolean; refusePublic?: boolean; command?: string; dryRun?: boolean } = {}): Promise<Record<string, unknown>> {
+    const ledgerInput = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined))
+    return this.mutating('serve-service-installed', ledgerInput, () => this.adapter.serveServiceInstall(input))
+  }
+
   async serve(input: OrcaServeInput = {}): Promise<Record<string, unknown>> {
     const ledgerInput = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined))
     return this.mutating('serve-started', ledgerInput, () => this.adapter.serve(input))

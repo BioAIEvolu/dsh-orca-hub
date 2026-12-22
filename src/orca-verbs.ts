@@ -383,6 +383,7 @@ export const ORCA_VERBS = {
   'host-name': { group: 'host', verb: 'name' },
   serve: { group: null, direct: true },
   'serve-service-status': { group: 'serve', verb: 'service' },
+  'serve-service-install': { group: 'serve', verb: 'service' },
   'serve-reset-identity': { group: 'serve', verb: 'reset-identity' },
   'serve-restore-resume': { group: 'serve', verb: 'restore' },
   'environment-list': { group: 'environment', verb: 'list' },

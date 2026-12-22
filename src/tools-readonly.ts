@@ -142,6 +142,16 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
     case 'serve-restore-resume':
       if (args.confirm !== true) return fail('invalid-argument', 'serve restore resume clears the paused automatic session restore of the running Orca (starts resumed sessions) — pass confirm:true to proceed')
       return { ok: true, action, data: await deps.hub.serveRestoreResume() }
+    case 'serve-service-install':
+      if (args.confirm !== true) return fail('invalid-argument', 'serve service install installs an Orca runtime service (persistent system change; not available on Windows yet) — pass confirm:true to proceed')
+      { const port = args.port as number | undefined
+        const bind = typedArg<string>(args, 'bind', 'string', action)
+        const pairingAddress = typedArg<string>(args, 'pairingAddress', 'string', action)
+        const allowPublic = typedArg<boolean>(args, 'allowPublic', 'boolean', action)
+        const refusePublic = typedArg<boolean>(args, 'refusePublic', 'boolean', action)
+        const command = typedArg<string>(args, 'command', 'string', action)
+        const dryRun = typedArg<boolean>(args, 'dryRun', 'boolean', action)
+        return { ok: true, action, data: await deps.hub.serveServiceInstall({ port, bind, pairingAddress, allowPublic, refusePublic, command, dryRun }) } }
     case 'serve':
       if (args.confirm !== true) return fail('invalid-argument', 'serve starts a long-running Orca runtime server on this machine (new listening endpoint) — pass confirm:true to proceed')
       if (args.pairingCode !== undefined || args.environment !== undefined) return fail('invalid-argument', 'serve is local and does not accept remote target selectors')

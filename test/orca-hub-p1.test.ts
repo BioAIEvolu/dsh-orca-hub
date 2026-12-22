@@ -420,6 +420,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'host-rm': { host: 'ssh:target-1', confirm: true, confirmDestructive: true },
   'host-name': {},
   'serve-service-status': {},
+  'serve-service-install': { port: 4321, bind: '127.0.0.1', pairingAddress: 'localhost', allowPublic: true, command: 'C:/orca.exe', dryRun: true, confirm: true },
   'serve-reset-identity': { confirm: true, confirmDestructive: true },
   'serve-restore-resume': { confirm: true },
   'environment-list': {},
@@ -1819,7 +1820,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 414, 'HUB_ACTIONS.length must be 414 after W2524 T3B serve-restore-resume, got ' + actions.size)
+  assert.equal(actions.size, 415, 'HUB_ACTIONS.length must be 415 after W2524 T3B serve-service-install, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3577,7 +3578,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1866, 'total action-key pairs: ' + totalPairs + ' (measured after adding serve-restore-resume)')
+  assert.equal(totalPairs, 1874, 'total action-key pairs: ' + totalPairs + ' (measured after adding serve-service-install)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -12252,5 +12253,72 @@ test('W2524 T3B: serve-restore-resume records done/planned and failed/planned le
   const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'serve-restore-resumed' }) as {
     data: Array<{ phase: string }>
   }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2524 T3B: serve-service-install builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.serveServiceInstall({
+    port: 4321, bind: '127.0.0.1', pairingAddress: 'localhost', allowPublic: true, command: 'C:/orca.exe', dryRun: true,
+  })
+  assert.deepEqual(result.args, [
+    'serve', 'service', 'install', '--port', '4321', '--bind', '127.0.0.1', '--pairing-address', 'localhost',
+    '--allow-public', '--command', 'C:/orca.exe', '--dry-run', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: serve-service-install requires confirmation before validating or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const message = 'serve service install installs an Orca runtime service (persistent system change; not available on Windows yet) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'serve-service-install', port: 0, confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, message)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: serve-service-install rejects invalid and remote arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    { port: 0 }, { port: 65536 }, { port: 1.5 }, { port: '4321' },
+    { bind: ' ' }, { pairingAddress: '' }, { command: ' ' },
+    { allowPublic: true, refusePublic: true }, { dryRun: 'true' },
+    { pairingCode: 'fake-pair-code' }, { environment: 'env1' },
+  ]) {
+    const receipt = await handler({ action: 'serve-service-install', confirm: true, ...input }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: serve-service-install records done/planned and failed/planned ledger rows', async () => {
+  const input = { action: 'serve-service-install', confirm: true, port: 4321, bind: '127.0.0.1', command: 'C:/orca.exe' }
+  const success = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { installed: true } }), stderr: '',
+  }])
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: success.spawn, statePath: null }) })
+  const successReceipt = await successHandler(input) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(success.calls[0]!.args.slice(1), [
+    'serve', 'service', 'install', '--port', '4321', '--bind', '127.0.0.1', '--command', 'C:/orca.exe', '--json',
+  ])
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'serve-service-installed' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'serve_service_install_failed', message: 'service install failed' } }), stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler(input) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'serve-service-installed' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
 })
