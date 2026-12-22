@@ -304,6 +304,24 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.pluginSystemOff(input) }
     }
+    case 'skills-install': {
+      if (args.confirm !== true) return fail('invalid-argument', 'skills install writes bundled Orca skills into the shared skills folder and links them into agent folders (writes code/skills) — pass confirm:true to proceed')
+      const skill = args.skill
+      if (skill !== undefined && !(typeof skill === 'string' && skill.trim() !== '' || Array.isArray(skill) && [...skill].every((value) => typeof value === 'string' && value.trim() !== ''))) {
+        return fail('invalid-argument', 'skills-install skill must be a non-empty string or an array of non-empty strings')
+      }
+      const input = {
+        skill: skill as string | string[] | undefined,
+        all: typedArg<boolean>(args, 'all', 'boolean', action),
+        agent: typedArg<string>(args, 'agent', 'string', action),
+        local: typedArg<boolean>(args, 'local', 'boolean', action),
+        force: typedArg<boolean>(args, 'force', 'boolean', action),
+        dryRun: typedArg<boolean>(args, 'dryRun', 'boolean', action),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.skillsInstall(input) }
+    }
     default:
       return undefined
   }

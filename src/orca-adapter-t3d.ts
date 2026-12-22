@@ -115,8 +115,46 @@ export interface ExecBrowserInput {
   environment?: string
 }
 
+export interface SkillsInstallInput {
+  skill?: string | string[]
+  all?: boolean
+  agent?: string
+  local?: boolean
+  force?: boolean
+  dryRun?: boolean
+  pairingCode?: string
+  environment?: string
+}
+
 /** W2549 T3D: non-plugin T3D adapter methods (18 actions). */
 export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
+  async skillsInstall(input: SkillsInstallInput): Promise<OrcaCall> {
+    const skills = input.skill === undefined ? [] : typeof input.skill === 'string' ? [input.skill] : input.skill
+    if (!Array.isArray(skills) || ![...skills].every((skill) => typeof skill === 'string' && skill.trim() !== '')) {
+      throw new OrcaHubError('invalid-argument', 'skills-install skill must be a non-empty string or an array of non-empty strings')
+    }
+    for (const [key, value] of Object.entries({ agent: input.agent, pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `skills-install ${key} must be a non-empty string`)
+      }
+    }
+    for (const [key, value] of Object.entries({ all: input.all, local: input.local, force: input.force, dryRun: input.dryRun })) {
+      if (value !== undefined && typeof value !== 'boolean') {
+        throw new OrcaHubError('invalid-argument', `skills-install ${key} must be a boolean`)
+      }
+    }
+
+    const flags: string[] = []
+    for (const skill of skills) flags.push('--skill', skill)
+    if (input.all === true) flags.push('--all')
+    if (input.agent !== undefined) flags.push('--agent', input.agent)
+    if (input.local === true) flags.push('--local')
+    if (input.force === true) flags.push('--force')
+    if (input.dryRun === true) flags.push('--dry-run')
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('skills-install', flags)
+  }
+
   async automationsCreate(input: AutomationsCreateInput): Promise<OrcaCall> {
     const required = { name: input.name, prompt: input.prompt }
     for (const [key, value] of Object.entries(required)) {
