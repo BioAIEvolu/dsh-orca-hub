@@ -61,7 +61,14 @@ export interface AutomationsRunInput {
   environment?: string
 }
 
-/** W2549 T3D: non-plugin T3D adapter methods (14 actions). */
+export interface AutomationsCancelRunInput {
+  automationId: string
+  run: string
+  pairingCode?: string
+  environment?: string
+}
+
+/** W2549 T3D: non-plugin T3D adapter methods (15 actions). */
 export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
   async automationsCreate(input: AutomationsCreateInput): Promise<OrcaCall> {
     const required = { name: input.name, prompt: input.prompt }
@@ -263,5 +270,20 @@ export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
     }
     const flags = [input.automationId, ...this.remoteTargetFlags(input)]
     return this.call('automations-run', flags)
+  }
+
+  async automationsCancelRun(input: AutomationsCancelRunInput): Promise<OrcaCall> {
+    for (const [key, value] of Object.entries({ automationId: input.automationId, run: input.run })) {
+      if (typeof value !== 'string' || value.trim() === '') {
+        throw new OrcaHubError('invalid-argument', 'automations-cancel-run ' + key + ' must be a non-empty string')
+      }
+    }
+    for (const [key, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'automations-cancel-run ' + key + ' must be a non-empty string')
+      }
+    }
+    const flags = [input.automationId, '--run', input.run, ...this.remoteTargetFlags(input)]
+    return this.call('automations-cancel-run', flags)
   }
 }

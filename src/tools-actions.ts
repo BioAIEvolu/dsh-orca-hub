@@ -353,6 +353,7 @@ export const HUB_ACTIONS = [  'status',
   'automations-edit',
   'automations-remove',
   'automations-run',
+  'automations-cancel-run',
   // W2335 B2 T1 余量
 ] as const
 
@@ -448,6 +449,8 @@ export const DESCRIPTION = [
   'W2491 T3A: artifacts-unshare removes the public share link of an artifact (destructive external write); pass confirm:true and confirmDestructive:true with a file and optional apiUrl; no remote targeting flags.',
   'W2436 T2 batch 2: bot-chats-open opens a bot chat in the chat tab bar; pass confirm:true for this ledgered GUI state change, with a required chat id and optional bot and focus selectors.',
   'Full ledger set addendum: plugin-created.',
+  'W2549 T3D: automations-cancel-run marks a running Orca automation run as failed (runtime state change); pass confirm:true with required automationId and run plus optional pairingCode/environment remote targeting. Pairing codes are omitted from ledger inputs. Ledger kind: automation-run-cancelled.',
+  'Full ledger set addendum: automation-run-cancelled.',
 'Full ledger set addendum: bot-google-setup-need-user. Full ledger set addendum: bot-google-setup-answered. Full ledger set addendum: bot-google-setup-done. Full ledger set addendum: bot-google-setup-failed.', 'Full ledger set addendum: bot-composio-setup.', 'Full ledger set addendum: bot-composio-events.', 'Full ledger set addendum: bot-tools-connected.', 'Full ledger set addendum: bot-chat-opened.', 'Full ledger set addendum: bot-create-offer.', 'Full ledger set addendum: bot-import-plan-card.', 'Full ledger set addendum: bot-import-done-card.',
 'Full ledger set addendum: automation-watch-pr-created.', 'Full ledger set addendum: bot-posted.', 'Full ledger set addendum: bot-replied.', 'Full ledger set addendum: doc-created.', 'Full ledger set addendum: doc-appended.', 'Full ledger set addendum: sheet-created.', 'Full ledger set addendum: sheet-appended.', 'Full ledger set addendum: drive-uploaded.', 'Full ledger set addendum: skill-shared.', 'Full ledger set addendum: artifact-shared.', 'Full ledger set addendum: artifact-updated.', 'Full ledger set addendum: artifact-deleted.',
 'Full ledger set addendum: artifact-unshared.',

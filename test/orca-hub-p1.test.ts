@@ -331,6 +331,10 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'automations-run': {
     automationId: '2f9e0000-0000-4000-8000-000000000001', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true,
   },
+  'automations-cancel-run': {
+    automationId: '2f9e0000-0000-4000-8000-000000000001', run: '8c1d0000-0000-4000-8000-000000000002',
+    pairingCode: 'fake-pair-code', environment: 'env1', confirm: true,
+  },
   'bot-asks': {},
   'bot-chats': {},
   'bot-connectors': {},
@@ -1854,7 +1858,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 425, 'HUB_ACTIONS.length must be 425 after W2549 T3D automations-run, got ' + actions.size)
+  assert.equal(actions.size, 426, 'HUB_ACTIONS.length must be 426 after W2549 T3D automations-cancel-run, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2936,10 +2940,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 415/415（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 415。
+test('W2169 建议2：参数键覆盖 416/416（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 416。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 415, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 416, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2956,8 +2960,8 @@ test('W2169 建议2：参数键覆盖 415/415（除 action；算法=运行时样
   }
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
-  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 415 → 本测试红。
-  assert.equal(covered.size, 415, 'covered ' + covered.size + '/415 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 416 → 本测试红。
+  assert.equal(covered.size, 416, 'covered ' + covered.size + '/416 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3685,7 +3689,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1982, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D automations-run)')
+  assert.equal(totalPairs, 1987, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D automations-cancel-run)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -13310,5 +13314,98 @@ test('W2549 T3D: automations-run records done/planned and failed/planned ledger 
   const failureReceipt = await failureHandler(input) as { ok: boolean }
   assert.equal(failureReceipt.ok, false)
   const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'automation-run-started' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2549 T3D: automations-cancel-run builds exact local and remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const input = {
+    automationId: '2f9e0000-0000-4000-8000-000000000001',
+    run: '8c1d0000-0000-4000-8000-000000000002',
+  }
+  const local = await adapter.automationsCancelRun(input)
+  assert.deepEqual(local.args, [
+    'automations', 'cancel-run', input.automationId, '--run', input.run, '--json',
+  ])
+  const remote = await adapter.automationsCancelRun({ ...input, pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(remote.args, [
+    'automations', 'cancel-run', input.automationId, '--run', input.run,
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(local.result, { dryRun: true })
+  assert.deepEqual(remote.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: automations-cancel-run requires confirm before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'automations-cancel-run', automationId: '', run: '', confirm: false }) as {
+    ok: boolean; error: { code: string; message: string }
+  }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'automations cancel-run marks a running automation run as failed (runtime state change) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: automations-cancel-run rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const base = {
+    action: 'automations-cancel-run', confirm: true,
+    automationId: '2f9e0000-0000-4000-8000-000000000001', run: '8c1d0000-0000-4000-8000-000000000002',
+  }
+  const invalid: Array<Record<string, unknown>> = [
+    { automationId: '' }, { automationId: '   ' }, { automationId: 42 },
+    { run: '' }, { run: '  ' }, { run: false },
+    { pairingCode: 42 }, { pairingCode: '' }, { environment: 42 }, { environment: ' ' },
+  ]
+  for (const patch of invalid) {
+    const receipt = await handler({ ...base, ...patch }) as { ok: boolean; error?: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(patch))
+    assert.equal(receipt.error?.code, 'invalid-argument', JSON.stringify(patch))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: automations-cancel-run records done/planned and failed/planned ledger rows without pairingCode', async () => {
+  const input = {
+    action: 'automations-cancel-run', confirm: true,
+    automationId: '2f9e0000-0000-4000-8000-000000000001', run: '8c1d0000-0000-4000-8000-000000000002',
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  }
+  const success = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { runId: input.run } }), stderr: '',
+  }])
+  const capturedLedger: Array<Record<string, unknown>> = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null, onLedger: (entry) => capturedLedger.push(entry),
+  }) })
+  const successReceipt = await successHandler(input) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(success.calls[0]!.args.slice(1), [
+    'automations', 'cancel-run', input.automationId, '--run', input.run,
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'automation-run-cancelled' }) as {
+    data: Array<{ phase: string; input?: Record<string, unknown> }>
+  }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(!JSON.stringify(successLedger.data).includes('fake-pair-code'))
+  assert.equal(capturedLedger.length, 2)
+  const ledgerInputs = capturedLedger.map((entry) => entry.input as Record<string, unknown>)
+  assert.ok(ledgerInputs.every((ledgerInput) => !('pairingCode' in ledgerInput)))
+  assert.ok(ledgerInputs.every((ledgerInput) => ledgerInput.environment === 'env1'))
+  assert.ok(ledgerInputs.every((ledgerInput) => ledgerInput.automationId === input.automationId && ledgerInput.run === input.run))
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'automation_run_cancel_failed', message: 'automation run cancellation failed' } }), stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler(input) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'automation-run-cancelled' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
 })

@@ -422,6 +422,7 @@ export const ORCA_VERBS = {
   'automations-edit': { group: 'automations', verb: 'edit' },
   'automations-remove': { group: 'automations', verb: 'remove' },
   'automations-run': { group: 'automations', verb: 'run' },
+  'automations-cancel-run': { group: 'automations', verb: 'cancel-run' },
   'reference-find': { group: 'reference', verb: 'find' },
   'reference-list': { group: 'reference', verb: 'list' },
   'reference-add': { group: 'reference', verb: 'add' },
