@@ -30,12 +30,18 @@ export type HubExternalEvent = {
     | 'agent-launched' | 'agent-messaged' | 'worktree-created' | 'worktree-removed' | 'worker-kept-open' | 'worker-abandoned' | 'terminal-closed' | 'terminal-input'
     | 'file-diff-opened' | 'worker-stopped' | 'worker-released' | 'run-bound' | 'terminal-created'
     | 'prompt-approved' | 'project-imported' | 'repo-added'
-    | 'account-added' | 'account-removed' | 'account-selected' | 'auth-logged-in' | 'auth-logged-out'
+    | 'account-added' | 'account-removed' | 'account-selected' | 'auth-logged-in' | 'auth-logged-out' | 'environment-added' | 'environment-removed' | 'environment-forgotten' | 'environment-rolled-back' | 'environment-stopped' | 'environment-stop-cancelled' | 'environment-updated' | 'environment-recovered' | 'profile-state-rolled-back' | 'host-removed' | 'pairing-offer-created' | 'pairing-access-revoked'
     | 'terminal-renamed' | 'chat-renamed' | 'host-name-set' | 'bot-google-setup-need-user' | 'bot-google-setup-started' | 'bot-google-setup-step' | 'bot-google-setup-set' | 'bot-google-setup-answered' | 'bot-google-setup-done' | 'bot-google-setup-failed' | 'bot-composio-setup' | 'bot-composio-events' | 'bot-chat-opened' | 'bot-create-offer' | 'bot-posted' | 'bot-replied' | 'doc-created' | 'doc-appended' | 'sheet-created' | 'sheet-appended' | 'drive-uploaded' | 'skill-shared' | 'artifact-shared' | 'artifact-updated' | 'bot-import-plan-card' | 'bot-import-done-card' | 'automation-watch-pr-created' | 'pane-renamed' | 'terminal-split' | 'terminal-switched' | 'reference-added' | 'reference-removed' | 'clipboard-written' | 'clipboard-read' | 'opened' | 'url-opened' | 'pdf-saved' | 'page-reloaded' | 'window-focused' | 'tab-profile-created' | 'tab-profile-set' | 'tab-profile-default' | 'tab-profile-default-set' | 'plugin-types-generated' | 'plugin-dev-inspected' | 'plugin-opened' | 'plugin-shot-captured' | 'plugin-created'
     | 'bot-tools-connected'
     | 'credentials-set' | 'cookies-read' | 'cookies-set' | 'cookies-deleted' | 'cookies-imported' | 'cookies-refreshed' | 'storage-local-read' | 'storage-session-read' | 'storage-session-write' | 'storage-local-write' | 'storage-local-cleared' | 'storage-session-cleared' | 'plugin-logs-read'
     | 'intercept-enabled' | 'intercept-disabled' | 'intercept-listed' | 'network-read' | 'browser-headers-set'
     | 'artifact-deleted' | 'artifact-unshared'
+    | 'serve-started'
+    | 'serve-identity-reset'
+    | 'serve-restore-resumed'
+    | 'serve-service-installed'
+    | 'serve-service-uninstalled'
+    | 'terminal-daemon-restarted'
     | 'worktree-activated' | 'worktree-metadata-set' | 'agent-hooks-enabled' | 'agent-hooks-disabled'
     | 'file-opened' | 'file-changed-opened'
     | 'project-setup-cloned' | 'project-setup-created' | 'project-setup-deleted' | 'project-setup-updated'
@@ -65,6 +71,7 @@ export type HubExternalEvent = {
     | 'browser-mouse-released' | 'browser-mouse-wheeled' | 'browser-found-and-acted' | 'browser-dialog-accepted' | 'browser-dialog-dismissed' | 'browser-geolocation-set' | 'browser-extension-reloaded' | 'browser-identity-set'
     | 'computer-app-launched' | 'computer-clicked' | 'computer-text-typed' | 'computer-hotkey-sent' | 'computer-dragged'
     | 'computer-scrolled' | 'computer-text-pasted' | 'computer-key-pressed' | 'computer-value-set' | 'computer-secondary-action-performed'
+    | 'computer-permission-set' | 'workspaces-cleaned' | 'plugin-restarted'
   op: string
   input: Record<string, unknown>
   result: Record<string, unknown>

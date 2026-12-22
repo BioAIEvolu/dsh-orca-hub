@@ -1,6 +1,7 @@
 import { OrcaHubEmulator } from './hub-emulator.ts'
 import { OrcaHubError } from './errors.ts'
 import type { HubExternalEvent } from './hub-core.ts'
+import type { OrcaServeInput } from './orca-adapter-core.ts'
 
 /** W2145 B3: read-only surface (15 actions) — plain reads, no ledger entries. */
 export class OrcaHubReadonly extends OrcaHubEmulator {
@@ -112,6 +113,10 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return (await this.adapter.terminalDaemonStatus(input)).result
   }
 
+  async terminalDaemonRestart(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return this.mutating('terminal-daemon-restarted', {}, () => this.adapter.terminalDaemonRestart(input))
+  }
+
   async cookieSources(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.cookieSources(input)).result
   }
@@ -124,8 +129,34 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return (await this.adapter.hostList(input)).result
   }
 
+  async hostRm(input: { host: string }): Promise<Record<string, unknown>> {
+    return this.mutating('host-removed', { host: input.host }, () => this.adapter.hostRm(input))
+  }
+
   async serveServiceStatus(): Promise<Record<string, unknown>> {
     return (await this.adapter.serveServiceStatus()).result
+  }
+
+  async serveResetIdentity(): Promise<Record<string, unknown>> {
+    return this.mutating('serve-identity-reset', {}, () => this.adapter.serveResetIdentity())
+  }
+
+  async serveRestoreResume(): Promise<Record<string, unknown>> {
+    return this.mutating('serve-restore-resumed', {}, () => this.adapter.serveRestoreResume())
+  }
+
+  async serveServiceInstall(input: { port?: number; bind?: string; pairingAddress?: string; allowPublic?: boolean; refusePublic?: boolean; command?: string; dryRun?: boolean } = {}): Promise<Record<string, unknown>> {
+    const ledgerInput = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined))
+    return this.mutating('serve-service-installed', ledgerInput, () => this.adapter.serveServiceInstall(input))
+  }
+
+  async serveServiceUninstall(): Promise<Record<string, unknown>> {
+    return this.mutating('serve-service-uninstalled', {}, () => this.adapter.serveServiceUninstall())
+  }
+
+  async serve(input: OrcaServeInput = {}): Promise<Record<string, unknown>> {
+    const ledgerInput = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined))
+    return this.mutating('serve-started', ledgerInput, () => this.adapter.serve(input))
   }
 
   async environmentList(): Promise<Record<string, unknown>> {
@@ -136,8 +167,63 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return (await this.adapter.environmentShow(input)).result
   }
 
+  async environmentAdd(input: { name: string; pairingCode: string }): Promise<Record<string, unknown>> {
+    return this.mutating('environment-added', { name: input.name }, () => this.adapter.environmentAdd(input))
+  }
+
+  async environmentRm(input: { environment: string }): Promise<Record<string, unknown>> {
+    return this.mutating('environment-removed', { environment: input.environment }, () => this.adapter.environmentRm(input))
+  }
+
+  async environmentForget(input: { environment: string }): Promise<Record<string, unknown>> {
+    return this.mutating('environment-forgotten', { environment: input.environment }, () => this.adapter.environmentForget(input))
+  }
+
+  async environmentRollback(input: { environment: string }): Promise<Record<string, unknown>> {
+    return this.mutating('environment-rolled-back', { environment: input.environment }, () => this.adapter.environmentRollback(input))
+  }
+
+  async environmentStop(input: { environment: string }): Promise<Record<string, unknown>> {
+    return this.mutating('environment-stopped', { environment: input.environment }, () => this.adapter.environmentStop(input))
+  }
+
+  async environmentCancelStop(input: { environment: string }): Promise<Record<string, unknown>> {
+    return this.mutating('environment-stop-cancelled', { environment: input.environment }, () => this.adapter.environmentCancelStop(input))
+  }
+
+  async environmentUpdate(input: { environment: string; force?: boolean; yes?: boolean }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      environment: input.environment,
+      ...(input.force === undefined ? {} : { force: input.force }),
+      ...(input.yes === undefined ? {} : { yes: input.yes }),
+    }
+    return this.mutating('environment-updated', ledgerInput, () => this.adapter.environmentUpdate(input))
+  }
+
+  async environmentRecover(input: { environment: string; acceptChangedState?: boolean; yes?: boolean }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      environment: input.environment,
+      ...(input.acceptChangedState === undefined ? {} : { acceptChangedState: input.acceptChangedState }),
+      ...(input.yes === undefined ? {} : { yes: input.yes }),
+    }
+    return this.mutating('environment-recovered', ledgerInput, () => this.adapter.environmentRecover(input))
+  }
+
   async profileStateExports(input: { profileId?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.profileStateExports(input)).result
+  }
+
+  async profileStateRollback(input: { repair?: boolean; backup?: string; revision?: string; currentJson?: boolean; currentSqlite?: boolean; latestJson?: boolean; profileId?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.repair === true ? { repair: true } : {}),
+      ...(input.backup === undefined ? {} : { backup: input.backup }),
+      ...(input.revision === undefined ? {} : { revision: input.revision }),
+      ...(input.currentJson === true ? { currentJson: true } : {}),
+      ...(input.currentSqlite === true ? { currentSqlite: true } : {}),
+      ...(input.latestJson === true ? { latestJson: true } : {}),
+      ...(input.profileId === undefined ? {} : { profileId: input.profileId }),
+    }
+    return this.mutating('profile-state-rolled-back', ledgerInput, () => this.adapter.profileStateRollback(input))
   }
   // W2335 B2 T1 余量（19 条外部/GUI 只读）
 
@@ -153,6 +239,24 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
   async pairDevices(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.pairDevices(input)).result
   }
+  async pairMobile(input: { targetHost?: string; pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.targetHost === undefined ? {} : { targetHost: input.targetHost }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('pairing-offer-created', ledgerInput, () => this.adapter.pairMobile(input))
+  }
+  async pairRevoke(input: { id: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      id: input.id,
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('pairing-access-revoked', ledgerInput, () => this.adapter.pairRevoke(input))
+  }
+  async pair(input: { mobile?: boolean; relay?: boolean; address?: string; grantDesktopControl?: boolean; rotate?: boolean; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('pairing-offer-created', ledgerInput, () => this.adapter.pair(input))
+  }
   async search(input: { query: string; scope?: string; fresh?: boolean; limit?: number; cursor?: string; agent?: string; path?: string; since?: string; sort?: string; debug?: boolean; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     return (await this.adapter.search(input)).result
   }
@@ -165,6 +269,9 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
   async workspaceCleanupReport(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.workspaceCleanupReport(input)).result
   }
+  async workspaceCleanupRun(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return this.mutating('workspaces-cleaned', {}, () => this.adapter.workspaceCleanupRun(input))
+  }
   async referenceFind(input: { query: string; worktree?: string; repo?: string; includeArchived?: boolean; limit?: number; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     return (await this.adapter.referenceFind(input)).result
   }
@@ -173,6 +280,13 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
   }
   async pluginList(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.pluginList(input)).result
+  }
+  async pluginRestart(input: { plugin: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      plugin: input.plugin,
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('plugin-restarted', ledgerInput, () => this.adapter.pluginRestart(input))
   }
   async pluginLogs(input: { plugin: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     const kind = 'plugin-logs-read'

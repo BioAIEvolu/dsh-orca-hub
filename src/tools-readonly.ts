@@ -3,7 +3,7 @@ import { remoteOf } from './tools-shared.ts'
 
 /**
  * W2145 B3: read-only branch table (15 actions). Pure reads — no confirm, no ledger.
- * W2511 T3C: account-add, account-rm, and account-select are confirmed-write exceptions in this family module.
+ * W2511 T3C / W2524 T3B: confirmed-write exceptions in this family module include account-add, account-rm, account-select, environment-add, environment-rm, environment-rollback, and plugin-restart.
  */
 export async function readonlySwitch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
@@ -111,6 +111,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
         pairingCode: typeof args.pairingCode === 'string' ? args.pairingCode : undefined,
         environment: typeof args.environment === 'string' ? args.environment : undefined,
       }) }
+    case 'terminal-daemon-restart':
+      if (args.confirm !== true) return fail('invalid-argument', 'terminal-daemon restart restarts the terminal daemon (destructive: ENDS every process running in its terminals) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'terminal-daemon-restart is destructive: pass confirmDestructive:true as well (second confirmation)')
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.terminalDaemonRestart({ ...remoteOf(args) }) }
     case 'cookie-sources':
       return { ok: true, action, data: await deps.hub.cookieSources({
         pairingCode: typeof args.pairingCode === 'string' ? args.pairingCode : undefined,
@@ -127,18 +133,129 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       return { ok: true, action, data: await deps.hub.hostList({
         includeWsl: args.includeWsl === true,
       }) }
+    case 'host-rm':
+      if (args.confirm !== true) return fail('invalid-argument', 'host rm removes a saved SSH target from this Orca host (destructive write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'host-rm is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.hostRm({
+        host: requiredString(args, 'host'),
+      }) }
     case 'serve-service-status':
       return { ok: true, action, data: await deps.hub.serveServiceStatus() }
+    case 'serve-reset-identity':
+      if (args.confirm !== true) return fail('invalid-argument', 'serve reset-identity replaces the pairing key and removes every paired device (destructive) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'serve-reset-identity is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.serveResetIdentity() }
+    case 'serve-restore-resume':
+      if (args.confirm !== true) return fail('invalid-argument', 'serve restore resume clears the paused automatic session restore of the running Orca (starts resumed sessions) — pass confirm:true to proceed')
+      return { ok: true, action, data: await deps.hub.serveRestoreResume() }
+    case 'serve-service-install':
+      if (args.confirm !== true) return fail('invalid-argument', 'serve service install installs an Orca runtime service (persistent system change; not available on Windows yet) — pass confirm:true to proceed')
+      { const port = args.port as number | undefined
+        const bind = typedArg<string>(args, 'bind', 'string', action)
+        const pairingAddress = typedArg<string>(args, 'pairingAddress', 'string', action)
+        const allowPublic = typedArg<boolean>(args, 'allowPublic', 'boolean', action)
+        const refusePublic = typedArg<boolean>(args, 'refusePublic', 'boolean', action)
+        const command = typedArg<string>(args, 'command', 'string', action)
+        const dryRun = typedArg<boolean>(args, 'dryRun', 'boolean', action)
+        return { ok: true, action, data: await deps.hub.serveServiceInstall({ port, bind, pairingAddress, allowPublic, refusePublic, command, dryRun }) } }
+    case 'serve-service-uninstall':
+      if (args.confirm !== true) return fail('invalid-argument', 'serve service uninstall stops and removes the Orca runtime service (destructive) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'serve-service-uninstall is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.serveServiceUninstall() }
+    case 'serve':
+      if (args.confirm !== true) return fail('invalid-argument', 'serve starts a long-running Orca runtime server on this machine (new listening endpoint) — pass confirm:true to proceed')
+      if (args.pairingCode !== undefined || args.environment !== undefined) return fail('invalid-argument', 'serve is local and does not accept remote target selectors')
+      { const port = args.port as number | undefined
+        const bind = typedArg<string>(args, 'bind', 'string', action)
+        const pairingAddress = typedArg<string>(args, 'pairingAddress', 'string', action)
+        const allowPublic = typedArg<boolean>(args, 'allowPublic', 'boolean', action)
+        const refusePublic = typedArg<boolean>(args, 'refusePublic', 'boolean', action)
+        const mobilePairing = typedArg<boolean>(args, 'mobilePairing', 'boolean', action)
+        const noPairing = typedArg<boolean>(args, 'noPairing', 'boolean', action)
+        const grantDesktopControl = typedArg<boolean>(args, 'grantDesktopControl', 'boolean', action)
+        const projectRoot = typedArg<string>(args, 'projectRoot', 'string', action)
+        const recipeJson = typedArg<boolean>(args, 'recipeJson', 'boolean', action)
+        const supervise = typedArg<boolean>(args, 'supervise', 'boolean', action)
+        const force = typedArg<boolean>(args, 'force', 'boolean', action)
+        const reclaimStaleLock = typedArg<boolean>(args, 'reclaimStaleLock', 'boolean', action)
+        const dataRoot = typedArg<string>(args, 'dataRoot', 'string', action)
+        const yes = typedArg<boolean>(args, 'yes', 'boolean', action)
+        return { ok: true, action, data: await deps.hub.serve({
+          port, bind, pairingAddress, allowPublic, refusePublic, mobilePairing, noPairing, grantDesktopControl,
+          projectRoot, recipeJson, supervise, force, reclaimStaleLock, dataRoot, yes,
+        }) } }
     case 'environment-list':
       return { ok: true, action, data: await deps.hub.environmentList() }
     case 'environment-show':
       return { ok: true, action, data: await deps.hub.environmentShow({
         environment: requiredString(args, 'environment'),
       }) }
+    case 'environment-add':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment add saves a remote Orca runtime environment from a pairing code (credential-adjacent write) — pass confirm:true to proceed')
+      return { ok: true, action, data: await deps.hub.environmentAdd({
+        name: requiredString(args, 'name'),
+        pairingCode: requiredString(args, 'pairingCode'),
+      }) }
+    case 'environment-rm':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment rm removes a saved Orca runtime environment (destructive write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'environment-rm is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.environmentRm({
+        environment: requiredString(args, 'environment'),
+      }) }
+    case 'environment-forget':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment forget removes a saved Orca environment without contacting its host (destructive write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'environment-forget is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.environmentForget({
+        environment: requiredString(args, 'environment'),
+      }) }
+    case 'environment-rollback':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment rollback rolls a managed Orca server back to its previous version (destructive write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'environment-rollback is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.environmentRollback({
+        environment: requiredString(args, 'environment'),
+      }) }
+    case 'environment-stop':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment stop stops a managed Orca server and removes it from this machine (destructive: its terminals end) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'environment-stop is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.environmentStop({
+        environment: requiredString(args, 'environment'),
+      }) }
+    case 'environment-cancel-stop':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment cancel-stop withdraws a pending managed Orca server stop — pass confirm:true to proceed')
+      return { ok: true, action, data: await deps.hub.environmentCancelStop({
+        environment: requiredString(args, 'environment'),
+      }) }
+    case 'environment-update':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment update updates a managed Orca server version (may restart over running terminals with force) — pass confirm:true to proceed')
+      { const environment = requiredString(args, 'environment')
+        const force = typedArg<boolean>(args, 'force', 'boolean', action)
+        const yes = typedArg<boolean>(args, 'yes', 'boolean', action)
+        if (yes === true && force !== true) return fail('invalid-argument', 'environment-update --yes requires force:true')
+        return { ok: true, action, data: await deps.hub.environmentUpdate({ environment, force, yes }) } }
+    case 'environment-recover':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment recover restores a managed Orca server to its pre-launch snapshot (may discard changed state with acceptChangedState) — pass confirm:true to proceed')
+      { const environment = requiredString(args, 'environment')
+        const acceptChangedState = typedArg<boolean>(args, 'acceptChangedState', 'boolean', action)
+        const yes = typedArg<boolean>(args, 'yes', 'boolean', action)
+        if (yes === true && acceptChangedState !== true) return fail('invalid-argument', 'environment-recover --yes requires acceptChangedState:true')
+        return { ok: true, action, data: await deps.hub.environmentRecover({ environment, acceptChangedState, yes }) } }
     case 'profile-state-exports':
       return { ok: true, action, data: await deps.hub.profileStateExports({
         profileId: typeof args.profileId === 'string' ? args.profileId : undefined,
       }) }
+    case 'profile-state-rollback':
+      if (args.confirm !== true) return fail('invalid-argument', 'profile state rollback replaces profile state from a backup/revision or repair (destructive: archives and replaces state) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'profile-state-rollback is destructive: pass confirmDestructive:true as well (second confirmation)')
+      { const repair = typedArg<boolean>(args, 'repair', 'boolean', action)
+        const backup = typedArg<string>(args, 'backup', 'string', action)
+        const revision = typedArg<string>(args, 'revision', 'string', action)
+        const currentJson = typedArg<boolean>(args, 'currentJson', 'boolean', action)
+        const currentSqlite = typedArg<boolean>(args, 'currentSqlite', 'boolean', action)
+        const latestJson = typedArg<boolean>(args, 'latestJson', 'boolean', action)
+        const profileId = typedArg<string>(args, 'profileId', 'string', action)
+        const selectedModes = Number(repair === true) + Number(backup !== undefined) + Number(revision !== undefined) + Number(currentJson === true) + Number(currentSqlite === true) + Number(latestJson === true)
+        if (selectedModes !== 1) return fail('invalid-argument', 'profile-state-rollback requires exactly one mode: repair, backup, revision, currentJson, currentSqlite, or latestJson')
+        return { ok: true, action, data: await deps.hub.profileStateRollback({ repair, backup, revision, currentJson, currentSqlite, latestJson, profileId }) } }
   // W2335 B2 T1 余量（19 条外部/GUI 只读）
   case 'vm-env-doctor':
     return { ok: true, action, data: await deps.hub.vmEnvDoctor({ path: typeof args.path === 'string' ? args.path : undefined }) }
@@ -152,6 +269,30 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
     }) }
   case 'pair-devices':
     return { ok: true, action, data: await deps.hub.pairDevices(remoteOf(args)) }
+  case 'pair-mobile':
+    if (args.confirm !== true) return fail('invalid-argument', 'pair mobile asks the Orca desktop app to show the mobile pairing QR for a host — pass confirm:true to proceed')
+    { const targetHost = typedArg<string>(args, 'targetHost', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.pairMobile({ targetHost, ...remoteOf(args) }) } }
+  case 'pair-revoke':
+    if (args.confirm !== true) return fail('invalid-argument', 'pair revoke revokes access for a device or access link by ID (destructive: immediately disconnects it) — pass confirm:true to proceed')
+    if (args.confirmDestructive !== true) return fail('invalid-argument', 'pair-revoke is destructive: pass confirmDestructive:true as well (second confirmation)')
+    { const id = requiredString(args, 'id')
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.pairRevoke({ id, ...remoteOf(args) }) } }
+  case 'pair':
+    if (args.confirm !== true) return fail('invalid-argument', 'pair issues a pairing offer/link for this Orca host (may grant desktop control or rotate the offer) — pass confirm:true to proceed')
+    { const mobile = typedArg<boolean>(args, 'mobile', 'boolean', action)
+      const relay = typedArg<boolean>(args, 'relay', 'boolean', action)
+      const address = typedArg<string>(args, 'address', 'string', action)
+      const grantDesktopControl = typedArg<boolean>(args, 'grantDesktopControl', 'boolean', action)
+      const rotate = typedArg<boolean>(args, 'rotate', 'boolean', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      if (relay === true && mobile !== true) return fail('invalid-argument', '--relay is part of --mobile')
+      return { ok: true, action, data: await deps.hub.pair({ mobile, relay, address, grantDesktopControl, rotate, ...remoteOf(args) }) } }
   case 'search':
     return { ok: true, action, data: await deps.hub.search({
       query: requiredString(args, 'query'),
@@ -172,6 +313,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
     return { ok: true, action, data: await deps.hub.workspaceCleanupPreview(remoteOf(args)) }
   case 'workspace-cleanup-report':
     return { ok: true, action, data: await deps.hub.workspaceCleanupReport(remoteOf(args)) }
+  case 'workspace-cleanup-run':
+    if (args.confirm !== true) return fail('invalid-argument', 'workspace cleanup run removes workspaces matched by the cleanup rules (destructive) — pass confirm:true to proceed')
+    if (args.confirmDestructive !== true) return fail('invalid-argument', 'workspace-cleanup-run is destructive: pass confirmDestructive:true as well (second confirmation)')
+    typedArg<string>(args, 'pairingCode', 'string', action)
+    typedArg<string>(args, 'environment', 'string', action)
+    return { ok: true, action, data: await deps.hub.workspaceCleanupRun({ ...remoteOf(args) }) }
   case 'reference-find':
     return { ok: true, action, data: await deps.hub.referenceFind({
       query: requiredString(args, 'query'),
@@ -194,6 +341,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       typedArg<string>(args, 'pairingCode', 'string', action)
       typedArg<string>(args, 'environment', 'string', action)
       return { ok: true, action, data: await deps.hub.pluginLogs({ plugin, ...remoteOf(args) }) } }
+  case 'plugin-restart':
+    if (args.confirm !== true) return fail('invalid-argument', 'plugin restart restarts a plugin worker (runtime state change) — pass confirm:true to proceed')
+    { const plugin = requiredString(args, 'plugin')
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.pluginRestart({ plugin, ...remoteOf(args) }) } }
   case 'plugin-inspect':
     return { ok: true, action, data: await deps.hub.pluginInspect({ path: requiredString(args, 'path') }) }
   case 'plugin-validate':

@@ -3,12 +3,9 @@ import { OrcaHubError } from './errors.ts'
 import type { OrcaCall } from './orca-adapter-core.ts'
 
 /**
- * W2154 B4-3: computer automation surface (15 of 16 commands; every flag
- * verified against the archived 1.4.312 help). Reads plain; writes drive the
- * real GUI — confirm-gated at the tools layer and ledgered.
- * computer permissions is NOT wired: it inspects/changes user permission
- * settings (accessibility/screenshots) — a settings action, single-listed for a
- * separate design.
+ * W2154 B4-3 / W2524 T3B: computer automation surface (16 commands; flags
+ * verified against Orca CLI help). Reads plain; writes are confirm-gated at the
+ * tools layer and ledgered.
  * --allow-system-shortcut (hotkey/press-key) is NOT wired: it sends quit,
  * log-out or lock shortcuts the CLI refuses by default — same security-sensitive
  * class as eval/exec; the tools-layer confirm gate does not cover a machine lock.
@@ -263,5 +260,14 @@ export class OrcaAdapterComputer extends OrcaAdapterBrowser {
     if (input.pages !== undefined) flags.push('--pages', String(input.pages))
     if (input.fullTree === true) flags.push('--full-tree')
     return this.call('computer-scroll', [...flags, ...winFlags(input), ...scopeFlags(input), ...shotFlags(input)])
+  }
+
+  async computerPermissions(input: { id?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (input.id !== undefined && input.id !== 'accessibility' && input.id !== 'screenshots') {
+      throw new OrcaHubError('invalid-argument', 'computer-permissions id must be accessibility or screenshots')
+    }
+    const flags: string[] = input.id === undefined ? [] : ['--id', input.id]
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('computer-permissions', flags)
   }
 }

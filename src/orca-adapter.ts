@@ -11,7 +11,7 @@ import { OrcaAdapterReadonly } from './orca-adapter-readonly.ts'
 import { OrcaAdapterBrowser } from './orca-adapter-browser.ts'
 import { OrcaAdapterComputer } from './orca-adapter-computer.ts'
 
-export type { OrcaAdapterOptions, OrcaCall, OrcaSpawnInput, OrcaSpawnOutput, OrcaVerb } from './orca-adapter-core.ts'
+export type { OrcaAdapterOptions, OrcaCall, OrcaServeInput, OrcaSpawnInput, OrcaSpawnOutput, OrcaVerb } from './orca-adapter-core.ts'
 export { ORCA_VERBS, orcaFailure, resolveOrcaBinary, defaultSpawn } from './orca-adapter-core.ts'
 export { OrcaAdapterCore } from './orca-adapter-core.ts'
 export { OrcaAdapter } from './orca-adapter-p1.ts'

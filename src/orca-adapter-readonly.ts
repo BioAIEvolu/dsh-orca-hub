@@ -1,7 +1,8 @@
+import { spawn as nodeSpawn } from 'node:child_process'
 import { OrcaAdapterEmulator } from './orca-adapter-emulator.ts'
 import { OrcaHubError, redactDeep } from './errors.ts'
 import { resolveOrcaBinary, defaultSpawn } from './orca-adapter-core.ts'
-import type { OrcaCall } from './orca-adapter-core.ts'
+import type { OrcaCall, OrcaServeInput } from './orca-adapter-core.ts'
 
 /** W2145 B3: read-only surface (15 commands: account/auth/artifacts/automations/bot/skills).
  * Every flag verified against the archived 1.4.312 help in w2123-orca-full-cli.
@@ -25,6 +26,18 @@ function redactAccountAddOutput(value: unknown, answers: readonly string[]): unk
   if (typeof value === 'object' && value !== null) {
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [
       key, /^(answers?|credentials?)$/i.test(key) ? '[REDACTED]' : redactAccountAddOutput(item, sensitiveValues),
+    ]))
+  }
+  return value
+}
+
+function redactPairingCodeOutput(value: unknown, pairingCode: string): unknown {
+  if (typeof value === 'string') return value.split(pairingCode).join('[REDACTED:pairing-code]')
+  if (Array.isArray(value)) return value.map((item) => redactPairingCodeOutput(item, pairingCode))
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+      key.split(pairingCode).join('[REDACTED:pairing-code]'),
+      redactPairingCodeOutput(item, pairingCode),
     ]))
   }
   return value
@@ -239,6 +252,10 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('terminal-daemon-status', this.remoteTargetFlags(input))
   }
 
+  async terminalDaemonRestart(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    return this.call('terminal-daemon-restart', ['--yes', ...this.remoteTargetFlags(input)])
+  }
+
   async cookieSources(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
     // 只列浏览器/profile 来源，不读 cookie 值（help: "List installed browsers and
     // profiles available for cookie import"）——cookie 值读取属未接的安全敏感面。
@@ -260,8 +277,128 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('host-list', flags)
   }
 
+  async hostRm(input: { host: string }): Promise<OrcaCall> {
+    if (typeof input.host !== 'string' || input.host.trim() === '' || !input.host.startsWith('ssh:') || input.host.slice(4).trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'host-rm requires --host ssh:<target-id>')
+    }
+    return this.call('host-rm', ['--host', input.host])
+  }
+
   async serveServiceStatus(): Promise<OrcaCall> {
     return this.call('serve-service-status', ['status'])
+  }
+
+  async serveResetIdentity(): Promise<OrcaCall> {
+    return this.call('serve-reset-identity', ['--yes'])
+  }
+
+  async serveRestoreResume(): Promise<OrcaCall> {
+    return this.call('serve-restore-resume', ['resume'])
+  }
+
+  async serveServiceInstall(input: { port?: number; bind?: string; pairingAddress?: string; allowPublic?: boolean; refusePublic?: boolean; command?: string; dryRun?: boolean } = {}): Promise<OrcaCall> {
+    const prefix = 'serve service install'
+    if (input.port !== undefined && (typeof input.port !== 'number' || !Number.isInteger(input.port) || input.port < 1 || input.port > 65535)) {
+      throw new OrcaHubError('invalid-argument', `${prefix} --port must be an integer from 1 to 65535`)
+    }
+    for (const [key, value] of Object.entries({ bind: input.bind, pairingAddress: input.pairingAddress, command: input.command })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `${prefix} ${key} must be a non-empty string`)
+      }
+    }
+    for (const [key, value] of Object.entries({
+      allowPublic: input.allowPublic, refusePublic: input.refusePublic, dryRun: input.dryRun,
+    })) {
+      if (value !== undefined && typeof value !== 'boolean') {
+        throw new OrcaHubError('invalid-argument', `${prefix} ${key} must be a boolean`)
+      }
+    }
+    if (input.allowPublic === true && input.refusePublic === true) {
+      throw new OrcaHubError('invalid-argument', `${prefix} allowPublic and refusePublic are mutually exclusive`)
+    }
+
+    const flags = ['install']
+    if (input.port !== undefined) flags.push('--port', String(input.port))
+    if (input.bind !== undefined) flags.push('--bind', input.bind)
+    if (input.pairingAddress !== undefined) flags.push('--pairing-address', input.pairingAddress)
+    if (input.allowPublic === true) flags.push('--allow-public')
+    if (input.refusePublic === true) flags.push('--refuse-public')
+    if (input.command !== undefined) flags.push('--command', input.command)
+    if (input.dryRun === true) flags.push('--dry-run')
+    return this.call('serve-service-install', flags)
+  }
+
+  async serveServiceUninstall(): Promise<OrcaCall> {
+    return this.call('serve-service-uninstall', ['uninstall'])
+  }
+
+  async serve(input: OrcaServeInput = {}): Promise<OrcaCall> {
+    if (input.port !== undefined && (typeof input.port !== 'number' || !Number.isInteger(input.port) || input.port < 1 || input.port > 65535)) {
+      throw new OrcaHubError('invalid-argument', 'serve --port must be an integer from 1 to 65535')
+    }
+    for (const [key, value] of Object.entries({
+      bind: input.bind, pairingAddress: input.pairingAddress, projectRoot: input.projectRoot, dataRoot: input.dataRoot,
+    })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `serve ${key} must be a non-empty string`)
+      }
+    }
+    for (const [key, value] of Object.entries({
+      allowPublic: input.allowPublic, refusePublic: input.refusePublic, mobilePairing: input.mobilePairing,
+      noPairing: input.noPairing, grantDesktopControl: input.grantDesktopControl, recipeJson: input.recipeJson,
+      supervise: input.supervise, force: input.force, reclaimStaleLock: input.reclaimStaleLock, yes: input.yes,
+    })) {
+      if (value !== undefined && typeof value !== 'boolean') {
+        throw new OrcaHubError('invalid-argument', `serve ${key} must be a boolean`)
+      }
+    }
+    if (input.allowPublic === true && input.refusePublic === true) {
+      throw new OrcaHubError('invalid-argument', 'serve allowPublic and refusePublic are mutually exclusive')
+    }
+
+    const flags: string[] = []
+    if (input.port !== undefined) flags.push('--port', String(input.port))
+    if (input.bind !== undefined) flags.push('--bind', input.bind)
+    if (input.pairingAddress !== undefined) flags.push('--pairing-address', input.pairingAddress)
+    if (input.allowPublic === true) flags.push('--allow-public')
+    if (input.refusePublic === true) flags.push('--refuse-public')
+    if (input.mobilePairing === true) flags.push('--mobile-pairing')
+    if (input.noPairing === true) flags.push('--no-pairing')
+    if (input.grantDesktopControl === true) flags.push('--grant-desktop-control')
+    if (input.projectRoot !== undefined) flags.push('--project-root', input.projectRoot)
+    if (input.recipeJson === true) flags.push('--recipe-json')
+    if (input.supervise === true) flags.push('--supervise')
+    if (input.force === true) flags.push('--force')
+    if (input.reclaimStaleLock === true) flags.push('--reclaim-stale-lock')
+    if (input.dataRoot !== undefined) flags.push('--data-root', input.dataRoot)
+    if (input.yes === true) flags.push('--yes')
+    const args = ['serve', ...flags, '--json']
+    if (this.options.dryRun === true) return { verb: 'serve', args, result: { dryRun: true } }
+
+    const binary = resolveOrcaBinary(this.options)
+    const env = { ...process.env, ...this.options.env }
+    const cwd = this.options.cwd ?? (this.options.env?.ORCA_CWD?.trim() || process.cwd())
+    const runner = this.options.detachedSpawn ?? nodeSpawn
+    return new Promise<OrcaCall>((resolve, reject) => {
+      let child: ReturnType<typeof nodeSpawn>
+      try {
+        child = runner(binary, args.slice(1), { detached: true, stdio: 'ignore', windowsHide: true, cwd, env })
+      } catch (error) {
+        reject(new OrcaHubError('spawn-failed', `Orca serve failed to start: ${error instanceof Error ? error.message : String(error)}`))
+        return
+      }
+      child.once('error', (error) => {
+        reject(new OrcaHubError('spawn-failed', `Orca serve failed to start: ${error.message}`))
+      })
+      child.once('spawn', () => {
+        try {
+          child.unref()
+          resolve({ verb: 'serve', args, result: { started: true, pid: child.pid ?? null } })
+        } catch (error) {
+          reject(new OrcaHubError('spawn-failed', `Orca serve failed to detach: ${error instanceof Error ? error.message : String(error)}`))
+        }
+      })
+    })
   }
 
   async environmentList(): Promise<OrcaCall> {
@@ -273,10 +410,121 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('environment-show', ['--environment', input.environment])
   }
 
+  async environmentAdd(input: { name: string; pairingCode: string }): Promise<OrcaCall> {
+    if (typeof input.name !== 'string' || input.name.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-add --name must be a non-empty string')
+    }
+    if (typeof input.pairingCode !== 'string' || input.pairingCode.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-add --pairing-code must be a non-empty string')
+    }
+    try {
+      const call = await this.call('environment-add', ['--name', input.name, '--pairing-code', input.pairingCode])
+      return {
+        verb: call.verb,
+        args: call.args,
+        result: redactPairingCodeOutput(redactDeep(call.result), input.pairingCode) as Record<string, unknown>,
+      }
+    } catch (error) {
+      const code = error instanceof OrcaHubError ? error.code : 'runtime-error'
+      throw new OrcaHubError(code, 'Orca environment add failed; pairing code omitted from command details')
+    }
+  }
+
+  async environmentRm(input: { environment: string }): Promise<OrcaCall> {
+    if (typeof input.environment !== 'string' || input.environment.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-rm --environment must be a non-empty string')
+    }
+    return this.call('environment-rm', ['--environment', input.environment])
+  }
+
+  async environmentForget(input: { environment: string }): Promise<OrcaCall> {
+    if (typeof input.environment !== 'string' || input.environment.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-forget --environment must be a non-empty string')
+    }
+    return this.call('environment-forget', ['--environment', input.environment, '--yes'])
+  }
+
+  async environmentRollback(input: { environment: string }): Promise<OrcaCall> {
+    if (typeof input.environment !== 'string' || input.environment.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-rollback --environment must be a non-empty string')
+    }
+    return this.call('environment-rollback', ['--environment', input.environment])
+  }
+
+  async environmentStop(input: { environment: string }): Promise<OrcaCall> {
+    if (typeof input.environment !== 'string' || input.environment.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-stop --environment must be a non-empty string')
+    }
+    return this.call('environment-stop', ['--environment', input.environment, '--yes'])
+  }
+
+  async environmentCancelStop(input: { environment: string }): Promise<OrcaCall> {
+    if (typeof input.environment !== 'string' || input.environment.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-cancel-stop --environment must be a non-empty string')
+    }
+    return this.call('environment-cancel-stop', ['--environment', input.environment])
+  }
+
+  async environmentUpdate(input: { environment: string; force?: boolean; yes?: boolean }): Promise<OrcaCall> {
+    if (typeof input.environment !== 'string' || input.environment.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-update --environment must be a non-empty string')
+    }
+    if (input.force !== undefined && typeof input.force !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'environment-update --force must be a boolean')
+    }
+    if (input.yes !== undefined && typeof input.yes !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'environment-update --yes must be a boolean')
+    }
+    if (input.yes === true && input.force !== true) {
+      throw new OrcaHubError('invalid-argument', 'environment-update --yes requires --force')
+    }
+    const flags = [
+      '--environment', input.environment,
+      ...(input.force === true ? ['--force'] : []),
+      ...(input.yes === true ? ['--yes'] : []),
+    ]
+    return this.call('environment-update', flags)
+  }
+
+  async environmentRecover(input: { environment: string; acceptChangedState?: boolean; yes?: boolean }): Promise<OrcaCall> {
+    if (typeof input.environment !== 'string' || input.environment.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-recover --environment must be a non-empty string')
+    }
+    if (input.acceptChangedState !== undefined && typeof input.acceptChangedState !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'environment-recover --accept-changed-state must be a boolean')
+    }
+    if (input.yes !== undefined && typeof input.yes !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'environment-recover --yes must be a boolean')
+    }
+    if (input.yes === true && input.acceptChangedState !== true) {
+      throw new OrcaHubError('invalid-argument', 'environment-recover --yes requires --accept-changed-state')
+    }
+    const flags = [
+      '--environment', input.environment,
+      ...(input.acceptChangedState === true ? ['--accept-changed-state'] : []),
+      ...(input.yes === true ? ['--yes'] : []),
+    ]
+    return this.call('environment-recover', flags)
+  }
+
   async profileStateExports(input: { profileId?: string } = {}): Promise<OrcaCall> {
     const flags: string[] = ['exports']
     if (input.profileId) flags.push('--profile-id', input.profileId)
     return this.call('profile-state-exports', flags)
+  }
+  async profileStateRollback(input: { repair?: boolean; backup?: string; revision?: string; currentJson?: boolean; currentSqlite?: boolean; latestJson?: boolean; profileId?: string }): Promise<OrcaCall> {
+    const booleans = [['repair', input.repair], ['currentJson', input.currentJson], ['currentSqlite', input.currentSqlite], ['latestJson', input.latestJson]] as const
+    for (const [name, value] of booleans) if (value !== undefined && typeof value !== 'boolean') throw new OrcaHubError('invalid-argument', `profile-state-rollback ${name} must be a boolean`)
+    const strings = [['backup', input.backup], ['revision', input.revision], ['profileId', input.profileId]] as const
+    for (const [name, value] of strings) if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) throw new OrcaHubError('invalid-argument', `profile-state-rollback ${name} must be a non-empty string`)
+    const selectedModes = Number(input.repair === true) + Number(input.backup !== undefined) + Number(input.revision !== undefined) + Number(input.currentJson === true) + Number(input.currentSqlite === true) + Number(input.latestJson === true)
+    if (selectedModes !== 1) throw new OrcaHubError('invalid-argument', 'profile-state-rollback requires exactly one mode: repair, backup, revision, currentJson, currentSqlite, or latestJson')
+    const flags: string[] = ['rollback']
+    for (const [selected, flag] of [[input.repair === true, '--repair'], [input.currentJson === true, '--current-json'], [input.currentSqlite === true, '--current-sqlite'], [input.latestJson === true, '--latest-json']] as const) if (selected) flags.push(flag)
+    if (input.backup !== undefined) flags.push('--backup', input.backup)
+    if (input.revision !== undefined) flags.push('--revision', input.revision)
+    if (input.profileId !== undefined) flags.push('--profile-id', input.profileId)
+    return this.call('profile-state-rollback', flags)
   }
   // W2335 B2 T1 余量（19 条外部/GUI 只读）。W2372：两段命令的 flags 不带子命令词、
   // 三段命令的 flags 只带第三段（B1 口径）；plugin-release-entry 补必填 <dir> 位置参数、
@@ -340,6 +588,56 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('pair-devices', this.remoteTargetFlags(input))
   }
 
+  async pairMobile(input: { targetHost?: string; pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    if (input.targetHost !== undefined && (typeof input.targetHost !== 'string' || input.targetHost.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'pair-mobile targetHost must be a non-empty string')
+    }
+    const flags: string[] = input.targetHost === undefined ? [] : [input.targetHost]
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('pair-mobile', flags)
+  }
+
+  async pairRevoke(input: { id: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (typeof input.id !== 'string' || input.id.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'pair-revoke requires a non-empty id')
+    }
+    for (const [name, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'pair-revoke ' + name + ' must be a non-empty string')
+      }
+    }
+    return this.call('pair-revoke', [input.id, ...this.remoteTargetFlags(input)])
+  }
+
+  async pair(input: { mobile?: boolean; relay?: boolean; address?: string; grantDesktopControl?: boolean; rotate?: boolean; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({
+      mobile: input.mobile, relay: input.relay, grantDesktopControl: input.grantDesktopControl, rotate: input.rotate,
+    })) {
+      if (value !== undefined && typeof value !== 'boolean') {
+        throw new OrcaHubError('invalid-argument', `pair ${name} must be a boolean`)
+      }
+    }
+    if (input.relay === true && input.mobile !== true) {
+      throw new OrcaHubError('invalid-argument', '--relay is part of --mobile')
+    }
+    if (input.address !== undefined && (typeof input.address !== 'string' || input.address.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'pair address must be a non-empty string')
+    }
+    for (const [name, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `pair ${name} must be a non-empty string`)
+      }
+    }
+    const flags: string[] = []
+    if (input.mobile === true) flags.push('--mobile')
+    if (input.relay === true) flags.push('--relay')
+    if (input.address !== undefined) flags.push('--address', input.address)
+    if (input.grantDesktopControl === true) flags.push('--grant-desktop-control')
+    if (input.rotate === true) flags.push('--rotate')
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('pair', flags)
+  }
+
   async search(input: { query: string; scope?: string; fresh?: boolean; limit?: number; cursor?: string; agent?: string; path?: string; since?: string; sort?: string; debug?: boolean; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     const flags: string[] = [input.query]
     if (input.scope) flags.push('--scope', input.scope)
@@ -362,15 +660,15 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
   }
 
   async workspaceCleanupPreview(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
-    const flags: string[] = ['preview']
-    flags.push(...this.remoteTargetFlags(input))
-    return this.call('workspace-cleanup-preview', flags)
+    return this.call('workspace-cleanup-preview', ['preview', ...this.remoteTargetFlags(input)])
   }
 
   async workspaceCleanupReport(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
-    const flags: string[] = ['report']
-    flags.push(...this.remoteTargetFlags(input))
-    return this.call('workspace-cleanup-report', flags)
+    return this.call('workspace-cleanup-report', ['report', ...this.remoteTargetFlags(input)])
+  }
+
+  async workspaceCleanupRun(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    return this.call('workspace-cleanup-run', ['run', ...this.remoteTargetFlags(input)])
   }
 
   async referenceFind(input: { query: string; worktree?: string; repo?: string; includeArchived?: boolean; limit?: number; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
@@ -397,34 +695,34 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('reference-list', flags)
   }
 
+  private pluginArgs(action: 'plugin-logs' | 'plugin-restart', input: { plugin: string; pairingCode?: string; environment?: string }): string[] {
+    if (typeof input.plugin !== 'string' || input.plugin.trim() === '') throw new OrcaHubError('invalid-argument', action + ' requires <plugin-key>')
+    for (const [name, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value === undefined || (typeof value === 'string' && value.trim() !== '')) continue
+      throw new OrcaHubError('invalid-argument', action + ' ' + name + ' must be a non-empty string')
+    }
+    return [input.plugin, ...this.remoteTargetFlags(input)]
+  }
+
   async pluginList(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
     // W2372: 'plugin list' is two segments — no duplicated verb word.
     return this.call('plugin-list', this.remoteTargetFlags(input))
   }
 
   async pluginLogs(input: { plugin: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
-    if (typeof input.plugin !== 'string' || input.plugin.trim() === '') {
-      throw new OrcaHubError('invalid-argument', 'plugin-logs requires <plugin-key>')
-    }
-    for (const [name, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
-      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
-        throw new OrcaHubError('invalid-argument', 'plugin-logs ' + name + ' must be a non-empty string')
-      }
-    }
-    try {
-      return await this.call('plugin-logs', [input.plugin, ...this.remoteTargetFlags(input)])
-    } catch {
-      throw new OrcaHubError('runtime-error', 'plugin-logs failed')
-    }
+    const flags = this.pluginArgs('plugin-logs', input)
+    try { return await this.call('plugin-logs', flags) } catch { throw new OrcaHubError('runtime-error', 'plugin-logs failed') }
+  }
+
+  async pluginRestart(input: { plugin: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    return this.call('plugin-restart', this.pluginArgs('plugin-restart', input))
   }
 
   async pluginInspect(input: { path: string }): Promise<OrcaCall> {
-    // W2372: 'plugin inspect <dir>' is two segments — no duplicated verb word.
     return this.call('plugin-inspect', [input.path])
   }
 
   async pluginValidate(input: { path: string }): Promise<OrcaCall> {
-    // W2372: 'plugin validate <dir>' is two segments — no duplicated verb word.
     return this.call('plugin-validate', [input.path])
   }
 

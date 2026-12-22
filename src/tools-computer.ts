@@ -1,8 +1,8 @@
-import { type HubToolDeps, fail, requiredString } from './tools-shared.ts'
+import { type HubToolDeps, fail, requiredString, remoteOf, typedArg } from './tools-shared.ts'
 
 /**
- * W2154 B4-3: computer branch table (15 actions). Reads plain; the 10 writes
- * drive the real GUI — confirm strict gate (=== true) + ledger.
+ * W2154 B4-3: computer branch table (16 actions). Reads plain; the 10 GUI writes
+ * and permission setup write use the strict confirm gate (=== true) + ledger.
  */
 function computerCtx(args: Record<string, unknown>): { windowId?: string; windowIndex?: number; session?: string; worktreeSel?: string } {
   return {
@@ -164,6 +164,13 @@ export async function computerSwitch(action: string, args: Record<string, unknow
         fullTree: args.fullTree === true,
         ...computerCtx(args),
         ...computerShot(args),
+      }) }
+    }
+    case 'computer-permissions': {
+      if (args.confirm !== true) return fail('invalid-argument', 'computer permissions opens computer-use permission setup (system permission state change) — pass confirm:true to proceed')
+      return { ok: true, action, data: await deps.hub.computerPermissions({
+        id: typedArg<string>(args, 'id', 'string', action),
+        ...remoteOf(args),
       }) }
     }
     default:
