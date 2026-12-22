@@ -120,6 +120,16 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.pluginCatalogAdd(input) }
     }
+    case 'plugin-catalog-rm': {
+      if (args.confirm !== true) return fail('invalid-argument', 'plugin catalog rm removes a plugin catalog source (destructive supply-chain change) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'plugin-catalog-rm is destructive: pass confirmDestructive:true as well (second confirmation)')
+      const input = {
+        catalog: requiredString(args, 'catalog'),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.pluginCatalogRm(input) }
+    }
     default:
       return undefined
   }

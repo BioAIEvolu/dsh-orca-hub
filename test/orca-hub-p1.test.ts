@@ -493,6 +493,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'plugin-validate': { path: './plugin' },
   'plugin-catalog-list': {},
   'plugin-catalog-add': { source: 'acme/orca-plugins', ref: 'main', approve: 'fp-123', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
+  'plugin-catalog-rm': { catalog: 'acme/orca-plugins', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true, confirmDestructive: true },
   'plugin-release-entry': { dir: './plugin' },
   'plugin-types': { dir: './plugin', confirm: true },
   'plugin-dev-inspect': { plugin: 'example-plugin', confirm: true },
@@ -1865,7 +1866,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 433, 'HUB_ACTIONS.length must be 433 after W2549 T3D plugin-catalog-add, got ' + actions.size)
+  assert.equal(actions.size, 434, 'HUB_ACTIONS.length must be 434 after W2549 T3D plugin-catalog-rm, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2947,10 +2948,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 419/419（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 419。
+test('W2169 建议2：参数键覆盖 420/420（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 420。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 419, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 420, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2967,8 +2968,8 @@ test('W2169 建议2：参数键覆盖 419/419（除 action；算法=运行时样
   }
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
-  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 419 → 本测试红。
-  assert.equal(covered.size, 419, 'covered ' + covered.size + '/419 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 420 → 本测试红。
+  assert.equal(covered.size, 420, 'covered ' + covered.size + '/420 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3696,7 +3697,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 2027, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D plugin-catalog-add)')
+  assert.equal(totalPairs, 2032, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D plugin-catalog-rm)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -14002,4 +14003,120 @@ test('W2549 T3D: plugin-catalog-add records done/planned and failed/planned rows
   assert.equal(failureReceipt.ok, false)
   const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'plugin-catalog-added' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2549 T3D: plugin-catalog-rm builds exact local and remote argv for catalog IDs, names, and URLs in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  for (const catalog of ['catalog-123', 'Acme Plugins', 'https://github.com/acme/orca-plugins.git']) {
+    const local = await adapter.pluginCatalogRm({ catalog })
+    assert.deepEqual(local.args, ['plugin', 'catalog', 'rm', catalog, '--json'])
+    const remote = await adapter.pluginCatalogRm({ catalog, pairingCode: 'fake-pair-code', environment: 'env1' })
+    assert.deepEqual(remote.args, [
+      'plugin', 'catalog', 'rm', catalog, '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+    ])
+    assert.deepEqual(local.result, { dryRun: true })
+    assert.deepEqual(remote.result, { dryRun: true })
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: plugin-catalog-rm requires both literal confirmations before argument validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const hub = createOrcaHub({ spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  for (const confirm of [undefined, false, 'true', 1, null]) {
+    const receipt = await handler({ action: 'plugin-catalog-rm', catalog: 42, confirm, confirmDestructive: true }) as {
+      ok: boolean; error: { code: string; message: string }
+    }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'plugin catalog rm removes a plugin catalog source (destructive supply-chain change) — pass confirm:true to proceed')
+  }
+  for (const confirmDestructive of [undefined, false, 'true', 1, null]) {
+    const receipt = await handler({ action: 'plugin-catalog-rm', catalog: 42, confirm: true, confirmDestructive }) as {
+      ok: boolean; error: { code: string; message: string }
+    }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'plugin-catalog-rm is destructive: pass confirmDestructive:true as well (second confirmation)')
+  }
+  assert.deepEqual(hub.ledger({ kind: 'plugin-catalog-removed' }), [])
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: plugin-catalog-rm rejects invalid handler and adapter arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const hub = createOrcaHub({ spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  const adapter = createOrcaAdapter({ spawn })
+  const invalid: Array<Record<string, unknown>> = [
+    { catalog: undefined }, { catalog: null }, { catalog: '' }, { catalog: '  ' },
+    { catalog: 42 }, { catalog: false }, { catalog: ['catalog-123'] }, { catalog: {} },
+    { pairingCode: '' }, { pairingCode: '  ' }, { pairingCode: null }, { pairingCode: 7 },
+    { pairingCode: false }, { pairingCode: ['fake-pair-code'] },
+    { environment: '' }, { environment: '  ' }, { environment: null }, { environment: 7 },
+    { environment: false }, { environment: ['env1'] },
+  ]
+  for (const patch of invalid) {
+    const input = { catalog: 'acme/orca-plugins', ...patch }
+    const receipt = await handler({ action: 'plugin-catalog-rm', ...input, confirm: true, confirmDestructive: true }) as {
+      ok: boolean; error?: { code: string }
+    }
+    assert.equal(receipt.ok, false, JSON.stringify(patch))
+    assert.equal(receipt.error?.code, 'invalid-argument', JSON.stringify(patch))
+    await assert.rejects(
+      () => adapter.pluginCatalogRm(input as Parameters<typeof adapter.pluginCatalogRm>[0]),
+      (error: unknown) => (error as { code?: string }).code === 'invalid-argument',
+      JSON.stringify(patch),
+    )
+  }
+  assert.deepEqual(hub.ledger({ kind: 'plugin-catalog-removed' }), [])
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: plugin-catalog-rm records done/planned and failed/planned rows without pairingCode', async () => {
+  for (const remote of [false, true]) {
+    const input = {
+      action: 'plugin-catalog-rm', confirm: true, confirmDestructive: true, catalog: 'acme/orca-plugins',
+      ...(remote ? { pairingCode: 'fake-pair-code', environment: 'env1' } : {}),
+    }
+    const expectedLedgerInput = { catalog: input.catalog, ...(remote ? { environment: 'env1' } : {}) }
+    const success = recordingSpawn([ok({ removed: input.catalog })])
+    const successEntries: Array<Record<string, unknown>> = []
+    const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+      spawn: success.spawn, statePath: null, onLedger: (entry) => successEntries.push(entry),
+    }) })
+    const successReceipt = await successHandler(input) as { ok: boolean }
+    assert.equal(successReceipt.ok, true)
+    assert.equal(success.calls.length, 1)
+    assert.deepEqual(success.calls[0]!.args.slice(1), [
+      'plugin', 'catalog', 'rm', input.catalog,
+      ...(remote ? ['--pairing-code', 'fake-pair-code', '--environment', 'env1'] : []), '--json',
+    ])
+    const successLedger = await successHandler({ action: 'ledger-list', kind: 'plugin-catalog-removed' }) as {
+      data: Array<{ phase: string }>
+    }
+    assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+    assert.deepEqual(successEntries.map((entry) => entry.input), [expectedLedgerInput, expectedLedgerInput])
+    assert.ok(!JSON.stringify(successLedger.data).includes('fake-pair-code'))
+
+    const failure = recordingSpawn([{
+      exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'plugin_catalog_rm_failed', message: 'catalog source could not be removed' } }), stderr: '',
+    }])
+    const failureEntries: Array<Record<string, unknown>> = []
+    const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+      spawn: failure.spawn, statePath: null, onLedger: (entry) => failureEntries.push(entry),
+    }) })
+    const failureReceipt = await failureHandler(input) as { ok: boolean; error: { code: string } }
+    assert.equal(failureReceipt.ok, false)
+    assert.equal(failureReceipt.error.code, 'runtime-error')
+    assert.equal(failure.calls.length, 1)
+    const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'plugin-catalog-removed' }) as {
+      data: Array<{ phase: string }>
+    }
+    assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+    assert.deepEqual(failureEntries.map((entry) => entry.input), [expectedLedgerInput])
+    assert.ok(!JSON.stringify(failureLedger.data).includes('fake-pair-code'))
+  }
 })
