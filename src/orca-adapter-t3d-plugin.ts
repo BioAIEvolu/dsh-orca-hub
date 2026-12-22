@@ -52,6 +52,13 @@ export interface PluginDevLoadInput {
   environment?: string
 }
 
+export interface PluginDevReloadInput {
+  dir?: string
+  approve?: string
+  pairingCode?: string
+  environment?: string
+}
+
 export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
   async pluginCatalogAdd(input: PluginCatalogAddInput): Promise<OrcaCall> {
     if (typeof input.source !== 'string' || input.source.trim() === '') {
@@ -183,5 +190,21 @@ export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
     if (input.approve !== undefined) flags.push('--approve', input.approve)
     flags.push(...this.remoteTargetFlags(input))
     return this.call('plugin-dev-load', flags)
+  }
+
+  async pluginDevReload(input: PluginDevReloadInput): Promise<OrcaCall> {
+    for (const [key, value] of Object.entries({
+      dir: input.dir, approve: input.approve,
+      pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `plugin-dev-reload ${key} must be a non-empty string when provided`)
+      }
+    }
+
+    const flags = ['reload', ...(input.dir !== undefined ? [input.dir] : [])]
+    if (input.approve !== undefined) flags.push('--approve', input.approve)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('plugin-dev-reload', flags)
   }
 }

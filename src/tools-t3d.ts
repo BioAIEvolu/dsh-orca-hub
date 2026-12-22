@@ -180,6 +180,16 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.pluginDevLoad(input) }
     }
+    case 'plugin-dev-reload': {
+      if (args.confirm !== true) return fail('invalid-argument', 'plugin dev reload reloads development plugins (runs plugin code) — pass confirm:true to proceed')
+      const input = {
+        dir: typedArg<string>(args, 'dir', 'string', action),
+        approve: typedArg<string>(args, 'approve', 'string', action),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.pluginDevReload(input) }
+    }
     default:
       return undefined
   }

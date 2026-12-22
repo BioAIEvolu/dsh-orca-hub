@@ -459,4 +459,5 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'plugin-dev-emit': ['confirm', 'data', 'environment', 'event', 'pairingCode', 'target'],
   'plugin-dev-hook': ['confirm', 'data', 'environment', 'hook', 'pairingCode', 'target'],
   'plugin-dev-load': ['approve', 'confirm', 'dir', 'environment', 'pairingCode'],
+  'plugin-dev-reload': ['approve', 'confirm', 'dir', 'environment', 'pairingCode'],
 }
