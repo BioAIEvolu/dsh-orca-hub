@@ -147,6 +147,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       return { ok: true, action, data: await deps.hub.environmentRm({
         environment: requiredString(args, 'environment'),
       }) }
+    case 'environment-forget':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment forget removes a saved Orca environment without contacting its host (destructive write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'environment-forget is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.environmentForget({
+        environment: requiredString(args, 'environment'),
+      }) }
     case 'environment-rollback':
       if (args.confirm !== true) return fail('invalid-argument', 'environment rollback rolls a managed Orca server back to its previous version (destructive write) — pass confirm:true to proceed')
       if (args.confirmDestructive !== true) return fail('invalid-argument', 'environment-rollback is destructive: pass confirmDestructive:true as well (second confirmation)')

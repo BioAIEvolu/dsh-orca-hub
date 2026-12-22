@@ -402,6 +402,7 @@ export const ORCA_VERBS = {
   'environment-status': { group: 'environment', verb: 'status' },
   'environment-add': { group: 'environment', verb: 'add' },
   'environment-rm': { group: 'environment', verb: 'rm' },
+  'environment-forget': { group: 'environment', verb: 'forget' },
   'environment-rollback': { group: 'environment', verb: 'rollback' },
   'environment-stop': { group: 'environment', verb: 'stop' },
   'environment-cancel-stop': { group: 'environment', verb: 'cancel-stop' },
