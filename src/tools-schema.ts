@@ -75,6 +75,7 @@ export const ORCA_HUB_PARAMETERS = {
   full: { type: 'boolean', description: 'run-current: print the full record Orca returned; skills-get: print the full guide with bundled references (exclusive with reference); browser-snapshot: whole tree, resets the delta baseline (exclusive with delta).' },
   project: { type: 'string', description: 'open: --project <selector> (requires newWindow:true); worktree-create: project id-or-name (alternative to repo); project-setups: filter by project id; project-setup-existing-folder: project id or existing project name (required).' },
   host: { type: 'string', description: 'open: optional --host <selector>; project-setups: filter by host; project-setup-existing-folder: target host (local|ssh:<target-id>|runtime:<environment-id>|bare name) (required).' },
+  targetHost: { type: 'string', description: 'pair-mobile: optional target host selector passed as a positional argument.' },
   surface: { type: 'string', description: 'worktree-create/agent-launch: chat|terminal.' },
   activate: { type: 'boolean', description: 'worktree-create: activate the worktree after create; computer-launch-app: --activate takes the keyboard from the user — only when the user asked.' },
   noParent: { type: 'boolean', description: 'worktree-create: force no parent lineage for unrelated work (mutually exclusive with parentWorktree — a hub-level rule, not from the CLI).' },

@@ -455,6 +455,15 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('pair-devices', this.remoteTargetFlags(input))
   }
 
+  async pairMobile(input: { targetHost?: string; pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    if (input.targetHost !== undefined && (typeof input.targetHost !== 'string' || input.targetHost.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'pair-mobile targetHost must be a non-empty string')
+    }
+    const flags: string[] = input.targetHost === undefined ? [] : [input.targetHost]
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('pair-mobile', flags)
+  }
+
   async pair(input: { mobile?: boolean; relay?: boolean; address?: string; grantDesktopControl?: boolean; rotate?: boolean; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     for (const [name, value] of Object.entries({
       mobile: input.mobile, relay: input.relay, grantDesktopControl: input.grantDesktopControl, rotate: input.rotate,
