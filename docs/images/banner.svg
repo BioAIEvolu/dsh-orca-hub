@@ -10,9 +10,9 @@
   <text x="64" y="110" font-size="60" font-weight="700" fill="#f0f6fc" letter-spacing="1">dsh-orca-hub</text>
   <rect x="66" y="124" width="58" height="5" rx="2.5" fill="#4d6bfe"/>
   <text x="64" y="166" font-size="22" fill="#e6edf3" font-weight="600">DS Bot ⇄ Orca · 多 Agent 编排中枢插件</text>
-  <text x="64" y="195" font-size="15.5" fill="#8b949e">DeepSeek Harness plugin · 322 actions · 1 tool · fail-closed</text>
+  <text x="64" y="195" font-size="15.5" fill="#8b949e">DeepSeek Harness plugin · 399 actions · 1 tool · fail-closed</text>
   <g font-size="14" font-weight="600">
-    <rect x="64" y="226" width="126" height="30" rx="15" fill="#161b22" stroke="#30363d"/><text x="127" y="246" fill="#79c0ff" text-anchor="middle">322 actions</text>
+    <rect x="64" y="226" width="126" height="30" rx="15" fill="#161b22" stroke="#30363d"/><text x="127" y="246" fill="#79c0ff" text-anchor="middle">399 actions</text>
     <rect x="200" y="226" width="132" height="30" rx="15" fill="#161b22" stroke="#30363d"/><text x="266" y="246" fill="#79c0ff" text-anchor="middle">1 tool call</text>
     <rect x="342" y="226" width="168" height="30" rx="15" fill="#161b22" stroke="#30363d"/><text x="426" y="246" fill="#3fb950" text-anchor="middle">isolated worktrees</text>
     <rect x="520" y="226" width="150" height="30" rx="15" fill="#161b22" stroke="#30363d"/><text x="595" y="246" fill="#d29922" text-anchor="middle">human PR gate</text>

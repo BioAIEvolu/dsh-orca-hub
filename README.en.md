@@ -4,7 +4,7 @@
 
 **A DS Bot ⇄ Orca multi-agent orchestration hub for DeepSeek Harness**
 
-One `dsh_orca_hub` tool call connects DS Bot to Orca's runs, tasks, workers, worktrees, decision gates, terminals, browser and desktop automation.
+One `dsh_orca_hub` tool, 399 actions: Orca's runs, tasks, workers, worktrees, decision gates, terminals, browser and desktop automation, inside DS Bot.
 
 [![GitHub stars](https://img.shields.io/github/stars/BioAIEvolu/dsh-orca-hub?style=social)](https://github.com/BioAIEvolu/dsh-orca-hub/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/BioAIEvolu/dsh-orca-hub?style=social)](https://github.com/BioAIEvolu/dsh-orca-hub/network/members)
@@ -25,13 +25,11 @@ One `dsh_orca_hub` tool call connects DS Bot to Orca's runs, tasks, workers, wor
 
 ## Table of Contents
 
-- [What is this](#what-is-this)
-- [Features](#features)
-- [Architecture](#architecture)
-- [Capability map](#capability-map)
-- [Install](#install)
+- [What it does for you](#what-it-does-for-you)
+- [Up and running in three minutes](#up-and-running-in-three-minutes)
+- [One tool, 399 actions](#one-tool-399-actions)
+- [How it works](#how-it-works)
 - [Configuration](#configuration)
-- [Usage](#usage)
 - [Security model](#security-model)
 - [Compatibility](#compatibility)
 - [Build and test from source](#build-and-test-from-source)
@@ -42,116 +40,51 @@ One `dsh_orca_hub` tool call connects DS Bot to Orca's runs, tasks, workers, wor
 - [Acknowledgements](#acknowledgements)
 - [License](#license)
 
-## What is this
+## What it does for you
 
-**dsh-orca-hub** is a DeepSeek Harness (DSH) plugin. It registers one tool, `dsh_orca_hub`, that lets a DS Bot session (or any host that can call DSH tools) coordinate Orca multi-agent work through **one tool**:
+You orchestrate work in DS Bot, but worker execution, isolation, state, and gates live in different places. dsh-orca-hub brings them into one tool: **DS Bot thinks, Orca runs.**
 
-- create and bind a **Run**, split **Tasks**, and start Codex / Claude Code / Kimi Code / DSH workers on isolated **worktrees**;
-- inspect worker status and output, stop and release workers;
-- create and resolve **decision gates** that wait for a human decision;
-- read and write Orca terminals, agent sessions, repos and projects;
-- use the same entry point for Orca's Linear, Jira, Google (Gmail / Calendar / Drive / Docs / Sheets / Contacts), Slack, Android Emulator, embedded browser and desktop automation capabilities.
+### Split work across agents, each in a clean worktree
 
-**One orchestrator**: DS Bot plans and coordinates; Orca only executes, isolates, tracks state and gates. The plugin never creates a second bot, memory or scheduling brain, and never enables Orca's native bot auto-dispatch.
-
-## Features
-
-| Feature | Description |
-|---|---|
-| **One tool, 368 actions** | A single `dsh_orca_hub` entry covers orchestration, terminals, worktrees, agents, repos, Linear, Jira, Google, Slack, Emulator, browser and desktop automation |
-| **Isolated execution** | Workers run on Orca-managed worktrees, keeping the main workspace clean |
-| **Decision gates** | `gate-create` / `gate-resolve` let a human decide at key points; PRs always need human approval |
-| **Fail-closed** | Only copies ids returned by Orca `--json`; non-zero exit, empty stdout, non-JSON or `ok:false` becomes a structured error |
-| **Confirm gate and ledger** | Destructive actions require `confirm:true`; writes are recorded in a ledger for audit |
-| **Single adapter** | All `orca` CLI calls go through one adapter: `shell:false`, `--json` on every call, `--from` only on sender verbs, `no-sender` fail-closed |
-| **Message return (optional)** | `messageReturn` is off by default; when enabled, undelivered results stay in a ledger |
-| **Native DSH** | Registered via `ctx.tools.register`, visible to DS Bot sessions and other DSH tool callers |
-
-## Architecture
+Create a Run, split it into Tasks, and start Codex / Claude Code / Kimi Code / DSH workers on isolated worktrees. Every worker works in its own worktree, so your main workspace stays clean. Check their status and output anytime, or stop and release them.
 
 ![Architecture](docs/images/architecture.svg)
 
-- **DS Bot (single orchestrator)**: only issues `dsh_orca_hub` calls, never touches the Orca CLI directly.
-- **dsh-orca-hub**: action routing, parameter validation, `confirm:true` gate, ledger, one `OrcaAdapter` (the only spawn point).
-- **Orca execution surface**: Run / Task / Dispatch / Gate / Worktree / Terminal / Agent sessions / Event Log, plus Linear, Jira, Google, Slack, embedded browser and desktop automation.
-- **Workers**: Codex / Claude Code / Kimi Code / DSH agents running on isolated worktrees.
+### Let a human decide at key points, not the agent
 
-## Capability map
+Decision gates let you step in at key moments: a worker finished — merge it or not? Open this PR or not? `gate-create` creates a gate, `gate-resolve` settles it. PRs always need human approval — the plugin never writes to GitHub: no pushes, no PR creation or merging.
+
+### One entry point for everything Orca can do
+
+Beyond orchestration, the same `dsh_orca_hub` tool gives you Orca's terminals, agent sessions, repos and projects, plus Linear, Jira, Google (Gmail / Calendar / Drive / Docs / Sheets / Contacts), Slack, Android Emulator, the embedded browser, and desktop automation. 399 actions, one entry point.
 
 ![Capability map](docs/images/capabilities.svg)
 
-| Group | Count | Representative actions |
-|---|---:|---|
-| Orchestration core | 35 | `status` · `run-create` · `task-create` · `task-list` · `worker-start` · `worker-show` · `worker-wait` · `gate-create` · `gate-resolve` · `send` · `check` · `dispatch` · `approve` |
-| Worktree | 8 | `worktree-list` · `worktree-create` · `worktree-show` · `worktree-rm` · `worktree-ps` · `worktree-activate` · `worktree-current` · `worktree-set` |
-| Terminal | 12 | `terminal-list` · `terminal-create` · `terminal-read` · `terminal-send` · `terminal-wait` · `terminal-close` · `terminal-split` · `terminal-rename` |
-| Agent sessions | 13 | `agent-installed` · `agent-models` · `agent-launch` · `agent-list` · `agent-show` · `agent-read` · `agent-send` · `agent-wait` · `agent-hooks-*` |
-| Repo / project / file | 18 | `repo-list` · `repo-show` · `repo-add` · `project-list` · `project-setup-*` · `file-diff` · `file-open` |
-| Read-only / platform | 73 | `bot-*` · `automations-*` · `artifacts-list` · `account-list` · `auth-status` · `skills-*` · `vm-env-doctor` · `plugin-list` · `plugin-inspect` |
-| Linear | 33 | `linear-issue` · `linear-list` · `linear-search` · `linear-create` · `linear-save-issue` · `linear-comment-*` · `linear-relation-*` |
-| Jira | 21 | `jira-issue` · `jira-list` · `jira-search` · `jira-create` · `jira-status-set` · `jira-comment-*` |
-| Google | 35 | `gmail-*` · `google-*` · `calendar-*` · `contacts-find` · `drive-*` · `docs-*` · `sheets-*` |
-| Slack | 12 | `slack-post` · `slack-read` · `slack-find` · `slack-list` · `slack-edit` · `slack-react` · `slack-scheduled` |
-| Android Emulator | 16 | `emulator-devices` · `emulator-launch` · `emulator-ax` · `emulator-tap` · `emulator-type` · `emulator-logcat` |
-| Embedded browser | 63 | `browser-get` · `browser-snapshot` · `browser-screenshot` · `browser-click` · `browser-type` · `browser-tab-*` |
-| Desktop automation | 15 | `computer-get` · `computer-click` · `computer-type` · `computer-key` · `computer-wait` |
-| Other | 14 | `return-pending` · `window-list` · `diagnostics-memory` · `mcp-list` · `ports` · `host-list` · `serve-service-status` · `profile-state-exports` · `cookie-sources` |
+### On failure it stops instead of pretending success
 
-> The complete parameter table is defined by `src/tools-action-keys.ts` and the tool description. Unknown parameters are explicitly rejected (`<action> does not read: …`), never silently dropped.
+It only copies ids returned by Orca `--json` — never invents them. Non-zero exit, empty stdout, non-JSON output, or `ok:false` all raise a structured error. Destructive actions require `confirm:true`; write actions are recorded in a ledger you can audit. Message return is off by default: no child process, no ledger file when disabled.
 
-## Install
+## Up and running in three minutes
 
-**Prerequisites**
+**Prerequisites**: [Orca](https://github.com/BioAIEvolu/orca) installed and running (`orca` CLI on PATH, or set `ORCA_CLI_PATH`); DSH `0.2.2-rc.5+`.
 
-- [Orca](https://github.com/BioAIEvolu/orca) is installed and running (`orca` CLI on PATH, or set `ORCA_CLI_PATH`);
-- DeepSeek Harness `0.2.2-rc.5+` (verified on `0.2.2-rc.5`).
+**Install** (pick one):
 
-**Option 1 · Plugin marketplace (dshmarket)**
+| Method | Command / where |
+|---|---|
+| Plugin market | DSH Settings → Plugins → Market, search `dsh-orca-hub` |
+| GitHub | `dsh plugin --profile desktop add github:BioAIEvolu/dsh-orca-hub` |
+| npm | `dsh plugin --profile desktop add dsh-orca-hub` |
 
-Open DSH Settings → Plugins → Marketplace and search for `dsh-orca-hub` (available after listing).
+Restart DSH Desktop after installing; the `dsh_orca_hub` tool appears in your session.
 
-**Option 2 · CLI (GitHub)**
-
-```sh
-dsh plugin --profile desktop add github:BioAIEvolu/dsh-orca-hub
-```
-
-**Option 3 · CLI (npm, after release)**
-
-```sh
-dsh plugin --profile desktop add dsh-orca-hub
-```
-
-Restart DSH Desktop after installing. The `dsh_orca_hub` tool becomes available to your session; disable the plugin on the Plugins page to remove it.
-
-## Configuration
-
-Plugin config (also available through environment variables):
-
-| Option | Env | Default | Description |
-|---|---|---|---|
-| `binary` | `ORCA_CLI_PATH` | auto | Orca CLI path (source dir / PATH / Windows default install) |
-| `from` | `ORCA_TERMINAL_HANDLE` | auto | Coordinator terminal handle used as `--from` for sender verbs |
-| `autoSender` | — | `true` | When `from` is missing, reuse or create a coordinator terminal titled `DS Bot Orca Hub` on the first sender verb; `false` rejects with `no-sender` |
-| `cwd` | `ORCA_CWD` | process cwd | Working directory for the Orca CLI; selector verbs without `runId` resolve the workspace through it |
-| `agent` | — | — | Default agent id for `worker-start` |
-| `setup` | — | — | `run \| skip \| inherit` |
-| `timeoutMs` | — | `120000` | Hard timeout for one Orca CLI call |
-| `dryRun` | — | `false` | Record argv without spawning |
-| `statePath` | `ORCA_HUB_STATE_PATH` | `~/.dsh/orca-hub/state.json` | Durable run-binding store; `null` = memory-only |
-| `journalMax` | — | `200` | Ledger ring size |
-| `onEvent` / `onLedger` | — | — | Callbacks fired after a successful Orca call (event / ledger) |
-| `messageReturn.enabled` | — | `false` | Master switch for the message-return watcher (off by default, no child process) |
-
-`messageReturn` also accepts `runs`, `onDelivery`, `onReturnState`, `ledgerFilePath` and `watcher`; see `src/index.ts`.
-
-## Usage
-
-Every capability is reached through the single `dsh_orca_hub` tool, with `action` selecting the operation:
+**First call**:
 
 ```json
-{ "action": "run-create", "objective": "Add regression tests for the login page" }
+{ "action": "run-create", "objective": "Complete the login page regression tests" }
 ```
+
+It returns `{ "ok": true, "action": "run-create", "data": { … } }`. Take the runId, split a task, start a worker:
 
 ```json
 { "action": "task-create", "runId": "<runId>", "title": "Add tests", "spec": "…" }
@@ -161,13 +94,30 @@ Every capability is reached through the single `dsh_orca_hub` tool, with `action
 { "action": "worker-start", "taskId": "<taskId>", "agent": "codex", "worktree": "new-top-level" }
 ```
 
-```json
-{ "action": "worker-show", "dispatchId": "<dispatchId>" }
-```
+![A typical loop](docs/images/workflow.svg)
 
-Results are always `{ "ok": true, "action": "…", "data": { … } }` or `{ "ok": false, "error": { "code": "…", "message": "…" } }`.
+## One tool, 399 actions
 
-![Typical loop](docs/images/workflow.svg)
+Everything goes through `dsh_orca_hub` with an `action` parameter. Responses are always `{ "ok": true, … }` or `{ "ok": false, "error": { … } }`.
+
+| Group | Count | Representative actions |
+|---|---:|---|
+| Orchestration core | 35 | `status` · `run-create` · `task-create` · `worker-start` · `worker-show` · `worker-wait` · `gate-create` · `gate-resolve` · `send` · `check` · `dispatch` · `approve` |
+| Worktree | 8 | `worktree-list` · `worktree-create` · `worktree-show` · `worktree-rm` · `worktree-activate` · `worktree-current` · `worktree-set` |
+| Terminal | 12 | `terminal-list` · `terminal-create` · `terminal-read` · `terminal-send` · `terminal-wait` · `terminal-close` · `terminal-split` · `terminal-rename` |
+| Agent sessions | 13 | `agent-installed` · `agent-models` · `agent-launch` · `agent-list` · `agent-show` · `agent-read` · `agent-send` · `agent-wait` · `agent-hooks-*` |
+| Repo / project / file | 18 | `repo-list` · `repo-show` · `repo-add` · `project-list` · `project-setup-*` · `file-diff` · `file-open` |
+| Platform / system tools | 99 | `bot-*` · `automations-*` · `artifacts-*` · `account-*` · `auth-*` · `skills-*` · `plugin-*` · `cookie-*` · `storage-*` |
+| Linear | 34 | `linear-issue` · `linear-list` · `linear-search` · `linear-create` · `linear-save-issue` · `linear-comment-*` · `linear-relation-*` |
+| Jira | 21 | `jira-issue` · `jira-list` · `jira-search` · `jira-create` · `jira-status-set` · `jira-comment-*` |
+| Google | 39 | `gmail-*` · `google-*` · `calendar-*` · `contacts-find` · `drive-*` · `docs-*` · `sheets-*` |
+| Slack | 12 | `slack-post` · `slack-read` · `slack-find` · `slack-list` · `slack-edit` · `slack-react` · `slack-scheduled` |
+| Android Emulator | 16 | `emulator-devices` · `emulator-launch` · `emulator-ax` · `emulator-tap` · `emulator-type` · `emulator-logcat` |
+| Embedded browser | 63 | `browser-get` · `browser-snapshot` · `browser-screenshot` · `browser-click` · `browser-type` · `browser-tab-*` |
+| Desktop automation | 15 | `computer-get` · `computer-click` · `computer-type` · `computer-key` · `computer-wait` |
+| Other | 14 | `return-pending` · `window-list` · `diagnostics-memory` · `mcp-list` · `ports` · `host-list` · `cookie-sources` |
+
+> Full parameter tables live in `src/tools-action-keys.ts` and the tool description; unknown parameters are explicitly rejected (`<action> does not read: …`), never silently dropped.
 
 **Common actions**
 
@@ -177,20 +127,50 @@ Results are always `{ "ok": true, "action": "…", "data": { … } }` or `{ "ok"
 - Collaboration: `send` · `reply` · `ask` · `check` · `deny` · `dispatch` · `dispatch-show` · `brief`
 - Terminals: `terminal-list` · `terminal-create` · `terminal-read` · `terminal-send` · `terminal-wait`
 - Ledger: `run-bindings` · `ledger-list` · `return-pending`
-- Probe: `status` · `agent-context` · `search`
+- Probes: `status` · `agent-context` · `search`
 
-**Waiting actions** (`ask` / `check` / `terminal-wait`) can block up to ~10.5 minutes; lower `timeoutMs` to get the turn back sooner.
-**Selector actions** (`gate-list` / `task-list` / `inbox`, …) without `runId` resolve the workspace from `cwd` / `ORCA_CWD`; `selector_ambiguous` returns actionable guidance.
+**Waiting actions** (`ask` / `check` / `terminal-wait`) can block for up to ~10.5 minutes; lower `timeoutMs` to shorten.
+**Selector actions** (`gate-list` / `task-list` / `inbox`, etc.) resolve the workspace via `cwd` / `ORCA_CWD` when `runId` is absent; `selector_ambiguous` returns actionable guidance.
+
+## How it works
+
+- **DS Bot (single orchestrator)**: only makes `dsh_orca_hub` calls, never touches the Orca CLI directly.
+- **dsh-orca-hub**: action routing, parameter validation, `confirm:true` gate, ledger, single `OrcaAdapter` (the only spawn exit).
+- **Orca execution surface**: Run / Task / Dispatch / Gate / Worktree / Terminal / Agent sessions / Event Log, plus Linear, Jira, Google, Slack, embedded browser, desktop automation, and more.
+- **Workers**: Codex / Claude Code / Kimi Code / DSH agents running in isolated worktrees.
+
+**Single hub**: DS Bot orchestrates; Orca only executes, isolates, tracks state, and gates. The plugin never creates a second set of Bots, memory, or scheduling hub, and never enables Orca's native bot auto-dispatch.
+
+## Configuration
+
+Plugin `apply(ctx, config)` options (also available as same-name environment variables):
+
+| Option | Env var | Default | Description |
+|---|---|---|---|
+| `binary` | `ORCA_CLI_PATH` | auto-resolved | Orca CLI path (source dir / PATH / Windows default install) |
+| `from` | `ORCA_TERMINAL_HANDLE` | auto | Coordinator terminal handle; `--from` for sender actions |
+| `autoSender` | — | `true` | When `from` is missing, the first sender action reuses/creates a coordinator terminal titled `DS Bot Orca Hub`; `false` rejects with `no-sender` |
+| `cwd` | `ORCA_CWD` | process cwd | Working directory passed to Orca CLI; selector actions without `runId` resolve the workspace from it |
+| `agent` | — | — | Default agent id for `worker-start` |
+| `setup` | — | — | `run \| skip \| inherit` |
+| `timeoutMs` | — | `120000` | Per-call Orca CLI timeout |
+| `dryRun` | — | `false` | Record argv only, no spawn |
+| `statePath` | `ORCA_HUB_STATE_PATH` | `~/.dsh/orca-hub/state.json` | Run-binding persistence path; `null` means memory only |
+| `journalMax` | — | `200` | Ledger ring-buffer size |
+| `onEvent` / `onLedger` | — | — | Callbacks after successful Orca calls (event / ledger) |
+| `messageReturn.enabled` | — | `false` | Message-return watcher switch (off by default, no child process) |
+
+`messageReturn` also supports `runs`, `onDelivery`, `onReturnState`, `ledgerFilePath`, `watcher`, and more — see `src/index.ts`.
 
 ## Security model
 
-- **Never invents ids**: copies ids returned by Orca `--json`; non-zero exit, empty stdout, non-JSON or `ok:false` becomes a structured error.
-- **Single exit**: all `orca` calls go through one adapter with `shell:false`; `--from` is only added to verbs that need an identity.
-- **Destructive actions need confirmation**: `reset`, `worktree-rm --force`, `terminal-close --all`, `project-setup-delete --force`, `slack-check --join` and others require `confirm:true`; writes are recorded in the ledger.
-- **Waiting has caps**: `worker-wait` up to 300000 ms; `ask` / `check` / `terminal-wait` up to 600000 ms (spawn gets an extra 30 s grace).
-- **No GitHub writes**: the plugin never pushes, creates/updates/merges PRs; PRs need human approval (human PR gate).
-- **Dialog actions carry risk**: `browser-dialog-accept` / `computer` dialog-answer actions confirm the current dialog on the caller's behalf; `confirm:true` only prevents unauthorized action, it cannot judge whether the dialog should be confirmed — read the dialog first.
-- **Message return is off by default**: when `messageReturn` is disabled, no child process is spawned and no ledger file is written.
+- **Never invents ids**: only copies ids returned by Orca `--json`; non-zero exit, empty stdout, non-JSON, `ok:false` all raise structured errors.
+- **Single exit**: every `orca` call goes through one adapter with `shell:false`; sender `--from` is added only on verbs that need identity.
+- **Destructive actions need confirmation**: `reset`, `worktree-rm --force`, `terminal-close --all`, `project-setup-delete --force`, `slack-check --join`, etc. require `confirm:true`; write actions are ledgered.
+- **Waiting actions are capped**: `worker-wait` up to 300000ms; `ask` / `check` / `terminal-wait` up to 600000ms (plus 30s spawn grace).
+- **No GitHub writes**: the plugin never pushes, creates, updates, or merges PRs; PRs always need human approval.
+- **Dialog actions carry risk**: `browser-dialog-accept` / `computer` dialog answers confirm the current dialog on your behalf — `confirm:true` only prevents unauthorized action, it cannot judge whether the dialog should be confirmed. Read the dialog content first.
+- **Message return off by default**: no child process, no ledger file when disabled.
 
 ## Compatibility
 
@@ -211,21 +191,21 @@ npm run lint
 
 - `typecheck`: TypeScript strict.
 - `build`: bundles `lib/index.mjs`.
-- `test`: adapter, JSON envelope parsing, sender/verb rules, fail-closed, hub events, DSH apply, state machine, bundle smoke; `test/live-*.test.ts` is skipped by default and only runs with `ORCA_LIVE_TEST=1` and an **isolated** Orca headless runtime.
-- `lint`: newline/tab/trailing-space/line-budget/unknown-verb/forbidden-write checks.
+- `test`: adapter, JSON envelope parsing, sender/verb rules, fail-closed, Hub events, DSH apply, state machine, bundle smoke; `test/live-*.test.ts` is skipped by default and only runs against an **isolated** Orca headless runtime when `ORCA_LIVE_TEST=1` and friends are set.
+- `lint`: line endings / tabs / trailing spaces / line budgets / unknown verbs / forbidden external-write patterns.
 
 ## Contributing
 
-If this plugin helps you, a Star ⭐ is always appreciated; fork it to build your own changes, report bugs and ideas in [Issues](https://github.com/BioAIEvolu/dsh-orca-hub/issues), and pull requests are welcome via [PRs](https://github.com/BioAIEvolu/dsh-orca-hub/pulls). Before submitting:
+If this plugin helps you, a Star ⭐ is welcome. Fork it to change anything, open an [Issue](https://github.com/BioAIEvolu/dsh-orca-hub/issues) for bugs and feature ideas, and send a [PR](https://github.com/BioAIEvolu/dsh-orca-hub/pulls) when it's ready. Before submitting:
 
 1. Run `npm run typecheck && npm test && npm run lint`;
-2. Describe the purpose and impact; new actions must update the parameter table and tests;
-3. Never commit tokens, keys, personal paths or private session content.
+2. Explain the goal and blast radius; new actions should come with parameter tables and tests;
+3. Never commit tokens, secrets, personal paths, or private session content.
 
 ## Community and feedback
 
-- **Bugs and feature requests**: [GitHub Issues](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
-- **Questions and discussions**: [GitHub Discussions](https://github.com/BioAIEvolu/dsh-orca-hub/discussions)
+- **Bugs and feature ideas**: [GitHub Issues](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
+- **Intro and discussion**: [Show & Tell on the Orca repo](https://github.com/stablyai/orca/discussions/75211)
 
 ## Links
 
@@ -235,16 +215,16 @@ If this plugin helps you, a Star ⭐ is always appreciated; fork it to build you
 
 ## Disclaimer
 
-- This plugin wraps the Orca CLI: workers, terminal commands, browser/desktop/emulator actions and third-party service calls (Linear, Jira, Google, Slack, …) are executed at the caller's responsibility.
-- `confirm:true` does not make a destructive action safe; confirm only after you understand the parameters.
-- Check the authorization scope, billing and data-compliance requirements of third-party services yourself.
-- The project is provided "as is" under the MIT license, without warranties of any kind.
+- This plugin wraps the Orca CLI: the side effects of the workers it runs, terminal commands, browser/desktop/emulator operations, and third-party services (Linear, Jira, Google, Slack, etc.) are **the caller's responsibility**.
+- `confirm:true` on a destructive action does not make it safe; understand the parameters before confirming.
+- Check the authorization scope, billing, and data-compliance requirements of third-party services before use.
+- Provided "as is" under the MIT license, without any express or implied warranty.
 
 ## Acknowledgements
 
-- Thanks to [Orca](https://github.com/BioAIEvolu/orca) for multi-agent orchestration and isolated execution.
-- Thanks to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) for the plugin runtime and tool registration.
-- Thanks to everyone who files issues, PRs and feedback.
+- [Orca](https://github.com/BioAIEvolu/orca) for multi-agent orchestration and isolated execution.
+- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) for the plugin runtime and tool registration.
+- Everyone who opened an issue, sent a PR, or shared feedback.
 
 ## License
 

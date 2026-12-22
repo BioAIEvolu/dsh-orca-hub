@@ -29,8 +29,8 @@
         "zh": "Orca Hub"
       },
       "description": {
-        "en": "DS Bot hub plugin for Orca: coordinate Orca runs, tasks, workers, worktrees and multi-agent work through one dsh_orca_hub tool.",
-        "zh": "DS Bot 的 Orca 编排中枢插件：通过一个 dsh_orca_hub 工具协调 Run、任务、Worker、Worktree 与多 Agent 工作。"
+        "en": "Orca multi-agent orchestration hub for DS Bot and DeepSeek Harness: one dsh_orca_hub tool, 399 actions — runs, tasks, workers, worktrees, decision gates, terminals, browser & desktop automation.",
+        "zh": "DS Bot 的 Orca 多 Agent 编排中枢：一个 dsh_orca_hub 工具，399 个动作，Run、Task、Worker、Worktree、决策闸、终端、浏览器与桌面自动化。"
       },
       "homepage": "https://github.com/BioAIEvolu/dsh-orca-hub#readme",
       "repository": {
@@ -42,15 +42,33 @@
           "orca",
           "multi-agent",
           "orchestration",
+          "agent-orchestration",
           "worktree",
           "codex",
           "claude-code",
-          "kimi",
+          "kimi-code",
+          "worker",
+          "decision-gate",
+          "terminal",
+          "browser-automation",
+          "desktop-automation",
           "ds-bot",
-          "agent-orchestration"
+          "dsh",
+          "dsh-plugin"
         ]
       },
       "versions": [
+        {
+          "version": "0.2.0",
+          "publishTimestamp": 0,
+          "source": {
+            "type": "npm",
+            "registry": "https://registry.npmjs.org/"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.2 <0.4.0-0"
+          }
+        },
         {
           "version": "0.1.6",
           "publishTimestamp": 1797838805,

@@ -4,7 +4,7 @@
 
 **DS Bot ⇄ Orca 多 Agent 编排中枢 · DeepSeek Harness 插件**
 
-用一个 `dsh_orca_hub` 工具调用，把 Orca 的 Run / Task / Worker / Worktree / 决策闸 / 终端 / 浏览器 / 桌面自动化接到 DS Bot。
+一个 `dsh_orca_hub` 工具，399 个动作：把 Orca 的 Run / Task / Worker / Worktree / 决策闸 / 终端 / 浏览器 / 桌面自动化接进 DS Bot。
 
 [![GitHub stars](https://img.shields.io/github/stars/BioAIEvolu/dsh-orca-hub?style=social)](https://github.com/BioAIEvolu/dsh-orca-hub/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/BioAIEvolu/dsh-orca-hub?style=social)](https://github.com/BioAIEvolu/dsh-orca-hub/network/members)
@@ -25,13 +25,11 @@
 
 ## 目录
 
-- [这是什么](#这是什么)
-- [功能特性](#功能特性)
-- [架构](#架构)
-- [能力地图](#能力地图)
-- [安装](#安装)
+- [它能帮你做什么](#它能帮你做什么)
+- [三分钟跑起来](#三分钟跑起来)
+- [一个工具，399 个动作](#一个工具399-个动作)
+- [它是怎么工作的](#它是怎么工作的)
 - [配置](#配置)
-- [使用](#使用)
 - [安全模型](#安全模型)
 - [兼容性](#兼容性)
 - [从源码构建与测试](#从源码构建与测试)
@@ -42,87 +40,108 @@
 - [致谢](#致谢)
 - [License](#license)
 
-## 这是什么
+---
 
-**dsh-orca-hub** 是一个 DeepSeek Harness（DSH）插件。它向 DSH 注册一个工具 `dsh_orca_hub`，让 DS Bot 会话（或任何能调用 DSH 工具的宿主）通过**一个工具**协调 Orca 的多 Agent 编排：
+## 它能帮你做什么
 
-- 创建并绑定 **Run**、拆分 **Task**、在独立 **Worktree** 上启动 Codex / Claude Code / Kimi Code / DSH Worker；
-- 查看 Worker 的状态与输出、停止与释放 Worker；
-- 创建和处置**决策闸（decision gate）**，等待人工拍板；
-- 读写 Orca 的终端、Agent 会话、仓库与项目；
-- 通过同一入口使用 Orca 已支持的 Linear、Jira、Google（Gmail / Calendar / Drive / Docs / Sheets / Contacts）、Slack、Android Emulator、内嵌浏览器与桌面自动化能力。
+你在用 DS Bot 编排工作，worker 的执行、隔离、状态、闸门却散在各处。dsh-orca-hub 把这些收进一个工具：**DS Bot 负责想，Orca 负责跑。**
 
-**单一中枢**：DS Bot 负责编排，Orca 只负责执行 / 隔离 / 状态 / 闸门。插件不会创建第二套 Bot、记忆或调度中枢，也不会启用 Orca 原生 Bots 的自动分派。
+### 把任务拆给多个 agent，各自在干净的 worktree 里跑
 
-## 功能特性
-
-| 能力 | 说明 |
-|---|---|
-| **一个工具，368 个 action** | `dsh_orca_hub` 一个入口覆盖编排、终端、Worktree、Agent、仓库、Linear、Jira、Google、Slack、Emulator、浏览器与桌面自动化 |
-| **隔离执行** | Worker 在 Orca 管理的独立 Worktree 上运行，主工作区不被污染 |
-| **决策闸** | `gate-create` / `gate-resolve` 让人工在关键节点拍板；PR 必须经人批准 |
-| **Fail-closed** | 只复制 Orca `--json` 返回的 id，不发明 id；非零退出、空 stdout、非 JSON、`ok:false` 一律抛结构化错误 |
-| **确认闸与账本** | 破坏性动作要求 `confirm:true`；写动作记 ledger，可审计 |
-| **单一适配器** | 所有 `orca` CLI 调用只经过一个适配器：`shell:false`、每步 `--json`、发送者 `--from` 只加在需要身份的动词上，缺失即 `no-sender` 失败关闭 |
-| **消息回流（可选）** | `messageReturn` 默认关闭；开启后按账本追踪未投递的交付，不丢消息 |
-| **DSH 原生** | 通过 `ctx.tools.register` 注册，DS Bot 会话与其他 DSH 工具调用方同样可见 |
-
-## 架构
+创建一个 Run，拆成 Task，在独立 Worktree 上启动 Codex / Claude Code / Kimi Code / DSH Worker。每个 worker 在自己的 worktree 里干活，主工作区不被污染。你可以随时查看它们的状态和输出，也可以停掉或释放。
 
 ![架构](docs/images/architecture.svg)
+
+### 关键节点让人拍板，而不是让 agent 自己决定
+
+决策闸（decision gate）让你在关键节点介入：worker 做完了，要不要合并？这个 PR 要不要开？`gate-create` 创建闸门，`gate-resolve` 处置它。PR 必须经人批准——插件不做 GitHub 写操作，不 push、不创建或合并 PR。
+
+### 一个入口，用遍 Orca 的所有能力
+
+除了编排，还能通过同一个 `dsh_orca_hub` 工具用 Orca 的终端、Agent 会话、仓库与项目，以及 Linear、Jira、Google（Gmail / Calendar / Drive / Docs / Sheets / Contacts）、Slack、Android Emulator、内嵌浏览器和桌面自动化。399 个动作，一个入口。
+
+![能力地图](docs/images/capabilities.svg)
+
+### 出错时它选择停下，而不是假装成功
+
+只复制 Orca `--json` 返回的 id，不发明 id。非零退出、空 stdout、非 JSON、`ok:false` 一律抛结构化错误。破坏性动作要求 `confirm:true`，写动作记 ledger，可审计。默认不启用消息回流，关闭时不产生子进程、不写账本文件。
+
+## 三分钟跑起来
+
+**前置条件**：已安装并运行 [Orca](https://github.com/BioAIEvolu/orca)（`orca` CLI 在 PATH 中，或用 `ORCA_CLI_PATH` 指定）；DSH `0.2.2-rc.5+`。
+
+**安装**（三选一）：
+
+| 方式 | 命令 / 入口 |
+|---|---|
+| 插件市场 | DSH 设置 → 插件 → 市场，搜索 `dsh-orca-hub` |
+| GitHub | `dsh plugin --profile desktop add github:BioAIEvolu/dsh-orca-hub` |
+| npm | `dsh plugin --profile desktop add dsh-orca-hub` |
+
+安装后重启 DSH Desktop，会话里即可看到 `dsh_orca_hub` 工具。
+
+**第一次调用**：
+
+```json
+{ "action": "run-create", "objective": "把登录页的回归测试补全" }
+```
+
+返回 `{ "ok": true, "action": "run-create", "data": { … } }`，拿到 runId 后拆 task、起 worker：
+
+```json
+{ "action": "task-create", "runId": "<runId>", "title": "补测试", "spec": "…" }
+```
+
+```json
+{ "action": "worker-start", "taskId": "<taskId>", "agent": "codex", "worktree": "new-top-level" }
+```
+
+![典型闭环](docs/images/workflow.svg)
+
+## 一个工具，399 个动作
+
+所有能力都通过 `dsh_orca_hub` 调用，参数用 `action` 选择。返回统一为 `{ "ok": true, … }` 或 `{ "ok": false, "error": { … } }`。
+
+| 组 | 数量 | 代表 action |
+|---|---:|---|
+| 编排核心 | 35 | `status` · `run-create` · `task-create` · `worker-start` · `worker-show` · `worker-wait` · `gate-create` · `gate-resolve` · `send` · `check` · `dispatch` · `approve` |
+| Worktree | 8 | `worktree-list` · `worktree-create` · `worktree-show` · `worktree-rm` · `worktree-activate` · `worktree-current` · `worktree-set` |
+| Terminal | 12 | `terminal-list` · `terminal-create` · `terminal-read` · `terminal-send` · `terminal-wait` · `terminal-close` · `terminal-split` · `terminal-rename` |
+| Agent 会话 | 13 | `agent-installed` · `agent-models` · `agent-launch` · `agent-list` · `agent-show` · `agent-read` · `agent-send` · `agent-wait` · `agent-hooks-*` |
+| 仓库 / 项目 / 文件 | 18 | `repo-list` · `repo-show` · `repo-add` · `project-list` · `project-setup-*` · `file-diff` · `file-open` |
+| 平台 / 系统工具 | 99 | `bot-*` · `automations-*` · `artifacts-*` · `account-*` · `auth-*` · `skills-*` · `plugin-*` · `cookie-*` · `storage-*` |
+| Linear | 34 | `linear-issue` · `linear-list` · `linear-search` · `linear-create` · `linear-save-issue` · `linear-comment-*` · `linear-relation-*` |
+| Jira | 21 | `jira-issue` · `jira-list` · `jira-search` · `jira-create` · `jira-status-set` · `jira-comment-*` |
+| Google 系 | 39 | `gmail-*` · `google-*` · `calendar-*` · `contacts-find` · `drive-*` · `docs-*` · `sheets-*` |
+| Slack | 12 | `slack-post` · `slack-read` · `slack-find` · `slack-list` · `slack-edit` · `slack-react` · `slack-scheduled` |
+| Android Emulator | 16 | `emulator-devices` · `emulator-launch` · `emulator-ax` · `emulator-tap` · `emulator-type` · `emulator-logcat` |
+| 内嵌浏览器自动化 | 63 | `browser-get` · `browser-snapshot` · `browser-screenshot` · `browser-click` · `browser-type` · `browser-tab-*` |
+| 桌面自动化 | 15 | `computer-get` · `computer-click` · `computer-type` · `computer-key` · `computer-wait` |
+| 其它 | 14 | `return-pending` · `window-list` · `diagnostics-memory` · `mcp-list` · `ports` · `host-list` · `cookie-sources` |
+
+> 完整参数表由 `src/tools-action-keys.ts` 与工具描述定义；未知参数会被显式拒绝（`<action> does not read: …`），不会静默丢弃。
+
+**常见动作**
+
+- 编排：`status` · `run-create` · `run-show` · `run-list` · `run-use` · `run-bindings` · `task-create` · `task-list` · `task-update`
+- Worker：`worker-start` · `worker-show` · `worker-read` · `worker-wait` · `worker-stop` · `worker-release`
+- 决策：`gate-create` · `gate-resolve` · `gate-list` · `inbox` · `approve`
+- 协作：`send` · `reply` · `ask` · `check` · `deny` · `dispatch` · `dispatch-show` · `brief`
+- 终端：`terminal-list` · `terminal-create` · `terminal-read` · `terminal-send` · `terminal-wait`
+- 账本：`run-bindings` · `ledger-list` · `return-pending`
+- 探测：`status` · `agent-context` · `search`
+
+**等待类动作**（`ask` / `check` / `terminal-wait`）最长可阻塞约 10.5 分钟；用 `timeoutMs` 可以调小。
+**选择器动作**（`gate-list` / `task-list` / `inbox` 等）缺 `runId` 时依赖 `cwd` / `ORCA_CWD` 解析工作区；`selector_ambiguous` 会返回可操作提示。
+
+## 它是怎么工作的
 
 - **DS Bot（单一协调者）**：只发起 `dsh_orca_hub` 调用，不直接碰 Orca CLI。
 - **dsh-orca-hub**：动作路由、参数校验、`confirm:true` 闸、ledger、单一 `OrcaAdapter`（唯一 spawn 出口）。
 - **Orca 执行面**：Run / Task / Dispatch / Gate / Worktree / Terminal / Agent 会话 / Event Log，以及 Linear、Jira、Google、Slack、内嵌浏览器、桌面自动化等扩展能力。
 - **Worker**：在隔离 Worktree 中运行的 Codex / Claude Code / Kimi Code / DSH 等 agent。
 
-## 能力地图
-
-![能力地图](docs/images/capabilities.svg)
-
-| 组 | 数量 | 代表 action |
-|---|---:|---|
-| 编排核心 | 35 | `status` · `run-create` · `task-create` · `task-list` · `worker-start` · `worker-show` · `worker-wait` · `gate-create` · `gate-resolve` · `send` · `check` · `dispatch` · `approve` |
-| Worktree | 8 | `worktree-list` · `worktree-create` · `worktree-show` · `worktree-rm` · `worktree-ps` · `worktree-activate` · `worktree-current` · `worktree-set` |
-| Terminal | 12 | `terminal-list` · `terminal-create` · `terminal-read` · `terminal-send` · `terminal-wait` · `terminal-close` · `terminal-split` · `terminal-rename` |
-| Agent 会话 | 13 | `agent-installed` · `agent-models` · `agent-launch` · `agent-list` · `agent-show` · `agent-read` · `agent-send` · `agent-wait` · `agent-hooks-*` |
-| 仓库 / 项目 / 文件 | 18 | `repo-list` · `repo-show` · `repo-add` · `project-list` · `project-setup-*` · `file-diff` · `file-open` |
-| 只读 / 平台工具 | 73 | `bot-*` · `automations-*` · `artifacts-list` · `account-list` · `auth-status` · `skills-*` · `vm-env-doctor` · `plugin-list` · `plugin-inspect` |
-| Linear | 33 | `linear-issue` · `linear-list` · `linear-search` · `linear-create` · `linear-save-issue` · `linear-comment-*` · `linear-relation-*` |
-| Jira | 21 | `jira-issue` · `jira-list` · `jira-search` · `jira-create` · `jira-status-set` · `jira-comment-*` |
-| Google 系 | 35 | `gmail-*` · `google-*` · `calendar-*` · `contacts-find` · `drive-*` · `docs-*` · `sheets-*` |
-| Slack | 12 | `slack-post` · `slack-read` · `slack-find` · `slack-list` · `slack-edit` · `slack-react` · `slack-scheduled` |
-| Android Emulator | 16 | `emulator-devices` · `emulator-launch` · `emulator-ax` · `emulator-tap` · `emulator-type` · `emulator-logcat` |
-| 内嵌浏览器自动化 | 63 | `browser-get` · `browser-snapshot` · `browser-screenshot` · `browser-click` · `browser-type` · `browser-tab-*` |
-| 桌面自动化 | 15 | `computer-get` · `computer-click` · `computer-type` · `computer-key` · `computer-wait` |
-| 其它 | 14 | `return-pending` · `window-list` · `diagnostics-memory` · `mcp-list` · `ports` · `host-list` · `serve-service-status` · `profile-state-exports` · `cookie-sources` |
-
-> 完整参数表由 `src/tools-action-keys.ts` 与工具描述定义；未知参数会被显式拒绝（`<action> does not read: …`），不会静默丢弃。
-
-## 安装
-
-**前置条件**
-
-- 已安装并运行 [Orca](https://github.com/BioAIEvolu/orca)（`orca` CLI 在 PATH 中，或通过 `ORCA_CLI_PATH` 指定）；
-- DeepSeek Harness `0.2.2-rc.5+`（已在 `0.2.2-rc.5` 验证）。
-
-**方式一 · 插件市场（dshmarket）**
-
-在 DSH 设置 → 插件 → 市场中搜索 `dsh-orca-hub`（上架后可用）。
-
-**方式二 · 命令行（GitHub）**
-
-```sh
-dsh plugin --profile desktop add github:BioAIEvolu/dsh-orca-hub
-```
-
-**方式三 · 命令行（npm，发布后可用）**
-
-```sh
-dsh plugin --profile desktop add dsh-orca-hub
-```
-
-安装后重启 DSH Desktop。会话里即可看到 `dsh_orca_hub` 工具；在插件页停用该插件即可移除工具。
+**单一中枢**：DS Bot 负责编排，Orca 只负责执行 / 隔离 / 状态 / 闸门。插件不会创建第二套 Bot、记忆或调度中枢，也不会启用 Orca 原生 Bots 的自动分派。
 
 ## 配置
 
@@ -144,43 +163,6 @@ dsh plugin --profile desktop add dsh-orca-hub
 | `messageReturn.enabled` | — | `false` | 消息回流 watcher 总开关（默认关闭、不产生子进程） |
 
 `messageReturn` 还支持 `runs`、`onDelivery`、`onReturnState`、`ledgerFilePath`、`watcher` 等子项，详见 `src/index.ts`。
-
-## 使用
-
-所有能力都通过同一个工具 `dsh_orca_hub` 调用，参数用 `action` 选择：
-
-```json
-{ "action": "run-create", "objective": "把登录页的回归测试补全" }
-```
-
-```json
-{ "action": "task-create", "runId": "<runId>", "title": "补测试", "spec": "…" }
-```
-
-```json
-{ "action": "worker-start", "taskId": "<taskId>", "agent": "codex", "worktree": "new-top-level" }
-```
-
-```json
-{ "action": "worker-show", "dispatchId": "<dispatchId>" }
-```
-
-返回统一为 `{ "ok": true, "action": "…", "data": { … } }` 或 `{ "ok": false, "error": { "code": "…", "message": "…" } }`。
-
-![典型闭环](docs/images/workflow.svg)
-
-**常见动作**
-
-- 编排：`status` · `run-create` · `run-show` · `run-list` · `run-use` · `run-bindings` · `task-create` · `task-list` · `task-update`
-- Worker：`worker-start` · `worker-show` · `worker-read` · `worker-wait` · `worker-stop` · `worker-release`
-- 决策：`gate-create` · `gate-resolve` · `gate-list` · `inbox` · `approve`
-- 协作：`send` · `reply` · `ask` · `check` · `deny` · `dispatch` · `dispatch-show` · `brief`
-- 终端：`terminal-list` · `terminal-create` · `terminal-read` · `terminal-send` · `terminal-wait`
-- 账本：`run-bindings` · `ledger-list` · `return-pending`
-- 探测：`status` · `agent-context` · `search`
-
-**等待类动作**（`ask` / `check` / `terminal-wait`）最长可阻塞约 10.5 分钟；用 `timeoutMs` 可以调小。
-**选择器动作**（`gate-list` / `task-list` / `inbox` 等）缺 `runId` 时依赖 `cwd` / `ORCA_CWD` 解析工作区；`selector_ambiguous` 会返回可操作提示。
 
 ## 安全模型
 
@@ -225,7 +207,7 @@ npm run lint
 ## 社区与反馈
 
 - **Bug 与功能建议**：[GitHub Issues](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
-- **使用问题与讨论**：[GitHub Discussions](https://github.com/BioAIEvolu/dsh-orca-hub/discussions)
+- **介绍与讨论**：[Orca 主仓 Show & Tell](https://github.com/stablyai/orca/discussions/75211)
 
 ## 友情链接
 

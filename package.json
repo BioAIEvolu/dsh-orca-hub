@@ -1,7 +1,7 @@
 {
   "name": "dsh-orca-hub",
-  "version": "0.1.6",
-  "description": "DS Bot hub plugin for Orca: coordinate Orca runs, tasks, workers, worktrees and multi-agent work through one dsh_orca_hub tool.",
+  "version": "0.2.0",
+  "description": "Orca multi-agent orchestration hub for DS Bot and DeepSeek Harness: one dsh_orca_hub tool, 399 actions — runs, tasks, workers, worktrees, decision gates, terminals, browser & desktop automation / DS Bot 的 Orca 多 Agent 编排中枢：一个 dsh_orca_hub 工具，399 个动作，Run、Task、Worker、Worktree、决策闸、终端、浏览器与桌面自动化",
   "type": "module",
   "license": "MIT",
   "author": "BioAIEvolu",
@@ -21,11 +21,19 @@
     "orca",
     "multi-agent",
     "orchestration",
+    "agent-orchestration",
     "worktree",
     "codex",
     "claude-code",
-    "kimi",
-    "agent-orchestration"
+    "kimi-code",
+    "worker",
+    "decision-gate",
+    "terminal",
+    "browser-automation",
+    "desktop-automation",
+    "linear",
+    "jira",
+    "slack"
   ],
   "main": "lib/index.mjs",
   "exports": {
