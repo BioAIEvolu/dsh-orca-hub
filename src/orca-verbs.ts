@@ -418,6 +418,7 @@ export const ORCA_VERBS = {
   'workspace-cleanup-preview': { group: 'workspace', verb: 'cleanup' },
   'workspace-cleanup-report': { group: 'workspace', verb: 'cleanup' },
   'workspace-cleanup-run': { group: 'workspace', verb: 'cleanup' },
+  'automations-create': { group: 'automations', verb: 'create' },
   'reference-find': { group: 'reference', verb: 'find' },
   'reference-list': { group: 'reference', verb: 'list' },
   'reference-add': { group: 'reference', verb: 'add' },

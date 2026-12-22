@@ -1,4 +1,137 @@
 import { OrcaAdapterT3dPlugin } from './orca-adapter-t3d-plugin.ts'
+import { OrcaHubError } from './errors.ts'
+import type { OrcaCall } from './orca-adapter-core.ts'
 
-/** W2549 T3D: non-plugin T3D adapter methods (13 actions). */
-export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {}
+export interface AutomationsCreateInput {
+  name: string
+  prompt: string
+  trigger?: string
+  schedule?: string
+  time?: string
+  day?: number
+  timezone?: string
+  events?: string | string[]
+  once?: boolean
+  by?: string
+  provider?: string
+  extraAgentArgs?: string
+  bot?: string
+  agent?: string
+  model?: string
+  effort?: string
+  runsIn?: string
+  resultsTo?: string
+  item?: number
+  precheck?: string
+  precheckTimeout?: number
+  repo?: string
+  workspace?: string
+  project?: string
+  host?: string
+  projectHostSetup?: string
+  sourceContext?: string
+  workspaceMode?: string
+  baseBranch?: string
+  setup?: string
+  enable?: boolean
+  disable?: boolean
+  reuseSession?: boolean
+  freshSession?: boolean
+  missedRunGraceMinutes?: number
+  pairingCode?: string
+  environment?: string
+}
+
+/** W2549 T3D: non-plugin T3D adapter methods (14 actions). */
+export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
+  async automationsCreate(input: AutomationsCreateInput): Promise<OrcaCall> {
+    const required = { name: input.name, prompt: input.prompt }
+    for (const [key, value] of Object.entries(required)) {
+      if (typeof value !== 'string' || value.trim() === '') {
+        throw new OrcaHubError('invalid-argument', `automations-create ${key} must be a non-empty string`)
+      }
+    }
+    const strings = {
+      trigger: input.trigger, schedule: input.schedule, time: input.time, timezone: input.timezone, by: input.by,
+      provider: input.provider, bot: input.bot, agent: input.agent, model: input.model, effort: input.effort,
+      runsIn: input.runsIn, resultsTo: input.resultsTo, precheck: input.precheck, repo: input.repo,
+      workspace: input.workspace, project: input.project, host: input.host, projectHostSetup: input.projectHostSetup,
+      sourceContext: input.sourceContext, workspaceMode: input.workspaceMode, baseBranch: input.baseBranch,
+      setup: input.setup, pairingCode: input.pairingCode, environment: input.environment,
+    }
+    for (const [key, value] of Object.entries(strings)) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `automations-create ${key} must be a non-empty string`)
+      }
+    }
+    if (input.extraAgentArgs !== undefined && typeof input.extraAgentArgs !== 'string') {
+      throw new OrcaHubError('invalid-argument', 'automations-create extraAgentArgs must be a string')
+    }
+    if (input.provider === undefined && input.bot === undefined) {
+      throw new OrcaHubError('invalid-argument', 'automations-create requires provider or bot')
+    }
+    const eventValues = input.events === undefined ? [] : (typeof input.events === 'string' ? [input.events] : input.events)
+    if (input.events !== undefined && (!Array.isArray(eventValues) || eventValues.length === 0 || eventValues.some((event) => typeof event !== 'string' || event.trim() === ''))) {
+      throw new OrcaHubError('invalid-argument', 'automations-create events must be a string or a non-empty array of non-empty strings')
+    }
+    const numbers = { day: input.day, item: input.item, precheckTimeout: input.precheckTimeout, missedRunGraceMinutes: input.missedRunGraceMinutes }
+    for (const [key, value] of Object.entries(numbers)) {
+      if (value !== undefined && (typeof value !== 'number' || !Number.isInteger(value))) {
+        throw new OrcaHubError('invalid-argument', `automations-create ${key} must be an integer`)
+      }
+    }
+    if (input.day !== undefined && (input.day < 0 || input.day > 6)) throw new OrcaHubError('invalid-argument', 'automations-create day must be an integer from 0 to 6')
+    if (input.item !== undefined && input.item < 1) throw new OrcaHubError('invalid-argument', 'automations-create item must be an integer >= 1')
+    if (input.precheckTimeout !== undefined && input.precheckTimeout < 1) throw new OrcaHubError('invalid-argument', 'automations-create precheckTimeout must be an integer >= 1')
+    if (input.missedRunGraceMinutes !== undefined && input.missedRunGraceMinutes < 0) throw new OrcaHubError('invalid-argument', 'automations-create missedRunGraceMinutes must be an integer >= 0')
+    for (const [key, value] of Object.entries({ once: input.once, enable: input.enable, disable: input.disable, reuseSession: input.reuseSession, freshSession: input.freshSession })) {
+      if (value !== undefined && typeof value !== 'boolean') throw new OrcaHubError('invalid-argument', `automations-create ${key} must be a boolean`)
+    }
+    if (input.workspaceMode !== undefined && input.workspaceMode !== 'existing' && input.workspaceMode !== 'new-per-run') {
+      throw new OrcaHubError('invalid-argument', 'automations-create workspaceMode must be existing or new-per-run')
+    }
+    if (input.setup !== undefined && input.setup !== 'run' && input.setup !== 'skip' && input.setup !== 'inherit') {
+      throw new OrcaHubError('invalid-argument', 'automations-create setup must be run, skip, or inherit')
+    }
+    if (input.trigger === undefined && input.schedule === undefined && eventValues.length === 0 && input.once !== true) {
+      throw new OrcaHubError('invalid-argument', 'automations-create requires trigger, schedule, events, or once')
+    }
+
+    const flags: string[] = ['--name', input.name, '--prompt', input.prompt]
+    if (input.trigger !== undefined) flags.push('--trigger', input.trigger)
+    if (input.schedule !== undefined) flags.push('--schedule', input.schedule)
+    if (input.time !== undefined) flags.push('--time', input.time)
+    if (input.day !== undefined) flags.push('--day', String(input.day))
+    if (input.timezone !== undefined) flags.push('--timezone', input.timezone)
+    for (const event of eventValues) flags.push('--on', event)
+    if (input.once === true) flags.push('--once')
+    if (input.by !== undefined) flags.push('--by', input.by)
+    if (input.provider !== undefined) flags.push('--provider', input.provider)
+    if (input.extraAgentArgs !== undefined) flags.push('--extra-agent-args=' + input.extraAgentArgs)
+    if (input.bot !== undefined) flags.push('--bot', input.bot)
+    if (input.agent !== undefined) flags.push('--agent', input.agent)
+    if (input.model !== undefined) flags.push('--model', input.model)
+    if (input.effort !== undefined) flags.push('--effort', input.effort)
+    if (input.runsIn !== undefined) flags.push('--runs-in', input.runsIn)
+    if (input.resultsTo !== undefined) flags.push('--results-to', input.resultsTo)
+    if (input.item !== undefined) flags.push('--item', String(input.item))
+    if (input.precheck !== undefined) flags.push('--precheck', input.precheck)
+    if (input.precheckTimeout !== undefined) flags.push('--precheck-timeout', String(input.precheckTimeout))
+    if (input.repo !== undefined) flags.push('--repo', input.repo)
+    if (input.workspace !== undefined) flags.push('--workspace', input.workspace)
+    if (input.project !== undefined) flags.push('--project', input.project)
+    if (input.host !== undefined) flags.push('--host', input.host)
+    if (input.projectHostSetup !== undefined) flags.push('--project-host-setup', input.projectHostSetup)
+    if (input.sourceContext !== undefined) flags.push('--source-context', input.sourceContext)
+    if (input.workspaceMode !== undefined) flags.push('--workspace-mode', input.workspaceMode)
+    if (input.baseBranch !== undefined) flags.push('--base-branch', input.baseBranch)
+    if (input.setup !== undefined) flags.push('--setup', input.setup)
+    if (input.enable === true) flags.push('--enabled')
+    if (input.disable === true) flags.push('--disabled')
+    if (input.reuseSession === true) flags.push('--reuse-session')
+    if (input.freshSession === true) flags.push('--fresh-session')
+    if (input.missedRunGraceMinutes !== undefined) flags.push('--missed-run-grace-minutes', String(input.missedRunGraceMinutes))
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('automations-create', flags)
+  }
+}

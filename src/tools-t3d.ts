@@ -1,8 +1,13 @@
-import { type HubToolDeps } from './tools-shared.ts'
+import { fail, type HubToolDeps } from './tools-shared.ts'
+import { automationsCreateInput } from './tools-t3d-input.ts'
 
-/** W2549 T3D: branch table for the 31 T3D actions. */
+/** W2549 T3D: branch table for the 32 T3D actions. */
 export async function t3dSwitch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
+    case 'automations-create': {
+      if (args.confirm !== true) return fail('invalid-argument', 'automations create creates a scheduled Orca automation (persistent side effect) — pass confirm:true to proceed')
+      return { ok: true, action, data: await deps.hub.automationsCreate(automationsCreateInput(args, action)) }
+    }
     default:
       return undefined
   }

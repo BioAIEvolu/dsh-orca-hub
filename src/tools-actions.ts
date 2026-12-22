@@ -349,6 +349,7 @@ export const HUB_ACTIONS = [  'status',
   'sheets-create',
   'sheets-append',
   'drive-upload',
+  'automations-create',
   // W2335 B2 T1 余量
 ] as const
 
@@ -500,6 +501,8 @@ export const DESCRIPTION = [
   'Full ledger set addendum: pairing-access-revoked.',
   'W2524 T3B: workspace-cleanup-run removes workspaces matched by cleanup rules; pass confirm:true and confirmDestructive:true. It accepts optional pairingCode/environment remote selectors and has no other action arguments. Pairing codes are omitted from ledger input. Ledger kind: workspaces-cleaned.',
   'Full ledger set addendum: workspaces-cleaned.',
+  'automations-create creates a scheduled or event-driven Orca automation; pass confirm:true for this persistent side effect. Ledger kind: automation-created.',
+  'Full ledger set addendum: automation-created.',
   'Selector verbs (gate-list/task-list/inbox) resolve the Orca workspace from the working directory when runId is absent; pass runId (see run-bindings) or configure the cwd option / ORCA_CWD when Orca reports selector_ambiguous.',
   'Deprecated aliases (still accepted; use the canonical action): browser-tab-profile-list -> tab-profile-list; browser-tab-profile-show -> tab-profile-show; browser-tab-profile-create -> tab-profile-create; browser-tab-profile-set -> tab-profile-set; browser-tab-profile-use-default -> tab-profile-use-default.',
 ].join(' ')

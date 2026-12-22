@@ -306,6 +306,15 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'automations-runs': {},
   'automations-show': { automationId: 'a1' },
   'automations-trigger-options': {},
+  'automations-create': {
+    name: 'Daily review', prompt: 'Review open changes', trigger: 'daily', schedule: 'daily', time: '08:30', day: 1, timezone: 'UTC',
+    events: ['slack.mentioned in=C0123ABCD'], once: true, by: '2026-12-23T09:00:00+08:00', provider: 'codex',
+    extraAgentArgs: '--model opus', bot: 'assistant', agent: 'codex', model: 'gpt-6.1-terra', effort: 'high', runsIn: 'new',
+    resultsTo: 'chat', item: 1, precheck: 'echo ok', precheckTimeout: 60, repo: 'name:repo', workspace: 'name:wt',
+    project: 'proj', host: 'local', projectHostSetup: 'setup-1', sourceContext: '{"host":"local"}', workspaceMode: 'existing',
+    baseBranch: 'main', setup: 'run', enable: true, disable: true, reuseSession: true, freshSession: true,
+    missedRunGraceMinutes: 5, pairingCode: 'fake-pair-code', environment: 'env1', confirm: true,
+  },
   'bot-asks': {},
   'bot-chats': {},
   'bot-connectors': {},
@@ -656,7 +665,7 @@ test('W2107：schema/handler 一致性闸——handler 读取的每个 args 键�
   const { readFileSync } = await import('node:fs')
   // W2127: P1 branches live in tools-p1.ts — scan both files.
   // W2137: all five branch-table files are gated (tools-google was missed in W2135).
-  const srcText = ['tools.ts', 'tools-actions.ts', 'tools-schema.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
+  const srcText = ['tools.ts', 'tools-actions.ts', 'tools-schema.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts', 'tools-t3d.ts', 'tools-t3d-input.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
   const paramsBlock = srcText.match(/export const ORCA_HUB_PARAMETERS = \{([\s\S]*?)\n\} as const/)
   assert.ok(paramsBlock, 'ORCA_HUB_PARAMETERS block must exist')
   const paramKeys = new Set([...paramsBlock![1].matchAll(/^  ([a-zA-Z][a-zA-Z0-9]*): \{/gm)].map((m) => m[1]))
@@ -1139,7 +1148,7 @@ test('W2125：project/repo 校验分支与 setup-existing-folder/repo-add 进 le
 test('W2127 A1：kind 描述集合 == hub 实际写入 ledger 的 kind 全集（防再次漏登）', async () => {
   const { readFileSync } = await import('node:fs')
   // W2129: the hub is split — scan all three files for ledger-writing calls.
-  const hubSrc = ['hub-core.ts', 'hub-p1.ts', 'hub-linear.ts', 'hub-jira.ts', 'hub-google.ts', 'hub-slack.ts', 'hub-emulator.ts', 'hub-readonly.ts', 'hub-browser.ts', 'hub-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
+  const hubSrc = ['hub-core.ts', 'hub-p1.ts', 'hub-linear.ts', 'hub-jira.ts', 'hub-google.ts', 'hub-slack.ts', 'hub-emulator.ts', 'hub-readonly.ts', 'hub-browser.ts', 'hub-computer.ts', 'hub-t3d.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
   const toolsSrc = ['tools-actions.ts', 'tools-schema.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
   // 实际写入 = hub 里 mutating/emit/emitPlan/failJournal 调用的 kind 字面量
   const used = new Set<string>()
@@ -1819,7 +1828,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const toolsSrc = readFileSync(new URL('../src/tools-actions.ts', import.meta.url), 'utf8')
   const hubBlock = toolsSrc.match(/export const HUB_ACTIONS = \[([\s\S]*?)\] as const/)![1]
   const actions = new Set([...hubBlock.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]))
-  const caseFiles = ['tools.ts', 'tools-actions.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts']
+  const caseFiles = ['tools.ts', 'tools-actions.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts', 'tools-t3d.ts']
   const allCases = new Set<string>()
   for (const f of caseFiles) {
     const s = readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')
@@ -1829,7 +1838,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 421, 'HUB_ACTIONS.length must be 421 after W2524 T3B plugin-restart, got ' + actions.size)
+  assert.equal(actions.size, 422, 'HUB_ACTIONS.length must be 422 after W2549 T3D automations-create, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2914,7 +2923,7 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
 test('W2169 建议2：参数键覆盖 397/397（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
   // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 397。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 397, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 415, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2931,8 +2940,8 @@ test('W2169 建议2：参数键覆盖 397/397（除 action；算法=运行时样
   }
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
-  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 397 → 本测试红。
-  assert.equal(covered.size, 397, 'covered ' + covered.size + '/397 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 415 → 本测试红。
+  assert.equal(covered.size, 415, 'covered ' + covered.size + '/415 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3657,7 +3666,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1897, 'total read pairs: ' + totalPairs + ' (measured after T3B merge)')
+  assert.equal(totalPairs, 1935, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D automations-create)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -12907,5 +12916,105 @@ test('W2524 T3B: workspace-cleanup-run records done/planned and failed/planned l
   const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'workspaces-cleaned' }) as {
     data: Array<{ phase: string }>
   }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2549 T3D: automations-create builds exact local and remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const input = {
+    name: 'Daily review', prompt: 'Review open changes', trigger: 'daily', schedule: 'daily', time: '08:30', day: 1, timezone: 'UTC',
+    events: ['slack.mentioned in=C0123ABCD', 'github.ci_failed in=owner/repo'], once: true,
+    by: '2026-12-23T09:00:00+08:00', provider: 'codex', extraAgentArgs: '--model opus --effort high', bot: 'assistant',
+    agent: 'codex', model: 'gpt-6.1-terra', effort: 'high', runsIn: 'new', resultsTo: 'chat', item: 1, precheck: 'echo ok',
+    precheckTimeout: 60, repo: 'name:repo', workspace: 'name:wt', project: 'proj', host: 'local', projectHostSetup: 'setup-1',
+    sourceContext: '{"host":"local"}', workspaceMode: 'existing', baseBranch: 'main', setup: 'run', enable: true, disable: true,
+    reuseSession: true, freshSession: true, missedRunGraceMinutes: 5,
+  }
+  const expected = [
+    'automations', 'create', '--name', 'Daily review', '--prompt', 'Review open changes', '--trigger', 'daily', '--schedule', 'daily',
+    '--time', '08:30', '--day', '1', '--timezone', 'UTC', '--on', 'slack.mentioned in=C0123ABCD', '--on', 'github.ci_failed in=owner/repo',
+    '--once', '--by', '2026-12-23T09:00:00+08:00', '--provider', 'codex', '--extra-agent-args=--model opus --effort high',
+    '--bot', 'assistant', '--agent', 'codex', '--model', 'gpt-6.1-terra', '--effort', 'high', '--runs-in', 'new', '--results-to', 'chat',
+    '--item', '1', '--precheck', 'echo ok', '--precheck-timeout', '60', '--repo', 'name:repo', '--workspace', 'name:wt',
+    '--project', 'proj', '--host', 'local', '--project-host-setup', 'setup-1', '--source-context', '{"host":"local"}',
+    '--workspace-mode', 'existing', '--base-branch', 'main', '--setup', 'run', '--enabled', '--disabled', '--reuse-session',
+    '--fresh-session', '--missed-run-grace-minutes', '5', '--json',
+  ]
+  const local = await adapter.automationsCreate(input)
+  assert.deepEqual(local.args, expected)
+  const remote = await adapter.automationsCreate({ ...input, pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(remote.args, [...expected.slice(0, -1), '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json'])
+  assert.deepEqual(local.result, { dryRun: true })
+  assert.deepEqual(remote.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: automations-create requires confirm before argument validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'automations-create', name: '', prompt: 1, confirm: false }) as {
+    ok: boolean; error: { code: string; message: string }
+  }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'automations create creates a scheduled Orca automation (persistent side effect) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: automations-create rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const base = { action: 'automations-create', confirm: true, name: 'Review', prompt: 'Review changes', provider: 'codex', trigger: 'daily' }
+  const invalid: Array<Record<string, unknown>> = [
+    { name: '' }, { prompt: '   ' }, { provider: '' }, { provider: 42 }, { trigger: '' }, { trigger: 42 },
+    { name: 42 }, { prompt: false }, { day: 7 }, { day: 1.5 }, { day: '1' }, { item: 0 }, { item: 1.2 },
+    { precheckTimeout: 0 }, { precheckTimeout: '60' }, { missedRunGraceMinutes: -1 }, { missedRunGraceMinutes: 1.5 },
+    { events: 42 }, { events: [] }, { events: ['github.ci_failed', ' '] }, { once: 'true' }, { enable: 1 },
+    { workspaceMode: 'other' }, { setup: 'unknown' }, { extraAgentArgs: 1 }, { environment: '' }, { pairingCode: 2 },
+    { bot: ' ' }, { provider: undefined, trigger: undefined },
+  ]
+  for (const patch of invalid) {
+    const receipt = await handler({ ...base, ...patch }) as { ok: boolean; error?: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(patch))
+    assert.equal(receipt.error?.code, 'invalid-argument', JSON.stringify(patch))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: automations-create records done/planned and failed/planned ledger rows without pairingCode', async () => {
+  const input = {
+    action: 'automations-create', confirm: true, name: 'Daily review', prompt: 'Review open changes', trigger: 'daily', provider: 'codex',
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  }
+  const success = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { automationId: 'a1' } }), stderr: '',
+  }])
+  const capturedLedger: Array<Record<string, unknown>> = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: success.spawn, statePath: null, onLedger: (entry) => capturedLedger.push(entry) }) })
+  const successReceipt = await successHandler(input) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(success.calls[0]!.args.slice(1), [
+    'automations', 'create', '--name', 'Daily review', '--prompt', 'Review open changes', '--trigger', 'daily', '--provider', 'codex',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'automation-created' }) as {
+    data: Array<{ phase: string; input?: Record<string, unknown> }>
+  }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(!JSON.stringify(successLedger.data).includes('fake-pair-code'))
+  assert.equal(capturedLedger.length, 2)
+  const ledgerInputs = capturedLedger.map((entry) => entry.input as Record<string, unknown>)
+  assert.ok(ledgerInputs.every((ledgerInput) => !('pairingCode' in ledgerInput)))
+  assert.ok(ledgerInputs.every((ledgerInput) => ledgerInput.environment === 'env1'))
+  assert.ok(ledgerInputs.every((ledgerInput) => ledgerInput.name === 'Daily review' && ledgerInput.prompt === 'Review open changes' && ledgerInput.provider === 'codex'))
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'automation_create_failed', message: 'automation create failed' } }), stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler(input) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'automation-created' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
 })
