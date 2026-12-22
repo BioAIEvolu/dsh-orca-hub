@@ -10,6 +10,7 @@ import { OrcaAdapterEmulator } from './orca-adapter-emulator.ts'
 import { OrcaAdapterReadonly } from './orca-adapter-readonly.ts'
 import { OrcaAdapterBrowser } from './orca-adapter-browser.ts'
 import { OrcaAdapterComputer } from './orca-adapter-computer.ts'
+import { OrcaAdapterT3d } from './orca-adapter-t3d.ts'
 
 export type { OrcaAdapterOptions, OrcaCall, OrcaServeInput, OrcaSpawnInput, OrcaSpawnOutput, OrcaVerb } from './orca-adapter-core.ts'
 export { ORCA_VERBS, orcaFailure, resolveOrcaBinary, defaultSpawn } from './orca-adapter-core.ts'
@@ -23,7 +24,8 @@ export { OrcaAdapterEmulator } from './orca-adapter-emulator.ts'
 export { OrcaAdapterReadonly } from './orca-adapter-readonly.ts'
 export { OrcaAdapterBrowser } from './orca-adapter-browser.ts'
 export { OrcaAdapterComputer } from './orca-adapter-computer.ts'
+export { OrcaAdapterT3d }
 
-export function createOrcaAdapter(options: OrcaAdapterOptions = {}): OrcaAdapterComputer {
-  return new OrcaAdapterComputer(options)
+export function createOrcaAdapter(options: OrcaAdapterOptions = {}): OrcaAdapterT3d {
+  return new OrcaAdapterT3d(options)
 }

@@ -72,6 +72,12 @@ export type HubExternalEvent = {
     | 'computer-app-launched' | 'computer-clicked' | 'computer-text-typed' | 'computer-hotkey-sent' | 'computer-dragged'
     | 'computer-scrolled' | 'computer-text-pasted' | 'computer-key-pressed' | 'computer-value-set' | 'computer-secondary-action-performed'
     | 'computer-permission-set' | 'workspaces-cleaned' | 'plugin-restarted'
+    | 'automation-created' | 'automation-edited' | 'automation-removed' | 'automation-run-started' | 'automation-run-cancelled'
+    | 'bot-set' | 'bot-tool-added' | 'bot-tool-removed' | 'claude-teams-started' | 'page-evaluated' | 'browser-command-executed'
+    | 'plugin-catalog-added' | 'plugin-catalog-removed' | 'plugin-checked' | 'plugin-tested'
+    | 'plugin-dev-event-emitted' | 'plugin-dev-hook-run' | 'plugin-dev-loaded' | 'plugin-dev-reloaded' | 'plugin-dev-request-handled' | 'plugin-dev-unloaded' | 'plugin-dev-watch-started'
+    | 'plugin-disabled' | 'plugin-enabled' | 'plugin-installed' | 'plugin-uninstalled' | 'plugin-updated' | 'plugin-system-enabled' | 'plugin-system-disabled'
+    | 'skills-installed' | 'skills-updated'
   op: string
   input: Record<string, unknown>
   result: Record<string, unknown>

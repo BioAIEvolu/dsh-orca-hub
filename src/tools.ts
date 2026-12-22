@@ -10,6 +10,7 @@ import { emulatorSwitch } from './tools-emulator.ts'
 import { readonlySwitch } from './tools-readonly.ts'
 import { browserSwitch } from './tools-browser.ts'
 import { computerSwitch } from './tools-computer.ts'
+import { t3dSwitch } from './tools-t3d.ts'
 import { fail, requiredString, type HubToolDeps } from './tools-shared.ts'
 import { PER_ACTION_KEYS } from './tools-action-keys.ts'
 import { remoteOf } from './tools-shared.ts'
@@ -71,6 +72,8 @@ export function createOrcaHubHandler(deps: HubToolDeps) {
       if (br !== undefined) return br
       const pc = typeof action === 'string' ? await computerSwitch(action, args, deps) : undefined
       if (pc !== undefined) return pc
+      const t3d = typeof action === 'string' ? await t3dSwitch(action, args, deps) : undefined
+      if (t3d !== undefined) return t3d
       switch (action) {
         case 'status':
           return { ok: true, action, data: await deps.hub.status(remoteOf(args)) }

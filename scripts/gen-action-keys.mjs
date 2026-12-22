@@ -30,6 +30,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DISPATCH_FILES = [
   'tools.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts',
   'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts',
+  'tools-t3d.ts', 'tools-t3d-input.ts',
   // W2283: remoteOf/typedArg live here — helpers must be visible across files.
   'tools-shared.ts',
 ]
