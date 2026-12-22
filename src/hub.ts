@@ -7,6 +7,7 @@ import type { OrcaHubOptions } from './hub-core.ts'
 import { OrcaHubReadonly } from './hub-readonly.ts'
 import { OrcaHubBrowser } from './hub-browser.ts'
 import { OrcaHubComputer } from './hub-computer.ts'
+import { OrcaHubT3d } from './hub-t3d.ts'
 
 export type { HubExternalEvent, TaskRef, OrcaHubOptions } from './hub-core.ts'
 export type { OrcaJournalEntry } from './journal.ts'
@@ -21,10 +22,11 @@ export { OrcaHubEmulator } from './hub-emulator.ts'
 export { OrcaHubReadonly } from './hub-readonly.ts'
 export { OrcaHubBrowser } from './hub-browser.ts'
 export { OrcaHubComputer } from './hub-computer.ts'
-export { OrcaHubComputer as OrcaHub } from './hub-computer.ts'
+export { OrcaHubT3d }
+export { OrcaHubT3d as OrcaHub } from './hub-t3d.ts'
 
-export function createOrcaHub(options: OrcaHubOptions = {}): OrcaHubComputer {
-  return new OrcaHubComputer(options)
+export function createOrcaHub(options: OrcaHubOptions = {}): OrcaHubT3d {
+  return new OrcaHubT3d(options)
 }
 
 export function toolErrorFromCardinality(value: unknown): string | undefined {
