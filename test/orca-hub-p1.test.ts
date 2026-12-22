@@ -526,6 +526,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'bot-composio-setup': { app: 'slack', name: 'Slack', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-composio-events': { hook: 'hook-42', trigger: 'GITHUB_PULL_REQUEST_OPENED', config: '{"repository":"org/repo"}', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-tools-connect': { name: 'slack', finish: 'http://localhost/callback', bot: 'research', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'bot-tools-add': { source: 'npx -y @notionhq/notion-mcp-server', name: 'notion', bot: 'assistant', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'bot-create': { name: 'Triage helper', purpose: 'Routes incoming support requests.', on: 'production', template: 'custom-template', agent: 'codex', model: 'gpt-5.6', effort: 'high', watches: 'new support requests', does: 'routes each request', reports: 'daily queue summary', worktree: ['current', 'name:isolated'] },
   'bot-post': { text: 'Owner update', bot: 'assistant', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-reply': { text: 'Thread update', note: ['src/a.ts:1:first note', 'src/b.ts:2:second note'], file: ['C:/a.pdf', 'C:/b.pdf'], choice: ['Approve', 'Reject'], react: '👍', cardFile: 'C:/card.json', leaveThread: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
@@ -1859,7 +1860,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 427, 'HUB_ACTIONS.length must be 427 after W2549 T3D bot-set, got ' + actions.size)
+  assert.equal(actions.size, 428, 'HUB_ACTIONS.length must be 428 after W2549 T3D bot-tools-add, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3690,7 +3691,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1994, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D bot-set)')
+  assert.equal(totalPairs, 2000, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D bot-tools-add)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -7937,6 +7938,93 @@ test('W2491 T3A: bot-tools-connect builds exact three-segment argv in dry-run mo
   assert.deepEqual(minimalResult.args, ['bot', 'tools', 'connect', 'slack', '--json'])
   assert.deepEqual(fullResult.result, { dryRun: true })
   assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: bot-tools-add builds exact local and remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const source = 'npx -y @notionhq/notion-mcp-server'
+  const local = await adapter.botToolsAdd({ source, name: 'notion', bot: 'assistant' })
+  assert.deepEqual(local.args, ['bot', 'tools', 'add', source, '--name', 'notion', '--bot', 'assistant', '--json'])
+  const remote = await adapter.botToolsAdd({
+    source, name: 'notion', bot: 'assistant', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(remote.args, [
+    'bot', 'tools', 'add', source, '--name', 'notion', '--bot', 'assistant',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(local.result, { dryRun: true })
+  assert.deepEqual(remote.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: bot-tools-add requires confirmation before validation or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const message = 'bot tools add adds a personal MCP tool (URL or command) to a bot (supply-chain + persistent entry) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'bot-tools-add', source: 7, name: 7, bot: 7, confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, message)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: bot-tools-add rejects invalid source and optional values before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { source: '' }, { source: ' ' }, { source: 7 },
+    { source: 'https://example.test/mcp', name: '' }, { source: 'https://example.test/mcp', name: ' ' }, { source: 'https://example.test/mcp', name: 7 },
+    { source: 'npx -y @example/mcp', bot: '' }, { source: 'npx -y @example/mcp', bot: ' ' }, { source: 'npx -y @example/mcp', bot: 7 },
+    { source: 'npx -y @example/mcp', pairingCode: 7 }, { source: 'npx -y @example/mcp', environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.botToolsAdd(input as unknown as Parameters<typeof adapter.botToolsAdd>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+    const receipt = await handler({ action: 'bot-tools-add', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: successful bot-tools-add records done and planned ledger rows without pairing codes', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const capturedLedger: Array<Record<string, unknown>> = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (entry) => capturedLedger.push(entry) }) })
+  const input = {
+    action: 'bot-tools-add', source: 'npx -y @notionhq/notion-mcp-server', name: 'notion', bot: 'assistant',
+    pairingCode: 'orca://pair?secret', environment: 'env1', confirm: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'bot', 'tools', 'add', 'npx -y @notionhq/notion-mcp-server', '--name', 'notion', '--bot', 'assistant',
+    '--pairing-code', 'orca://pair?secret', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-tool-added' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.equal(capturedLedger.length, 2)
+  assert.deepEqual(capturedLedger.map((entry) => entry.input), [
+    { source: 'npx -y @notionhq/notion-mcp-server', name: 'notion', bot: 'assistant', environment: 'env1' },
+    { source: 'npx -y @notionhq/notion-mcp-server', name: 'notion', bot: 'assistant', environment: 'env1' },
+  ])
+})
+
+test('W2549 T3D: failed bot-tools-add records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'bot_tools_add_failed', message: 'MCP tool could not be added' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-tools-add', source: 'npx -y @example/mcp', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'bot-tool-added' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })
 
 test('W2491 T3A: bot-tools-connect requires confirmation before validation or spawning', async () => {

@@ -461,6 +461,7 @@ export const ORCA_VERBS = {
   'bot-composio-setup': { group: 'bot', verb: 'composio' },
   'bot-composio-events': { group: 'bot', verb: 'composio' },
   'bot-tools-connect': { group: 'bot', verb: 'tools' },
+  'bot-tools-add': { group: 'bot', verb: 'tools' },
   'bot-create': { group: 'bot', verb: 'create' },
   'bot-post': { group: 'bot', verb: 'post' },
   'bot-reply': { group: 'bot', verb: 'reply' },

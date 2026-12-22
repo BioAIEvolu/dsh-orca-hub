@@ -1,7 +1,7 @@
 import { fail, requiredString, typedArg, type HubToolDeps } from './tools-shared.ts'
 import { automationsCreateInput, automationsEditInput } from './tools-t3d-input.ts'
 
-/** W2549 T3D: branch table for the 33 T3D actions. */
+/** W2549 T3D: branch table for the 34 T3D actions. */
 export async function t3dSwitch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
     case 'automations-create': {
@@ -52,6 +52,17 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
         environment: typedArg<string>(args, 'environment', 'string', action),
       }
       return { ok: true, action, data: await deps.hub.botSet(input) }
+    }
+    case 'bot-tools-add': {
+      if (args.confirm !== true) return fail('invalid-argument', 'bot tools add adds a personal MCP tool (URL or command) to a bot (supply-chain + persistent entry) — pass confirm:true to proceed')
+      const input = {
+        source: requiredString(args, 'source'),
+        name: typedArg<string>(args, 'name', 'string', action),
+        bot: typedArg<string>(args, 'bot', 'string', action),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.botToolsAdd(input) }
     }
     default:
       return undefined
