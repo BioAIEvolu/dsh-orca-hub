@@ -159,6 +159,11 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       return { ok: true, action, data: await deps.hub.environmentStop({
         environment: requiredString(args, 'environment'),
       }) }
+    case 'environment-cancel-stop':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment cancel-stop withdraws a pending managed Orca server stop — pass confirm:true to proceed')
+      return { ok: true, action, data: await deps.hub.environmentCancelStop({
+        environment: requiredString(args, 'environment'),
+      }) }
     case 'environment-update':
       if (args.confirm !== true) return fail('invalid-argument', 'environment update updates a managed Orca server version (may restart over running terminals with force) — pass confirm:true to proceed')
       { const environment = requiredString(args, 'environment')

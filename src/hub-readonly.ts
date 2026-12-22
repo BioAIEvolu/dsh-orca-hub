@@ -152,6 +152,10 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return this.mutating('environment-stopped', { environment: input.environment }, () => this.adapter.environmentStop(input))
   }
 
+  async environmentCancelStop(input: { environment: string }): Promise<Record<string, unknown>> {
+    return this.mutating('environment-stop-cancelled', { environment: input.environment }, () => this.adapter.environmentCancelStop(input))
+  }
+
   async environmentUpdate(input: { environment: string; force?: boolean; yes?: boolean }): Promise<Record<string, unknown>> {
     const ledgerInput = {
       environment: input.environment,

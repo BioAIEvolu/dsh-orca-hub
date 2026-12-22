@@ -299,7 +299,7 @@ export const HUB_ACTIONS = [  'status',
   'window-focus',
   'diagnostics-memory', 'mcp-list', 'vm-recipe-doctor', 'terminal-daemon-status',
   'cookie-sources', 'cookie-get', 'storage-local-get', 'storage-session-get', 'storage-session-set', 'storage-local-set', 'storage-local-clear', 'storage-session-clear', 'cookie-set', 'cookie-delete', 'cookie-import', 'cookie-refresh', 'ports', 'host-list', 'host-name', 'serve-service-status', 'environment-list',
-  'environment-show', 'environment-add', 'environment-rm', 'environment-rollback', 'environment-stop', 'environment-update', 'environment-recover', 'profile-state-exports',
+  'environment-show', 'environment-add', 'environment-rm', 'environment-rollback', 'environment-stop', 'environment-cancel-stop', 'environment-update', 'environment-recover', 'profile-state-exports',
   'vm-env-doctor',
   'tab-profile-list',
   'tab-profile-show',
@@ -483,6 +483,7 @@ export const DESCRIPTION = [
   'W2524 T3B: environment-recover restores a managed Orca server to its pre-launch snapshot; pass confirm:true with a required environment selector and optional acceptChangedState and yes (yes requires acceptChangedState:true). It has no remote targeting flags. Ledger kind: environment-recovered. Full ledger set addendum: environment-recovered.',
   'W2524 T3B: environment-rollback rolls a managed Orca server back to its previous version (destructive write); pass confirm:true and confirmDestructive:true with a required environment selector. It has no remote targeting flags. Ledger kind: environment-rolled-back. Full ledger set addendum: environment-rolled-back.',
   'W2524 T3B: environment-stop stops a managed Orca server and removes it from this machine, ending its terminals; pass confirm:true and confirmDestructive:true with a required environment selector. It has no remote targeting flags and always passes --yes to Orca. Ledger kind: environment-stopped. Full ledger set addendum: environment-stopped.',
+  'W2524 T3B: environment-cancel-stop withdraws a pending managed Orca server stop; pass confirm:true with a required environment selector. It has no remote targeting flags. Ledger kind: environment-stop-cancelled. Full ledger set addendum: environment-stop-cancelled.',
   'Selector verbs (gate-list/task-list/inbox) resolve the Orca workspace from the working directory when runId is absent; pass runId (see run-bindings) or configure the cwd option / ORCA_CWD when Orca reports selector_ambiguous.',
 ].join(' ')
 export { ORCA_HUB_PARAMETERS, ORCA_HUB_PARAMETER_SCHEMA, ORCA_HUB_OUTPUT_SCHEMA } from './tools-schema.ts'

@@ -326,6 +326,13 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('environment-stop', ['--environment', input.environment, '--yes'])
   }
 
+  async environmentCancelStop(input: { environment: string }): Promise<OrcaCall> {
+    if (typeof input.environment !== 'string' || input.environment.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-cancel-stop --environment must be a non-empty string')
+    }
+    return this.call('environment-cancel-stop', ['--environment', input.environment])
+  }
+
   async environmentUpdate(input: { environment: string; force?: boolean; yes?: boolean }): Promise<OrcaCall> {
     if (typeof input.environment !== 'string' || input.environment.trim() === '') {
       throw new OrcaHubError('invalid-argument', 'environment-update --environment must be a non-empty string')
