@@ -309,6 +309,7 @@ export const HUB_ACTIONS = [  'status',
   'tab-profile-use-default',
   'pair-devices',
   'pair-mobile',
+  'pair-revoke',
   'pair',
   'search',
   'environment-status',
@@ -490,7 +491,9 @@ export const DESCRIPTION = [
   'W2524 T3B: environment-cancel-stop withdraws a pending managed Orca server stop; pass confirm:true with a required environment selector. It has no remote targeting flags. Ledger kind: environment-stop-cancelled. Full ledger set addendum: environment-stop-cancelled.',
   'W2524 T3B: environment-forget removes a saved Orca environment without contacting its host (destructive write); pass confirm:true and confirmDestructive:true with a required environment selector. It has no remote targeting flags and always passes --yes to Orca. Ledger kind: environment-forgotten. Full ledger set addendum: environment-forgotten.',
   'W2524 T3B: pair creates a pairing offer for this Orca host; pass confirm:true, with optional mobile, relay (requires mobile), address, grantDesktopControl, rotate, and remote targeting. Ledger kind: pairing-offer-created.',
+  'W2524 T3B: pair-revoke immediately revokes access for a device or access link by required ID from pair-devices; pass confirm:true and confirmDestructive:true, with optional remote targeting. Ledger kind: pairing-access-revoked.',
   'Full ledger set addendum: pairing-offer-created.',
+  'Full ledger set addendum: pairing-access-revoked.',
   'Selector verbs (gate-list/task-list/inbox) resolve the Orca workspace from the working directory when runId is absent; pass runId (see run-bindings) or configure the cwd option / ORCA_CWD when Orca reports selector_ambiguous.',
 ].join(' ')
 export { ORCA_HUB_PARAMETERS, ORCA_HUB_PARAMETER_SCHEMA, ORCA_HUB_OUTPUT_SCHEMA } from './tools-schema.ts'

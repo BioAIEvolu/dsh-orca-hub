@@ -213,6 +213,13 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       typedArg<string>(args, 'pairingCode', 'string', action)
       typedArg<string>(args, 'environment', 'string', action)
       return { ok: true, action, data: await deps.hub.pairMobile({ targetHost, ...remoteOf(args) }) } }
+  case 'pair-revoke':
+    if (args.confirm !== true) return fail('invalid-argument', 'pair revoke revokes access for a device or access link by ID (destructive: immediately disconnects it) — pass confirm:true to proceed')
+    if (args.confirmDestructive !== true) return fail('invalid-argument', 'pair-revoke is destructive: pass confirmDestructive:true as well (second confirmation)')
+    { const id = requiredString(args, 'id')
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.pairRevoke({ id, ...remoteOf(args) }) } }
   case 'pair':
     if (args.confirm !== true) return fail('invalid-argument', 'pair issues a pairing offer/link for this Orca host (may grant desktop control or rotate the offer) — pass confirm:true to proceed')
     { const mobile = typedArg<boolean>(args, 'mobile', 'boolean', action)

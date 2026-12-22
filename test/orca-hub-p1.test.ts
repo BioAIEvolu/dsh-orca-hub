@@ -430,6 +430,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'tab-profile-show': { page: 'page-1' },
   'pair-devices': {},
   'pair-mobile': { targetHost: 'host-1', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
+  'pair-revoke': { id: 'device-1', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true, confirmDestructive: true },
   'pair': { mobile: true, relay: true, address: 'host.example', grantDesktopControl: true, rotate: true, pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'search': { query: 'test', fresh: true, sort: 'relevance', debug: true },
   'environment-status': { environment: 'env1' },
@@ -1809,7 +1810,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 410, 'HUB_ACTIONS.length must be 410 after W2524 T3B pair-mobile, got ' + actions.size)
+  assert.equal(actions.size, 411, 'HUB_ACTIONS.length must be 411 after W2524 T3B pair-revoke, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3558,7 +3559,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1840, 'total action-key pairs: ' + totalPairs + ' (measured after adding pair-mobile)')
+  assert.equal(totalPairs, 1845, 'total action-key pairs: ' + totalPairs + ' (measured after adding pair-revoke)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -11874,4 +11875,108 @@ test('W2524 T3B: pair-mobile records done/planned and failed/planned ledger rows
     data: Array<{ phase: string }>
   }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2524 T3B: pair-revoke builds exact CLI argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.pairRevoke({
+    id: 'device-1', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'pair', 'revoke', 'device-1', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: pair-revoke requires both confirmations before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const firstMessage = 'pair revoke revokes access for a device or access link by ID (destructive: immediately disconnects it) — pass confirm:true to proceed'
+  const secondMessage = 'pair-revoke is destructive: pass confirmDestructive:true as well (second confirmation)'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({
+      action: 'pair-revoke', id: '', confirm, confirmDestructive: true,
+    }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, firstMessage)
+  }
+  for (const confirmDestructive of [undefined, false, 'true', 1]) {
+    const receipt = await handler({
+      action: 'pair-revoke', id: '', confirm: true, confirmDestructive,
+    }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, secondMessage)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: pair-revoke rejects invalid IDs and remote targeting before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  for (const id of [undefined, '', ' ', 7]) {
+    await assert.rejects(() => adapter.pairRevoke({ id } as never), { code: 'invalid-argument' })
+  }
+  for (const input of [
+    { pairingCode: 7 }, { pairingCode: '' }, { environment: false }, { environment: ' ' },
+  ]) {
+    await assert.rejects(() => adapter.pairRevoke({ id: 'device-1', ...input } as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    {}, { id: '' }, { id: ' ' }, { id: 7 }, { pairingCode: 7 }, { pairingCode: '' },
+    { environment: false }, { environment: ' ' },
+  ]) {
+    const receipt = await handler({
+      action: 'pair-revoke', ...input, confirm: true, confirmDestructive: true,
+    }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: pair-revoke records done/planned and failed/planned ledger rows', async () => {
+  const pairingCode = 'fake-pair-code'
+  const input = {
+    id: 'device-1', pairingCode, environment: 'env1', confirm: true, confirmDestructive: true,
+  }
+  const ledgerInput = { id: 'device-1', environment: 'env1' }
+  const success = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { revoked: true } }), stderr: '',
+  }])
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null, onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({ action: 'pair-revoke', ...input }) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(success.calls[0]!.args.slice(1), [
+    'pair', 'revoke', 'device-1', '--pairing-code', pairingCode, '--environment', 'env1', '--json',
+  ])
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'pairing-access-revoked' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [ledgerInput, ledgerInput])
+  assert.ok(!JSON.stringify(successLedgerEvents).includes(pairingCode))
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'pair_revoke_failed', message: 'pair revoke failed' } }), stderr: '',
+  }])
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null, onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({ action: 'pair-revoke', ...input }) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'pairing-access-revoked' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [ledgerInput])
+  assert.ok(!JSON.stringify(failureLedgerEvents).includes(pairingCode))
 })

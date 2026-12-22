@@ -464,6 +464,18 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('pair-mobile', flags)
   }
 
+  async pairRevoke(input: { id: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (typeof input.id !== 'string' || input.id.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'pair-revoke requires a non-empty id')
+    }
+    for (const [name, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'pair-revoke ' + name + ' must be a non-empty string')
+      }
+    }
+    return this.call('pair-revoke', [input.id, ...this.remoteTargetFlags(input)])
+  }
+
   async pair(input: { mobile?: boolean; relay?: boolean; address?: string; grantDesktopControl?: boolean; rotate?: boolean; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     for (const [name, value] of Object.entries({
       mobile: input.mobile, relay: input.relay, grantDesktopControl: input.grantDesktopControl, rotate: input.rotate,

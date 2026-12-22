@@ -381,6 +381,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'tab-profile-use-default': ['confirm', 'page', 'worktree'],
   'pair-devices': ['environment', 'pairingCode'],
   'pair-mobile': ['confirm', 'environment', 'pairingCode', 'targetHost'],
+  'pair-revoke': ['confirm', 'confirmDestructive', 'environment', 'id', 'pairingCode'],
   'pair': ['address', 'confirm', 'environment', 'grantDesktopControl', 'mobile', 'pairingCode', 'relay', 'rotate'],
   'search': ['agent', 'cursor', 'debug', 'environment', 'fresh', 'limit', 'pairingCode', 'path', 'query', 'scope', 'since', 'sort'],
   'environment-status': ['environment'],
