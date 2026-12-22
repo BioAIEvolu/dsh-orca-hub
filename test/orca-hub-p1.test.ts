@@ -495,6 +495,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'plugin-uninstall': { plugin: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true, confirmDestructive: true },
   'plugin-update': { plugin: 'example-plugin', approve: 'fp-123', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'plugin-system-on': { pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
+  'plugin-system-off': { pairingCode: 'fake-pair-code', environment: 'env1', confirm: true, confirmDestructive: true },
   'plugin-inspect': { path: './plugin' },
   'plugin-validate': { path: './plugin' },
   'plugin-catalog-list': {},
@@ -1881,7 +1882,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 449, 'HUB_ACTIONS.length must be 449 after W2549 T3D plugin-system-on, got ' + actions.size)
+  assert.equal(actions.size, 450, 'HUB_ACTIONS.length must be 450 after W2549 T3D plugin-system-off, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3713,7 +3714,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 2112, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D plugin-system-on)')
+  assert.equal(totalPairs, 2116, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D plugin-system-off)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -14322,6 +14323,106 @@ test('W2549 T3D: plugin-system-on records done/planned and failed/planned ledger
   const failureReceipt = await failureHandler(input) as { ok: boolean }
   assert.equal(failureReceipt.ok, false)
   const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'plugin-system-enabled' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureEntries.map((entry) => entry.input), [expectedLedgerInput])
+  assert.ok(!JSON.stringify(failureLedger.data).includes('fake-pair-code'))
+})
+
+test('W2549 T3D: plugin-system-off builds exact local and remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const local = await adapter.pluginSystemOff({})
+  assert.deepEqual(local.args, ['plugin', 'system', 'off', '--json'])
+  const remote = await adapter.pluginSystemOff({ pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(remote.args, [
+    'plugin', 'system', 'off', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(local.result, { dryRun: true })
+  assert.deepEqual(remote.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: plugin-system-off requires both literal confirmations before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const hub = createOrcaHub({ spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  for (const confirm of [undefined, false, 'true', 1, null]) {
+    const receipt = await handler({
+      action: 'plugin-system-off', confirm, confirmDestructive: true, pairingCode: 42, environment: ' ',
+    }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'plugin system off stops every plugin on the Orca host and pauses plugin automations (destructive) — pass confirm:true to proceed')
+  }
+  const secondGate = await handler({ action: 'plugin-system-off', confirm: true }) as {
+    ok: boolean; error: { code: string; message: string }
+  }
+  assert.equal(secondGate.ok, false)
+  assert.equal(secondGate.error.code, 'invalid-argument')
+  assert.equal(secondGate.error.message, 'plugin-system-off is destructive: pass confirmDestructive:true as well (second confirmation)')
+  assert.deepEqual(hub.ledger({ kind: 'plugin-system-disabled' }), [])
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: plugin-system-off rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const adapter = createOrcaAdapter({ spawn })
+  const invalid: Array<Record<string, unknown>> = [
+    { pairingCode: '' }, { pairingCode: '  ' }, { pairingCode: 42 }, { pairingCode: false },
+    { environment: '' }, { environment: '  ' }, { environment: 42 }, { environment: false },
+    { plugin: 'example-plugin' },
+  ]
+  for (const patch of invalid) {
+    const receipt = await handler({ action: 'plugin-system-off', confirm: true, confirmDestructive: true, ...patch }) as {
+      ok: boolean; error?: { code: string }
+    }
+    assert.equal(receipt.ok, false, JSON.stringify(patch))
+    assert.equal(receipt.error?.code, 'invalid-argument', JSON.stringify(patch))
+    await assert.rejects(
+      () => adapter.pluginSystemOff(patch as Parameters<typeof adapter.pluginSystemOff>[0]),
+      (error: unknown) => (error as { code?: string }).code === 'invalid-argument',
+      JSON.stringify(patch),
+    )
+  }
+  await assert.rejects(
+    () => adapter.pluginSystemOff({ confirm: true } as Parameters<typeof adapter.pluginSystemOff>[0]),
+    (error: unknown) => (error as { code?: string }).code === 'invalid-argument',
+  )
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: plugin-system-off records done/planned and failed/planned ledger rows without pairingCode', async () => {
+  const input = { action: 'plugin-system-off', confirm: true, confirmDestructive: true, pairingCode: 'fake-pair-code', environment: 'env1' }
+  const expectedLedgerInput = { environment: input.environment }
+  const success = recordingSpawn([ok({ disabled: true })])
+  const successEntries: Array<Record<string, unknown>> = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null, onLedger: (entry) => successEntries.push(entry),
+  }) })
+  const successReceipt = await successHandler(input) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  assert.equal(success.calls.length, 1)
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'plugin-system-disabled' }) as {
+    data: Array<{ phase: string; input?: Record<string, unknown> }>
+  }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.equal(successEntries.length, 2)
+  assert.deepEqual(successEntries.map((entry) => entry.input), [expectedLedgerInput, expectedLedgerInput])
+  assert.ok(!JSON.stringify(successLedger.data).includes('fake-pair-code'))
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'plugin_system_off_failed', message: 'plugin system could not be disabled' } }), stderr: '',
+  }])
+  const failureEntries: Array<Record<string, unknown>> = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null, onLedger: (entry) => failureEntries.push(entry),
+  }) })
+  const failureReceipt = await failureHandler(input) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'plugin-system-disabled' }) as {
     data: Array<{ phase: string }>
   }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])

@@ -469,4 +469,5 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'plugin-uninstall': ['confirm', 'confirmDestructive', 'environment', 'pairingCode', 'plugin'],
   'plugin-update': ['all', 'approve', 'confirm', 'environment', 'pairingCode', 'plugin'],
   'plugin-system-on': ['confirm', 'environment', 'pairingCode'],
+  'plugin-system-off': ['confirm', 'confirmDestructive', 'environment', 'pairingCode'],
 }

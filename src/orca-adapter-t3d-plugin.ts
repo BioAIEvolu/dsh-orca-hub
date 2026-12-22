@@ -4,7 +4,7 @@ import { OrcaHubError } from './errors.ts'
 import { resolveOrcaBinary } from './orca-adapter-core.ts'
 import type { OrcaCall } from './orca-adapter-core.ts'
 
-/** W2549 T3D: plugin-family adapter methods (23 actions); split for the 800-line budget. */
+/** W2549 T3D: plugin-family adapter methods (24 actions); split for the 800-line budget. */
 export interface PluginCatalogAddInput {
   source: string
   ref?: string
@@ -48,6 +48,11 @@ export interface PluginUninstallInput {
 }
 
 export interface PluginSystemOnInput {
+  pairingCode?: string
+  environment?: string
+}
+
+export interface PluginSystemOffInput {
   pairingCode?: string
   environment?: string
 }
@@ -235,6 +240,23 @@ export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
       }
     }
     return this.call('plugin-system-on', ['on', ...this.remoteTargetFlags(input)])
+  }
+
+  async pluginSystemOff(input: PluginSystemOffInput): Promise<OrcaCall> {
+    if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+      throw new OrcaHubError('invalid-argument', 'plugin-system-off requires an object of remote selectors')
+    }
+    for (const key of Object.keys(input)) {
+      if (key !== 'pairingCode' && key !== 'environment') {
+        throw new OrcaHubError('invalid-argument', 'plugin-system-off does not accept ' + key)
+      }
+    }
+    for (const [key, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'plugin-system-off ' + key + ' must be a non-empty string')
+      }
+    }
+    return this.call('plugin-system-off', ['off', ...this.remoteTargetFlags(input)])
   }
 
   async pluginCatalogAdd(input: PluginCatalogAddInput): Promise<OrcaCall> {
