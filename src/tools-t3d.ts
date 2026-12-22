@@ -1,7 +1,7 @@
 import { fail, requiredString, typedArg, type HubToolDeps } from './tools-shared.ts'
 import { automationsCreateInput, automationsEditInput } from './tools-t3d-input.ts'
 
-/** W2549 T3D: branch table for the 34 T3D actions. */
+/** W2549 T3D: branch table for the 35 T3D actions. */
 export async function t3dSwitch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
     case 'automations-create': {
@@ -63,6 +63,17 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
         environment: typedArg<string>(args, 'environment', 'string', action),
       }
       return { ok: true, action, data: await deps.hub.botToolsAdd(input) }
+    }
+    case 'bot-tools-rm': {
+      if (args.confirm !== true) return fail('invalid-argument', "bot tools rm removes one of a bot's own MCP tools (capability boundary change, destructive) — pass confirm:true to proceed")
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'bot-tools-rm is destructive: pass confirmDestructive:true as well (second confirmation)')
+      const input = {
+        name: requiredString(args, 'name'),
+        bot: typedArg<string>(args, 'bot', 'string', action),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.botToolsRm(input) }
     }
     default:
       return undefined

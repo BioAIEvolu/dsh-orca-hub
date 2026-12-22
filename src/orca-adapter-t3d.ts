@@ -85,7 +85,14 @@ export interface BotToolsAddInput {
   environment?: string
 }
 
-/** W2549 T3D: non-plugin T3D adapter methods (16 actions). */
+export interface BotToolsRmInput {
+  name: string
+  bot?: string
+  pairingCode?: string
+  environment?: string
+}
+
+/** W2549 T3D: non-plugin T3D adapter methods (17 actions). */
 export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
   async automationsCreate(input: AutomationsCreateInput): Promise<OrcaCall> {
     const required = { name: input.name, prompt: input.prompt }
@@ -343,5 +350,23 @@ export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
     if (input.bot !== undefined) flags.push('--bot', input.bot)
     flags.push(...this.remoteTargetFlags(input))
     return this.call('bot-tools-add', flags)
+  }
+
+  async botToolsRm(input: BotToolsRmInput): Promise<OrcaCall> {
+    if (typeof input.name !== 'string' || input.name.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'bot-tools-rm name must be a non-empty string')
+    }
+    for (const [key, value] of Object.entries({
+      bot: input.bot, pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `bot-tools-rm ${key} must be a non-empty string`)
+      }
+    }
+
+    const flags: string[] = ['rm', input.name]
+    if (input.bot !== undefined) flags.push('--bot', input.bot)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('bot-tools-rm', flags)
   }
 }
