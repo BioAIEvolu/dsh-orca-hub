@@ -242,6 +242,7 @@ export const ORCA_VERBS = {
   'skills-get': { group: 'skills', verb: 'get' },
   'skills-installed': { group: 'skills', verb: 'installed' },
   'skills-install': { group: 'skills', verb: 'install' },
+  'skills-update': { group: 'skills', verb: 'update' },
   'skills-list': { group: 'skills', verb: 'list' },
   'skills-share': { group: 'skills', verb: 'share' },
   // W2147 B4: top-level browser automation (43 commands, flags verified against

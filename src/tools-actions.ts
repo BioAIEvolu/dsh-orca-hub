@@ -379,6 +379,7 @@ export const HUB_ACTIONS = [  'status',
   'plugin-system-on',
   'plugin-system-off',
   'skills-install',
+  'skills-update',
   // W2335 B2 T1 余量
 ] as const
 
@@ -589,6 +590,8 @@ export const DESCRIPTION = [
   'Full ledger set addendum: plugin-system-disabled.',
   'W2549 T3D: skills-install installs bundled Orca skills into the shared skills folder and links them into agent folders (writes code/skills); pass confirm:true with optional repeated skill names, all, agent targets, local, force, dryRun, and pairingCode/environment remote targeting. Omit skill and all to list installable skill names. Pairing codes are omitted from ledger inputs. Ledger kind: skills-installed.',
   'Full ledger set addendum: skills-installed.',
+  "W2549 T3D: skills-update updates installed Orca skills to this Orca build's version (changes future model behavior/execution); pass confirm:true with optional repeated skill names, all, agent targets, local, force, dryRun, and pairingCode/environment remote targeting. Omit skill and all to list updatable skill names. Pairing codes are omitted from ledger inputs. Ledger kind: skills-updated.",
+  'Full ledger set addendum: skills-updated.',
   'Full ledger set addendum: browser-command-executed.',
   'Selector verbs (gate-list/task-list/inbox) resolve the Orca workspace from the working directory when runId is absent; pass runId (see run-bindings) or configure the cwd option / ORCA_CWD when Orca reports selector_ambiguous.',
   'Deprecated aliases (still accepted; use the canonical action): browser-tab-profile-list -> tab-profile-list; browser-tab-profile-show -> tab-profile-show; browser-tab-profile-create -> tab-profile-create; browser-tab-profile-set -> tab-profile-set; browser-tab-profile-use-default -> tab-profile-use-default.',

@@ -1,5 +1,5 @@
 import { OrcaHubComputer } from './hub-computer.ts'
-import type { AutomationsCancelRunInput, AutomationsCreateInput, AutomationsEditInput, AutomationsRemoveInput, AutomationsRunInput, BotSetInput, BotToolsAddInput, BotToolsRmInput, ClaudeTeamsInput, EvalPageInput, ExecBrowserInput, OrcaAdapterT3d, SkillsInstallInput } from './orca-adapter-t3d.ts'
+import type { AutomationsCancelRunInput, AutomationsCreateInput, AutomationsEditInput, AutomationsRemoveInput, AutomationsRunInput, BotSetInput, BotToolsAddInput, BotToolsRmInput, ClaudeTeamsInput, EvalPageInput, ExecBrowserInput, OrcaAdapterT3d, SkillsInstallInput, SkillsUpdateInput } from './orca-adapter-t3d.ts'
 import type { PluginCatalogAddInput, PluginCatalogRmInput, PluginCheckInput, PluginDevEmitInput, PluginDevHookInput, PluginDevLoadInput, PluginDevReloadInput, PluginDevRequestInput, PluginDevUnloadInput, PluginDevWatchInput, PluginDisableInput, PluginEnableInput, PluginInstallInput, PluginSystemOnInput, PluginTestInput, PluginUninstallInput, PluginUpdateInput } from './orca-adapter-t3d-plugin.ts'
 import type { PluginSystemOffInput } from './orca-adapter-t3d-plugin.ts'
 
@@ -8,6 +8,11 @@ export class OrcaHubT3d extends OrcaHubComputer {
   async skillsInstall(input: SkillsInstallInput): Promise<Record<string, unknown>> {
     const ledgerInput = Object.fromEntries(Object.entries(input).filter(([key, value]) => key !== 'pairingCode' && value !== undefined))
     return this.mutating('skills-installed', ledgerInput, () => (this.adapter as OrcaAdapterT3d).skillsInstall(input))
+  }
+
+  async skillsUpdate(input: SkillsUpdateInput): Promise<Record<string, unknown>> {
+    const ledgerInput = Object.fromEntries(Object.entries(input).filter(([key, value]) => key !== 'pairingCode' && value !== undefined))
+    return this.mutating('skills-updated', ledgerInput, () => (this.adapter as OrcaAdapterT3d).skillsUpdate(input))
   }
 
   async automationsCreate(input: AutomationsCreateInput): Promise<Record<string, unknown>> {

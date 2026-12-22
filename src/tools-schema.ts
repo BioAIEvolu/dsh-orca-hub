@@ -447,6 +447,22 @@ export const ORCA_HUB_PARAMETERS = {
   data: { type: 'string', description: 'plugin-dev-emit: optional --data <json>; must be a valid JSON string and is forwarded unchanged; plugin-dev-hook: required --data <json>, must be valid JSON and is forwarded unchanged; plugin-dev-request: optional --data <json>, must be a valid JSON string and is forwarded unchanged.' },
 } as const
 
+const SKILLS_UPDATE_PARAMETER_DESCRIPTIONS = {
+  skill: ' skills-update: optional installed skill name or array of non-empty names, emitted as repeated --skill selectors; omit skill and all to list updatable names.',
+  all: ' skills-update: update all installed Orca skills.',
+  agent: ' skills-update: optional non-empty comma-separated agent target names.',
+  local: ' skills-update: pass --local to update into the current project instead of the global shared skills folder.',
+  force: ' skills-update: pass --force to request forced updates.',
+  dryRun: ' skills-update: pass --dry-run to preview the update plan without writing.',
+  pairingCode: ' skills-update: optional non-empty remote --pairing-code selector, omitted from ledger inputs.',
+  environment: ' skills-update: optional non-empty remote --environment selector, included in ledger inputs when defined.',
+  confirm: ' skills-update: required before updating installed Orca skills to this build (changes future model behavior/execution), including dry-run and name-listing requests.',
+} as const
+for (const [key, addition] of Object.entries(SKILLS_UPDATE_PARAMETER_DESCRIPTIONS)) {
+  const definition = ORCA_HUB_PARAMETERS[key as keyof typeof ORCA_HUB_PARAMETERS] as { description: string }
+  definition.description += addition
+}
+
 /** Raw DSH JSON Schema (DSH tools.register expects JSON Schema, not the author DSL). */
 export const ORCA_HUB_PARAMETER_SCHEMA = (() => {
   const properties: Record<string, unknown> = {}

@@ -471,4 +471,5 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'plugin-system-on': ['confirm', 'environment', 'pairingCode'],
   'plugin-system-off': ['confirm', 'confirmDestructive', 'environment', 'pairingCode'],
   'skills-install': ['agent', 'all', 'confirm', 'dryRun', 'environment', 'force', 'local', 'pairingCode', 'skill'],
+  'skills-update': ['agent', 'all', 'confirm', 'dryRun', 'environment', 'force', 'local', 'pairingCode', 'skill'],
 }
