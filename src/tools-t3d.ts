@@ -41,6 +41,18 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.automationsCancelRun(input) }
     }
+    case 'bot-set': {
+      if (args.confirm !== true) return fail('invalid-argument', 'bot set changes a bot\'s default agent/model/effort for future chats and automations (persistent config) — pass confirm:true to proceed')
+      const input = {
+        bot: requiredString(args, 'bot'),
+        agent: typedArg<string>(args, 'agent', 'string', action),
+        model: typedArg<string>(args, 'model', 'string', action),
+        effort: typedArg<string>(args, 'effort', 'string', action),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.botSet(input) }
+    }
     default:
       return undefined
   }

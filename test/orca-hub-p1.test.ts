@@ -335,6 +335,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
     automationId: '2f9e0000-0000-4000-8000-000000000001', run: '8c1d0000-0000-4000-8000-000000000002',
     pairingCode: 'fake-pair-code', environment: 'env1', confirm: true,
   },
+  'bot-set': { bot: 'assistant', agent: 'codex', model: 'gpt-6.1-terra', effort: 'high', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'bot-asks': {},
   'bot-chats': {},
   'bot-connectors': {},
@@ -1858,7 +1859,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 426, 'HUB_ACTIONS.length must be 426 after W2549 T3D automations-cancel-run, got ' + actions.size)
+  assert.equal(actions.size, 427, 'HUB_ACTIONS.length must be 427 after W2549 T3D bot-set, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3689,7 +3690,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1987, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D automations-cancel-run)')
+  assert.equal(totalPairs, 1994, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D bot-set)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -13407,5 +13408,94 @@ test('W2549 T3D: automations-cancel-run records done/planned and failed/planned 
   const failureReceipt = await failureHandler(input) as { ok: boolean }
   assert.equal(failureReceipt.ok, false)
   const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'automation-run-cancelled' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2549 T3D: bot-set builds exact local and remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const input = { bot: 'assistant', agent: 'codex', model: 'default', effort: 'default' }
+  const local = await adapter.botSet(input)
+  assert.deepEqual(local.args, [
+    'bot', 'set', '--bot', 'assistant', '--agent', 'codex', '--model', 'default', '--effort', 'default', '--json',
+  ])
+  const remote = await adapter.botSet({ ...input, pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(remote.args, [
+    'bot', 'set', '--bot', 'assistant', '--agent', 'codex', '--model', 'default', '--effort', 'default',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(local.result, { dryRun: true })
+  assert.deepEqual(remote.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: bot-set requires confirm before argument validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'bot-set', bot: '', confirm: false }) as {
+    ok: boolean; error: { code: string; message: string }
+  }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, "bot set changes a bot's default agent/model/effort for future chats and automations (persistent config) — pass confirm:true to proceed")
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: bot-set rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const base = { action: 'bot-set', confirm: true, bot: 'assistant' }
+  const invalid: Array<Record<string, unknown>> = [
+    { bot: '' }, { bot: '   ' }, { bot: 42 },
+    { agent: 42 }, { agent: '' }, { agent: '  ' },
+    { model: false }, { model: '' }, { model: '  ' },
+    { effort: 3 }, { effort: '' }, { effort: '  ' },
+    { agent: undefined, model: undefined, effort: undefined },
+    { agent: 'codex', pairingCode: 42 }, { agent: 'codex', pairingCode: '' },
+    { agent: 'codex', environment: false }, { agent: 'codex', environment: ' ' },
+  ]
+  for (const patch of invalid) {
+    const receipt = await handler({ ...base, ...patch }) as { ok: boolean; error?: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(patch))
+    assert.equal(receipt.error?.code, 'invalid-argument', JSON.stringify(patch))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: bot-set records done/planned and failed/planned ledger rows without pairingCode', async () => {
+  const input = {
+    action: 'bot-set', confirm: true, bot: 'assistant', agent: 'codex', model: 'gpt-6.1-terra', effort: 'high',
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  }
+  const success = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { bot: 'assistant' } }), stderr: '',
+  }])
+  const capturedLedger: Array<Record<string, unknown>> = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null, onLedger: (entry) => capturedLedger.push(entry),
+  }) })
+  const successReceipt = await successHandler(input) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(success.calls[0]!.args.slice(1), [
+    'bot', 'set', '--bot', 'assistant', '--agent', 'codex', '--model', 'gpt-6.1-terra', '--effort', 'high',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'bot-set' }) as {
+    data: Array<{ phase: string; input?: Record<string, unknown> }>
+  }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(!JSON.stringify(successLedger.data).includes('fake-pair-code'))
+  assert.equal(capturedLedger.length, 2)
+  const expectedLedgerInput = { bot: 'assistant', agent: 'codex', model: 'gpt-6.1-terra', effort: 'high', environment: 'env1' }
+  assert.ok(capturedLedger.every((entry) => !('pairingCode' in (entry.input as Record<string, unknown>))))
+  assert.ok(capturedLedger.every((entry) => JSON.stringify(entry.input) === JSON.stringify(expectedLedgerInput)))
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'bot_set_failed', message: 'bot set failed' } }), stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler(input) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'bot-set' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
 })

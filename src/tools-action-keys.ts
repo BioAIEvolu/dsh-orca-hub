@@ -446,4 +446,5 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'automations-remove': ['automationId', 'confirm', 'confirmDestructive', 'environment', 'pairingCode'],
   'automations-run': ['automationId', 'confirm', 'environment', 'pairingCode'],
   'automations-cancel-run': ['automationId', 'confirm', 'environment', 'pairingCode', 'run'],
+  'bot-set': ['agent', 'bot', 'confirm', 'effort', 'environment', 'model', 'pairingCode'],
 }

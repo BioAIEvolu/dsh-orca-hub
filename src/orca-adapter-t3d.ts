@@ -68,6 +68,15 @@ export interface AutomationsCancelRunInput {
   environment?: string
 }
 
+export interface BotSetInput {
+  bot: string
+  agent?: string
+  model?: string
+  effort?: string
+  pairingCode?: string
+  environment?: string
+}
+
 /** W2549 T3D: non-plugin T3D adapter methods (15 actions). */
 export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
   async automationsCreate(input: AutomationsCreateInput): Promise<OrcaCall> {
@@ -285,5 +294,27 @@ export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
     }
     const flags = [input.automationId, '--run', input.run, ...this.remoteTargetFlags(input)]
     return this.call('automations-cancel-run', flags)
+  }
+
+  async botSet(input: BotSetInput): Promise<OrcaCall> {
+    const strings = {
+      bot: input.bot, agent: input.agent, model: input.model, effort: input.effort,
+      pairingCode: input.pairingCode, environment: input.environment,
+    }
+    for (const [key, value] of Object.entries(strings)) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `bot-set ${key} must be a non-empty string`)
+      }
+    }
+    if (input.agent === undefined && input.model === undefined && input.effort === undefined) {
+      throw new OrcaHubError('invalid-argument', 'bot-set requires at least one of agent, model, or effort')
+    }
+
+    const flags: string[] = ['--bot', input.bot]
+    if (input.agent !== undefined) flags.push('--agent', input.agent)
+    if (input.model !== undefined) flags.push('--model', input.model)
+    if (input.effort !== undefined) flags.push('--effort', input.effort)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('bot-set', flags)
   }
 }
