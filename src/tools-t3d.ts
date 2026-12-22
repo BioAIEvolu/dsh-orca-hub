@@ -190,6 +190,22 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.pluginDevReload(input) }
     }
+    case 'plugin-dev-request': {
+      if (args.confirm !== true) return fail('invalid-argument', 'plugin dev request calls a development plugin worker handler (runs plugin code) — pass confirm:true to proceed')
+      if (args.timeoutMs !== undefined && typeof args.timeoutMs !== 'number') {
+        return fail('invalid-argument', 'plugin-dev-request timeoutMs must be a number')
+      }
+      const input = {
+        target: requiredString(args, 'target'),
+        name: requiredString(args, 'name'),
+        data: typedArg<string>(args, 'data', 'string', action),
+        panel: typedArg<string>(args, 'panel', 'string', action),
+        timeoutMs: args.timeoutMs as number | undefined,
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.pluginDevRequest(input) }
+    }
     default:
       return undefined
   }

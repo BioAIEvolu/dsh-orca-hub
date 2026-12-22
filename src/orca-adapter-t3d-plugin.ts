@@ -2,7 +2,7 @@ import { OrcaAdapterComputer } from './orca-adapter-computer.ts'
 import { OrcaHubError } from './errors.ts'
 import type { OrcaCall } from './orca-adapter-core.ts'
 
-/** W2549 T3D: plugin-family adapter methods (19 actions); split for the 800-line budget. */
+/** W2549 T3D: plugin-family adapter methods (20 actions); split for the 800-line budget. */
 export interface PluginCatalogAddInput {
   source: string
   ref?: string
@@ -55,6 +55,16 @@ export interface PluginDevLoadInput {
 export interface PluginDevReloadInput {
   dir?: string
   approve?: string
+  pairingCode?: string
+  environment?: string
+}
+
+export interface PluginDevRequestInput {
+  target: string
+  name: string
+  data?: string
+  panel?: string
+  timeoutMs?: number
   pairingCode?: string
   environment?: string
 }
@@ -206,5 +216,38 @@ export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
     if (input.approve !== undefined) flags.push('--approve', input.approve)
     flags.push(...this.remoteTargetFlags(input))
     return this.call('plugin-dev-reload', flags)
+  }
+
+  async pluginDevRequest(input: PluginDevRequestInput): Promise<OrcaCall> {
+    for (const [key, value] of Object.entries({ target: input.target, name: input.name })) {
+      if (typeof value !== 'string' || value.trim() === '') {
+        throw new OrcaHubError('invalid-argument', `plugin-dev-request ${key} must be a non-empty string`)
+      }
+    }
+    for (const [key, value] of Object.entries({
+      panel: input.panel, pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `plugin-dev-request ${key} must be a non-empty string`)
+      }
+    }
+    if (input.data !== undefined) {
+      if (typeof input.data !== 'string') {
+        throw new OrcaHubError('invalid-argument', 'plugin-dev-request data must be a valid JSON string')
+      }
+      try { JSON.parse(input.data) } catch {
+        throw new OrcaHubError('invalid-argument', 'plugin-dev-request data must be a valid JSON string')
+      }
+    }
+    if (input.timeoutMs !== undefined && (!Number.isInteger(input.timeoutMs) || input.timeoutMs < 1 || input.timeoutMs > 120000)) {
+      throw new OrcaHubError('invalid-argument', 'plugin-dev-request timeoutMs must be an integer from 1 to 120000')
+    }
+
+    const flags = ['request', input.target, input.name]
+    if (input.data !== undefined) flags.push('--data', input.data)
+    if (input.panel !== undefined) flags.push('--panel', input.panel)
+    if (input.timeoutMs !== undefined) flags.push('--timeout-ms', String(input.timeoutMs))
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('plugin-dev-request', flags)
   }
 }
