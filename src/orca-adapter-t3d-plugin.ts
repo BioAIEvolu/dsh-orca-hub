@@ -23,6 +23,12 @@ export interface PluginCheckInput {
   environment?: string
 }
 
+export interface PluginTestInput {
+  dir?: string
+  pairingCode?: string
+  environment?: string
+}
+
 export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
   async pluginCatalogAdd(input: PluginCatalogAddInput): Promise<OrcaCall> {
     if (typeof input.source !== 'string' || input.source.trim() === '') {
@@ -71,5 +77,19 @@ export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
 
     const flags = [...(input.dir !== undefined ? [input.dir] : []), ...this.remoteTargetFlags(input)]
     return this.call('plugin-check', flags)
+  }
+
+  async pluginTest(input: PluginTestInput): Promise<OrcaCall> {
+    if (input.dir !== undefined && (typeof input.dir !== 'string' || input.dir.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'plugin-test dir must be a non-empty string when provided')
+    }
+    for (const [key, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `plugin-test ${key} must be a non-empty string`)
+      }
+    }
+
+    const flags = [...(input.dir !== undefined ? [input.dir] : []), ...this.remoteTargetFlags(input)]
+    return this.call('plugin-test', flags)
   }
 }

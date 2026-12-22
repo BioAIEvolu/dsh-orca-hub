@@ -139,6 +139,15 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.pluginCheck(input) }
     }
+    case 'plugin-test': {
+      if (args.confirm !== true) return fail('invalid-argument', "plugin test runs a plugin's own tests on this machine unsandboxed (executes plugin code with full user access) — pass confirm:true to proceed")
+      const input = {
+        dir: typedArg<string>(args, 'dir', 'string', action),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.pluginTest(input) }
+    }
     default:
       return undefined
   }
