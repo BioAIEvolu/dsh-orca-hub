@@ -109,6 +109,17 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.pageExec(input) }
     }
+    case 'plugin-catalog-add': {
+      if (args.confirm !== true) return fail('invalid-argument', 'plugin catalog add adds a plugin catalog source (supply-chain source change; needs --approve fingerprint) — pass confirm:true to proceed')
+      const input = {
+        source: requiredString(args, 'source'),
+        ref: typedArg<string>(args, 'ref', 'string', action),
+        approve: typedArg<string>(args, 'approve', 'string', action),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.pluginCatalogAdd(input) }
+    }
     default:
       return undefined
   }

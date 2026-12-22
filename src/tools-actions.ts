@@ -360,6 +360,7 @@ export const HUB_ACTIONS = [  'status',
   'claude-teams',
   'eval',
   'exec',
+  'plugin-catalog-add',
   // W2335 B2 T1 余量
 ] as const
 
@@ -532,6 +533,8 @@ export const DESCRIPTION = [
   'eval evaluates arbitrary JavaScript in the browser page context (security-sensitive); pass confirm:true with a required expression and optional worktree, expectUrl, page, and remote targeting. Pairing codes are omitted from ledger inputs. Ledger kind: page-evaluated.',
   'Full ledger set addendum: page-evaluated.',
   'exec runs an arbitrary agent-browser command against the active browser tab and bypasses the action whitelist; pass confirm:true with a required command and optional worktree, page, and remote targeting. Pairing codes are omitted from ledger inputs. Ledger kind: browser-command-executed.',
+  'W2549 T3D: plugin-catalog-add adds a plugin catalog source from an owner/repo or git URL (supply-chain source change; pass confirm:true and --approve <fingerprint>, with optional --ref and remote targeting). Ledger kind: plugin-catalog-added.',
+  'Full ledger set addendum: plugin-catalog-added.',
   'Full ledger set addendum: browser-command-executed.',
   'Selector verbs (gate-list/task-list/inbox) resolve the Orca workspace from the working directory when runId is absent; pass runId (see run-bindings) or configure the cwd option / ORCA_CWD when Orca reports selector_ambiguous.',
   'Deprecated aliases (still accepted; use the canonical action): browser-tab-profile-list -> tab-profile-list; browser-tab-profile-show -> tab-profile-show; browser-tab-profile-create -> tab-profile-create; browser-tab-profile-set -> tab-profile-set; browser-tab-profile-use-default -> tab-profile-use-default.',

@@ -1,5 +1,6 @@
 import { OrcaHubComputer } from './hub-computer.ts'
 import type { AutomationsCancelRunInput, AutomationsCreateInput, AutomationsEditInput, AutomationsRemoveInput, AutomationsRunInput, BotSetInput, BotToolsAddInput, BotToolsRmInput, ClaudeTeamsInput, EvalPageInput, ExecBrowserInput, OrcaAdapterT3d } from './orca-adapter-t3d.ts'
+import type { PluginCatalogAddInput } from './orca-adapter-t3d-plugin.ts'
 
 /** W2549 T3D: hub methods for the 36 T3D actions. */
 export class OrcaHubT3d extends OrcaHubComputer {
@@ -56,5 +57,10 @@ export class OrcaHubT3d extends OrcaHubComputer {
   async pageExec(input: ExecBrowserInput): Promise<Record<string, unknown>> {
     const ledgerInput = Object.fromEntries(Object.entries(input).filter(([key, value]) => key !== 'pairingCode' && value !== undefined))
     return this.mutating('browser-command-executed', ledgerInput, () => (this.adapter as OrcaAdapterT3d).execBrowser(input))
+  }
+
+  async pluginCatalogAdd(input: PluginCatalogAddInput): Promise<Record<string, unknown>> {
+    const ledgerInput = Object.fromEntries(Object.entries(input).filter(([key, value]) => key !== 'pairingCode' && value !== undefined))
+    return this.mutating('plugin-catalog-added', ledgerInput, () => (this.adapter as OrcaAdapterT3d).pluginCatalogAdd(input))
   }
 }

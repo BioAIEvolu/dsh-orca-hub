@@ -452,4 +452,5 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'claude-teams': ['claudeArgs', 'confirm'],
   'eval': ['confirm', 'environment', 'expectUrl', 'expression', 'page', 'pairingCode', 'worktree'],
   'exec': ['command', 'confirm', 'environment', 'page', 'pairingCode', 'worktree'],
+  'plugin-catalog-add': ['approve', 'confirm', 'environment', 'pairingCode', 'ref', 'source'],
 }

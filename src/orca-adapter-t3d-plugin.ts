@@ -1,4 +1,35 @@
 import { OrcaAdapterComputer } from './orca-adapter-computer.ts'
+import { OrcaHubError } from './errors.ts'
+import type { OrcaCall } from './orca-adapter-core.ts'
 
 /** W2549 T3D: plugin-family adapter methods (18 actions); split for the 800-line budget. */
-export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {}
+export interface PluginCatalogAddInput {
+  source: string
+  ref?: string
+  approve?: string
+  pairingCode?: string
+  environment?: string
+}
+
+export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
+  async pluginCatalogAdd(input: PluginCatalogAddInput): Promise<OrcaCall> {
+    if (typeof input.source !== 'string' || input.source.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'plugin-catalog-add source must be a non-empty string')
+    }
+    const strings = {
+      ref: input.ref, approve: input.approve,
+      pairingCode: input.pairingCode, environment: input.environment,
+    }
+    for (const [key, value] of Object.entries(strings)) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `plugin-catalog-add ${key} must be a non-empty string`)
+      }
+    }
+
+    const flags: string[] = ['add', input.source]
+    if (input.ref !== undefined) flags.push('--ref', input.ref)
+    if (input.approve !== undefined) flags.push('--approve', input.approve)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('plugin-catalog-add', flags)
+  }
+}
