@@ -429,6 +429,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'reference-add': { urls: ['https://example.com', 'ENG-1'], worktree: 'name:wt', referenceSite: 'jira-main', confirm: true },
   'reference-remove': { urls: ['https://example.com/spec'], keys: ['ENG-1'], worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'plugin-list': {},
+  'plugin-logs': { plugin: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'plugin-inspect': { path: './plugin' },
   'plugin-validate': { path: './plugin' },
   'plugin-catalog-list': {},
@@ -1797,7 +1798,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 398, 'HUB_ACTIONS.length must be 398 after W2511 T3C-2 clipboard-read, intercept-enable, intercept-disable, intercept-list, network, and set-headers, got ' + actions.size)
+  assert.equal(actions.size, 399, 'HUB_ACTIONS.length must be 399 after W2511 T3C-2 clipboard-read, intercept-enable, intercept-disable, intercept-list, network, set-headers, and plugin-logs, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3544,7 +3545,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1796, 'total read pairs: ' + totalPairs + ' (measured after adding clipboard-read)')
+  assert.equal(totalPairs, 1800, 'total read pairs: ' + totalPairs + ' (measured after adding plugin-logs)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -5289,6 +5290,73 @@ test('W2436 T2 batch 2: failed plugin-dev-inspect is marked failed in the ledger
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'plugin-dev-inspected' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2511 T3C-2: plugin-logs builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.pluginLogs({ plugin: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(result.args, ['plugin', 'logs', 'example-plugin', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: plugin-logs requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'plugin-logs', plugin: 'example-plugin', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'plugin logs reads a plugin\'s recent log lines (sensitive read — may contain secrets) — pass confirm:true to proceed')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: plugin-logs rejects invalid args before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidAdapterInputs: Array<Record<string, unknown>> = [
+    {},
+    { plugin: 7 },
+    { plugin: ' ' },
+    { plugin: 'example-plugin', pairingCode: 7 },
+    { plugin: 'example-plugin', environment: '' },
+  ]
+  for (const input of invalidAdapterInputs) {
+    await assert.rejects(() => adapter.pluginLogs(input as Parameters<typeof adapter.pluginLogs>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidAdapterInputs) {
+    const receipt = await handler({ action: 'plugin-logs', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: plugin-logs records safe success and failure ledger rows', async () => {
+  const success = recordingSpawn()
+  const successLedger: Array<Record<string, unknown>> = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: success.spawn, statePath: null, onLedger: (entry) => successLedger.push(entry) }) })
+  const input = { action: 'plugin-logs', plugin: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true }
+  const successReceipt = await successHandler(input) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  const successRows = await successHandler({ action: 'ledger-list', kind: 'plugin-logs-read' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successRows.data.map((row) => row.phase), ['done', 'planned'])
+  assert.equal(JSON.stringify(successLedger).includes('fake-pair-code'), false)
+  assert.deepEqual(successLedger.find((entry) => entry.phase === 'done')?.input, { plugin: 'example-plugin', environment: 'env1' })
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'plugin_logs_failed', message: 'logs could not be read' } }),
+    stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler({ action: 'plugin-logs', plugin: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true }) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureRows = await failureHandler({ action: 'ledger-list', kind: 'plugin-logs-read' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureRows.data.map((row) => row.phase), ['failed', 'planned'])
 })
 
 test('W2436 T2: clipboard-write builds exact argv in dry-run mode', async () => {

@@ -188,6 +188,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
     }) }
   case 'plugin-list':
     return { ok: true, action, data: await deps.hub.pluginList(remoteOf(args)) }
+  case 'plugin-logs':
+    if (args.confirm !== true) return fail('invalid-argument', 'plugin logs reads a plugin\'s recent log lines (sensitive read — may contain secrets) — pass confirm:true to proceed')
+    { const plugin = requiredString(args, 'plugin')
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.pluginLogs({ plugin, ...remoteOf(args) }) } }
   case 'plugin-inspect':
     return { ok: true, action, data: await deps.hub.pluginInspect({ path: requiredString(args, 'path') }) }
   case 'plugin-validate':

@@ -382,6 +382,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'clipboard-write': ['confirm', 'page', 'text', 'worktree'],
   'clipboard-read': ['confirm', 'environment', 'pairingCode', 'worktree'],
   'plugin-list': ['environment', 'pairingCode'],
+  'plugin-logs': ['confirm', 'environment', 'pairingCode', 'plugin'],
   'plugin-inspect': ['path'],
   'plugin-validate': ['path'],
   'plugin-catalog-list': ['environment', 'pairingCode'],

@@ -401,6 +401,22 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('plugin-list', this.remoteTargetFlags(input))
   }
 
+  async pluginLogs(input: { plugin: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (typeof input.plugin !== 'string' || input.plugin.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'plugin-logs requires <plugin-key>')
+    }
+    for (const [name, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'plugin-logs ' + name + ' must be a non-empty string')
+      }
+    }
+    try {
+      return await this.call('plugin-logs', [input.plugin, ...this.remoteTargetFlags(input)])
+    } catch {
+      throw new OrcaHubError('runtime-error', 'plugin-logs failed')
+    }
+  }
+
   async pluginInspect(input: { path: string }): Promise<OrcaCall> {
     // W2372: 'plugin inspect <dir>' is two segments — no duplicated verb word.
     return this.call('plugin-inspect', [input.path])

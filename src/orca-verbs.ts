@@ -409,6 +409,7 @@ export const ORCA_VERBS = {
   'clipboard-write': { group: 'clipboard', verb: 'write' },
   'clipboard-read': { group: 'clipboard', verb: 'read' },
   'plugin-list': { group: 'plugin', verb: 'list' },
+  'plugin-logs': { group: 'plugin', verb: 'logs' },
   'plugin-inspect': { group: 'plugin', verb: 'inspect' },
   'plugin-validate': { group: 'plugin', verb: 'validate' },
   'plugin-catalog-list': { group: 'plugin', verb: 'catalog' },
