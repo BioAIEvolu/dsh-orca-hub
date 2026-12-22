@@ -529,6 +529,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'bot-tools-add': { source: 'npx -y @notionhq/notion-mcp-server', name: 'notion', bot: 'assistant', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'bot-tools-rm': { name: 'notion', bot: 'assistant', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true, confirmDestructive: true },
   'claude-teams': { claudeArgs: ['--help'], confirm: true },
+  eval: { expression: 'document.title', worktree: 'name:wt', expectUrl: 'https://example.com/', page: 'page-1', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'bot-create': { name: 'Triage helper', purpose: 'Routes incoming support requests.', on: 'production', template: 'custom-template', agent: 'codex', model: 'gpt-5.6', effort: 'high', watches: 'new support requests', does: 'routes each request', reports: 'daily queue summary', worktree: ['current', 'name:isolated'] },
   'bot-post': { text: 'Owner update', bot: 'assistant', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-reply': { text: 'Thread update', note: ['src/a.ts:1:first note', 'src/b.ts:2:second note'], file: ['C:/a.pdf', 'C:/b.pdf'], choice: ['Approve', 'Reject'], react: '👍', cardFile: 'C:/card.json', leaveThread: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
@@ -1862,7 +1863,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 430, 'HUB_ACTIONS.length must be 430 after W2549 T3D claude-teams, got ' + actions.size)
+  assert.equal(actions.size, 431, 'HUB_ACTIONS.length must be 431 after W2549 T3D eval, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2944,10 +2945,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 417/417（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 417。
+test('W2169 建议2：参数键覆盖 418/418（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 418。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 417, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 418, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2964,8 +2965,8 @@ test('W2169 建议2：参数键覆盖 417/417（除 action；算法=运行时样
   }
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
-  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 417 → 本测试红。
-  assert.equal(covered.size, 417, 'covered ' + covered.size + '/417 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 418 → 本测试红。
+  assert.equal(covered.size, 418, 'covered ' + covered.size + '/418 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3693,7 +3694,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 2008, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D claude-teams)')
+  assert.equal(totalPairs, 2015, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D eval)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -13734,4 +13735,96 @@ test('W2549 T3D: claude-teams records done/planned and failed/planned ledger row
   assert.equal(failure.calls.length, 1)
   assert.deepEqual(failureHub.ledger({ kind: 'claude-teams-started' }).map((row) => row.phase), ['failed', 'planned'])
   assert.ok(failureLedger.every((entry) => JSON.stringify(entry.input) === JSON.stringify(expectedLedgerInput)))
+})
+
+test('W2549 T3D: eval builds exact local and remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const local = await adapter.evalPage({ expression: 'document.title' })
+  assert.deepEqual(local.args, ['eval', '--expression', 'document.title', '--json'])
+  const remote = await adapter.evalPage({
+    expression: 'document.title', worktree: 'name:wt', expectUrl: 'https://example.com/', page: 'page-1',
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(remote.args, [
+    'eval', '--expression', 'document.title', '--worktree', 'name:wt', '--expect-url', 'https://example.com/',
+    '--page', 'page-1', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.equal(local.result.dryRun, true)
+  assert.equal(remote.result.dryRun, true)
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: eval requires confirmation before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'eval', expression: '', confirm: false }) as {
+    ok: boolean; error: { code: string; message: string }
+  }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'eval evaluates arbitrary JavaScript in the browser page context (security-sensitive) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: eval rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const base = { action: 'eval', confirm: true, expression: 'document.title' }
+  const invalid: Array<Record<string, unknown>> = [
+    { expression: undefined }, { expression: '' }, { expression: '   ' }, { expression: 42 },
+    { worktree: '' }, { worktree: ' ' }, { worktree: 42 }, { worktree: ['name:wt'] },
+    { expectUrl: '' }, { expectUrl: ' ' }, { expectUrl: 42 },
+    { page: '' }, { page: ' ' }, { page: false },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: ' ' }, { environment: false },
+  ]
+  for (const patch of invalid) {
+    const receipt = await handler({ ...base, ...patch }) as { ok: boolean; error?: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(patch))
+    assert.equal(receipt.error?.code, 'invalid-argument', JSON.stringify(patch))
+  }
+  await assert.rejects(
+    () => createOrcaAdapter({ spawn }).evalPage({ expression: undefined as unknown as string }),
+    (error: unknown) => (error as { code?: string }).code === 'invalid-argument',
+  )
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: eval records done/planned and failed/planned rows without pairingCode', async () => {
+  const hubInput = {
+    expression: 'document.title', worktree: 'name:wt', expectUrl: 'https://example.com/',
+    page: 'page-1', pairingCode: 'fake-pair-code', environment: 'env1',
+  }
+  const summarizeInput = (input: unknown) => {
+    const ledgerInput = input && typeof input === 'object' ? input as Record<string, unknown> : {}
+    return {
+      keys: Object.keys(ledgerInput).sort(),
+      expression: ledgerInput.expression,
+      worktree: ledgerInput.worktree,
+      expectUrl: ledgerInput.expectUrl,
+      page: ledgerInput.page,
+      environment: ledgerInput.environment,
+      pairingCodeIncluded: Object.hasOwn(ledgerInput, 'pairingCode'),
+    }
+  }
+  const expectedInput = {
+    keys: ['environment', 'expectUrl', 'expression', 'page', 'worktree'],
+    expression: 'document.title', worktree: 'name:wt', expectUrl: 'https://example.com/', page: 'page-1', environment: 'env1',
+    pairingCodeIncluded: false,
+  }
+  const success = recordingSpawn([ok({ title: 'Example' })])
+  const successEntries: Array<Record<string, unknown>> = []
+  const successHub = createOrcaHub({ spawn: success.spawn, statePath: null, onLedger: (entry) => successEntries.push(entry) })
+  await successHub.pageEval(hubInput)
+  assert.deepEqual(successHub.ledger({ kind: 'page-evaluated' }).map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successEntries.map((entry) => summarizeInput(entry.input)), [expectedInput, expectedInput])
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'eval_failed', message: 'evaluation failed' } }), stderr: '',
+  }])
+  const failureEntries: Array<Record<string, unknown>> = []
+  const failureHub = createOrcaHub({ spawn: failure.spawn, statePath: null, onLedger: (entry) => failureEntries.push(entry) })
+  await assert.rejects(() => failureHub.pageEval(hubInput))
+  assert.deepEqual(failureHub.ledger({ kind: 'page-evaluated' }).map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureEntries.map((entry) => summarizeInput(entry.input)), [expectedInput])
 })

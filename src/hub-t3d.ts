@@ -1,7 +1,7 @@
 import { OrcaHubComputer } from './hub-computer.ts'
-import type { AutomationsCancelRunInput, AutomationsCreateInput, AutomationsEditInput, AutomationsRemoveInput, AutomationsRunInput, BotSetInput, BotToolsAddInput, BotToolsRmInput, ClaudeTeamsInput, OrcaAdapterT3d } from './orca-adapter-t3d.ts'
+import type { AutomationsCancelRunInput, AutomationsCreateInput, AutomationsEditInput, AutomationsRemoveInput, AutomationsRunInput, BotSetInput, BotToolsAddInput, BotToolsRmInput, ClaudeTeamsInput, EvalPageInput, OrcaAdapterT3d } from './orca-adapter-t3d.ts'
 
-/** W2549 T3D: hub methods for the 35 T3D actions. */
+/** W2549 T3D: hub methods for the 36 T3D actions. */
 export class OrcaHubT3d extends OrcaHubComputer {
   async automationsCreate(input: AutomationsCreateInput): Promise<Record<string, unknown>> {
     const ledgerInput = Object.fromEntries(Object.entries(input).filter(([key, value]) => key !== 'pairingCode' && value !== undefined))
@@ -46,5 +46,10 @@ export class OrcaHubT3d extends OrcaHubComputer {
   async claudeTeams(input: ClaudeTeamsInput): Promise<Record<string, unknown>> {
     const ledgerInput = Object.fromEntries(Object.entries(input).filter(([key, value]) => key !== 'pairingCode' && value !== undefined))
     return this.mutating('claude-teams-started', ledgerInput, () => (this.adapter as OrcaAdapterT3d).claudeTeams(input))
+  }
+
+  async pageEval(input: EvalPageInput): Promise<Record<string, unknown>> {
+    const ledgerInput = Object.fromEntries(Object.entries(input).filter(([key, value]) => key !== 'pairingCode' && value !== undefined))
+    return this.mutating('page-evaluated', ledgerInput, () => (this.adapter as OrcaAdapterT3d).evalPage(input))
   }
 }

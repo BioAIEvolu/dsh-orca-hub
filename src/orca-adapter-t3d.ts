@@ -98,7 +98,16 @@ export interface ClaudeTeamsInput {
   environment?: string
 }
 
-/** W2549 T3D: non-plugin T3D adapter methods (17 actions). */
+export interface EvalPageInput {
+  expression: string
+  worktree?: string
+  expectUrl?: string
+  page?: string
+  pairingCode?: string
+  environment?: string
+}
+
+/** W2549 T3D: non-plugin T3D adapter methods (18 actions). */
 export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
   async automationsCreate(input: AutomationsCreateInput): Promise<OrcaCall> {
     const required = { name: input.name, prompt: input.prompt }
@@ -394,5 +403,27 @@ export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
       throw new OrcaHubError('invalid-argument', 'claude-teams claudeArgs must be a string or an array of non-empty strings')
     }
     return this.call('claude-teams', flags)
+  }
+
+  async evalPage(input: EvalPageInput): Promise<OrcaCall> {
+    for (const [key, value] of Object.entries({
+      expression: input.expression,
+      worktree: input.worktree,
+      expectUrl: input.expectUrl,
+      page: input.page,
+      pairingCode: input.pairingCode,
+      environment: input.environment,
+    })) {
+      if ((key === 'expression' || value !== undefined) && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'eval ' + key + ' must be a non-empty string')
+      }
+    }
+
+    const flags: string[] = ['--expression', input.expression]
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    if (input.expectUrl !== undefined) flags.push('--expect-url', input.expectUrl)
+    if (input.page !== undefined) flags.push('--page', input.page)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('eval', flags)
   }
 }

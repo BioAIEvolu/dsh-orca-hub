@@ -1,7 +1,7 @@
 import { fail, requiredString, typedArg, type HubToolDeps } from './tools-shared.ts'
 import { automationsCreateInput, automationsEditInput } from './tools-t3d-input.ts'
 
-/** W2549 T3D: branch table for the 35 T3D actions. */
+/** W2549 T3D: branch table for the 36 T3D actions. */
 export async function t3dSwitch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
     case 'automations-create': {
@@ -85,6 +85,18 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
         return fail('invalid-argument', 'claude-teams claudeArgs must be a non-empty string or an array of non-empty strings')
       }
       return { ok: true, action, data: await deps.hub.claudeTeams({ claudeArgs: claudeArgs as string | string[] | undefined }) }
+    }
+    case 'eval': {
+      if (args.confirm !== true) return fail('invalid-argument', 'eval evaluates arbitrary JavaScript in the browser page context (security-sensitive) — pass confirm:true to proceed')
+      const input = {
+        expression: requiredString(args, 'expression'),
+        worktree: typedArg<string>(args, 'worktree', 'string', action),
+        expectUrl: typedArg<string>(args, 'expectUrl', 'string', action),
+        page: typedArg<string>(args, 'page', 'string', action),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.pageEval(input) }
     }
     default:
       return undefined
