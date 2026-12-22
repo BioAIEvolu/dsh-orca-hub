@@ -456,4 +456,5 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'plugin-catalog-rm': ['catalog', 'confirm', 'confirmDestructive', 'environment', 'pairingCode'],
   'plugin-check': ['confirm', 'dir', 'environment', 'pairingCode'],
   'plugin-test': ['confirm', 'dir', 'environment', 'pairingCode'],
+  'plugin-dev-emit': ['confirm', 'data', 'environment', 'event', 'pairingCode', 'target'],
 }

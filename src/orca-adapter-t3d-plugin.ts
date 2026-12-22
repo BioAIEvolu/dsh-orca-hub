@@ -29,6 +29,14 @@ export interface PluginTestInput {
   environment?: string
 }
 
+export interface PluginDevEmitInput {
+  target: string
+  event: string
+  data?: string
+  pairingCode?: string
+  environment?: string
+}
+
 export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
   async pluginCatalogAdd(input: PluginCatalogAddInput): Promise<OrcaCall> {
     if (typeof input.source !== 'string' || input.source.trim() === '') {
@@ -91,5 +99,31 @@ export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
 
     const flags = [...(input.dir !== undefined ? [input.dir] : []), ...this.remoteTargetFlags(input)]
     return this.call('plugin-test', flags)
+  }
+
+  async pluginDevEmit(input: PluginDevEmitInput): Promise<OrcaCall> {
+    for (const [key, value] of Object.entries({ target: input.target, event: input.event })) {
+      if (typeof value !== 'string' || value.trim() === '') {
+        throw new OrcaHubError('invalid-argument', `plugin-dev-emit ${key} must be a non-empty string`)
+      }
+    }
+    if (input.data !== undefined) {
+      if (typeof input.data !== 'string') {
+        throw new OrcaHubError('invalid-argument', 'plugin-dev-emit data must be a valid JSON string')
+      }
+      try { JSON.parse(input.data) } catch {
+        throw new OrcaHubError('invalid-argument', 'plugin-dev-emit data must be a valid JSON string')
+      }
+    }
+    for (const [key, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `plugin-dev-emit ${key} must be a non-empty string`)
+      }
+    }
+
+    const flags = ['emit', input.target, input.event]
+    if (input.data !== undefined) flags.push('--data', input.data)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('plugin-dev-emit', flags)
   }
 }
