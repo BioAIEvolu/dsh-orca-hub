@@ -358,6 +358,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'cookie-refresh': ['confirm', 'environment', 'includeChanged', 'page', 'pairingCode', 'profile', 'worktree'],
   'ports': ['all', 'environment', 'pairingCode', 'worktree'],
   'host-list': ['includeWsl'],
+  'host-rm': ['confirm', 'confirmDestructive', 'host'],
   'host-name': ['confirm', 'environment', 'name', 'pairingCode'],
   'serve-service-status': [],
   'environment-list': [],

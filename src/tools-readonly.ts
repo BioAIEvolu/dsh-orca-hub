@@ -127,6 +127,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       return { ok: true, action, data: await deps.hub.hostList({
         includeWsl: args.includeWsl === true,
       }) }
+    case 'host-rm':
+      if (args.confirm !== true) return fail('invalid-argument', 'host rm removes a saved SSH target from this Orca host (destructive write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'host-rm is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.hostRm({
+        host: requiredString(args, 'host'),
+      }) }
     case 'serve-service-status':
       return { ok: true, action, data: await deps.hub.serveServiceStatus() }
     case 'environment-list':

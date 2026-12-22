@@ -272,6 +272,13 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('host-list', flags)
   }
 
+  async hostRm(input: { host: string }): Promise<OrcaCall> {
+    if (typeof input.host !== 'string' || input.host.trim() === '' || !input.host.startsWith('ssh:') || input.host.slice(4).trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'host-rm requires --host ssh:<target-id>')
+    }
+    return this.call('host-rm', ['--host', input.host])
+  }
+
   async serveServiceStatus(): Promise<OrcaCall> {
     return this.call('serve-service-status', ['status'])
   }

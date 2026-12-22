@@ -124,6 +124,10 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return (await this.adapter.hostList(input)).result
   }
 
+  async hostRm(input: { host: string }): Promise<Record<string, unknown>> {
+    return this.mutating('host-removed', { host: input.host }, () => this.adapter.hostRm(input))
+  }
+
   async serveServiceStatus(): Promise<Record<string, unknown>> {
     return (await this.adapter.serveServiceStatus()).result
   }

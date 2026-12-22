@@ -379,6 +379,7 @@ export const ORCA_VERBS = {
   'storage-session-clear': { group: 'storage', verb: 'session' },
   'ports': { group: null, verb: 'ports' },
   'host-list': { group: 'host', verb: 'list' },
+  'host-rm': { group: 'host', verb: 'rm' },
   'host-name': { group: 'host', verb: 'name' },
   'serve-service-status': { group: 'serve', verb: 'service' },
   'environment-list': { group: 'environment', verb: 'list' },
