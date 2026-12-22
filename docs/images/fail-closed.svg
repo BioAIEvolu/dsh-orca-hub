@@ -1,26 +1,39 @@
-<svg width="1280" height="300" viewBox="0 0 1280 300" xmlns="http://www.w3.org/2000/svg" font-family="'Noto Sans CJK SC','Segoe UI',system-ui,sans-serif">
-  <rect width="1280" height="300" fill="#0d1117"/>
-  <defs><marker id="f1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#4d6bfe"/></marker></defs>
-  <text x="40" y="46" font-size="26" font-weight="700" fill="#f0f6fc">出错时它选择停下，而不是假装成功</text>
-  <text x="40" y="72" font-size="14" fill="#8b949e">只复制 Orca --json 返回的 id，不发明 id；任何异常都变成结构化错误，可审计。</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 400" width="880" height="400" font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+  <title>Fail-closed error handling branches</title>
+  <defs>
+    <marker id="arr-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="880" height="400" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="28" y="42" font-size="21" font-weight="700" fill="#0F172A">Fail closed: stop on errors, never fake success</text>
+  <text x="28" y="67" font-size="13" fill="#475569">Only ids returned by Orca --json are used; every anomaly becomes an auditable error.</text>
+  <rect x="28" y="79" width="12" height="12" rx="3" fill="#B5D4F4" stroke="#85B7EB"/>
+  <text x="46" y="90" font-size="12" fill="#334155">Input</text>
+  <rect x="136.5" y="79" width="12" height="12" rx="3" fill="#CECBF6" stroke="#AFA9EC"/>
+  <text x="154.5" y="90" font-size="12" fill="#334155">Check</text>
+  <rect x="245" y="79" width="12" height="12" rx="3" fill="#9FE1CB" stroke="#5DCAA5"/>
+  <text x="263" y="90" font-size="12" fill="#334155">Success</text>
+  <rect x="378.5" y="79" width="12" height="12" rx="3" fill="#FAC775" stroke="#EF9F27"/>
+  <text x="396.5" y="90" font-size="12" fill="#334155">Fail closed</text>
+  <rect x="28" y="138" width="200" height="88" rx="9" fill="#B5D4F4" stroke="#85B7EB" stroke-width="1.2"/>
+  <text x="128" y="178.5" font-size="14" font-weight="700" text-anchor="middle" fill="#0C447C">Orca CLI --json</text>
+  <text x="128" y="198.5" font-size="12" text-anchor="middle" fill="#0C447C">stdout + exit code</text>
+  <rect x="300" y="138" width="220" height="88" rx="9" fill="#CECBF6" stroke="#AFA9EC" stroke-width="1.2"/>
+  <text x="410" y="178.5" font-size="14" font-weight="700" text-anchor="middle" fill="#3C3489">Envelope check</text>
+  <text x="410" y="198.5" font-size="12" text-anchor="middle" fill="#3C3489">exit · JSON · ok field</text>
+  <line x1="228" y1="182" x2="294" y2="182" stroke="#475569" stroke-width="2" marker-end="url(#arr-end)"/>
+  <polyline points="520,182 548,182 548,137 576,137" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arr-end)"/>
+  <polyline points="520,182 548,182 548,231 576,231" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arr-end)"/>
+  <rect x="580" y="100" width="272" height="74" rx="9" fill="#9FE1CB" stroke="#5DCAA5" stroke-width="1.2"/>
+  <text x="716" y="133.5" font-size="13" font-weight="700" text-anchor="middle" fill="#085041">ok:true &amp; exit code 0</text>
+  <text x="716" y="153.5" font-size="12" text-anchor="middle" fill="#085041">Copy id → next step</text>
+  <rect x="580" y="194" width="272" height="74" rx="9" fill="#FAC775" stroke="#EF9F27" stroke-width="1.2"/>
+  <text x="716" y="227.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#633806">Anomaly → error</text>
+  <text x="716" y="247.5" font-size="11" text-anchor="middle" fill="#633806">non-zero / empty / non-JSON / ok:false</text>
+  <rect x="28" y="300" width="824" height="42" rx="8" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="44" y="325.5" font-size="12.5" fill="#334155">Destructive actions require confirm:true; write actions are recorded in an auditable ledger.</text>
+  <rect x="28" y="350" width="824" height="42" rx="8" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="44" y="375.5" font-size="12.5" fill="#334155">messageReturn is off by default: no child process and no ledger file when disabled.</text>
 
-  <rect x="40" y="110" width="240" height="86" rx="12" fill="#B5D4F4"/>
-  <text x="160" y="146" font-weight="700" fill="#0C447C" text-anchor="middle">Orca CLI 返回</text>
-  <text x="160" y="170" fill="#0C447C" text-anchor="middle" font-size="12">--json 输出（id / 状态 / 错误）</text>
-  <path d="M 280 153 L 320 153" stroke="#4d6bfe" stroke-width="2" marker-end="url(#f1)"/>
-
-  <rect x="320" y="110" width="240" height="86" rx="12" fill="#B5D4F4"/>
-  <text x="440" y="146" font-weight="700" fill="#0C447C" text-anchor="middle">校验</text>
-  <text x="440" y="170" fill="#0C447C" text-anchor="middle" font-size="12">非零退出 / 空 stdout / 非 JSON / ok:false</text>
-
-  <rect x="600" y="110" width="240" height="86" rx="12" fill="#9FE1CB"/>
-  <text x="720" y="146" font-weight="700" fill="#085041" text-anchor="middle">ok:true</text>
-  <text x="720" y="170" fill="#085041" text-anchor="middle" font-size="12">复制 id，继续下一步</text>
-
-  <rect x="880" y="110" width="240" height="86" rx="12" fill="#FAC775"/>
-  <text x="1000" y="146" font-weight="700" fill="#633806" text-anchor="middle">ok:false</text>
-  <text x="1000" y="170" fill="#633806" text-anchor="middle" font-size="12">抛结构化错误，不发明 id</text>
-
-  <rect x="40" y="230" width="1080" height="40" rx="10" fill="#161b22" stroke="#30363d"/>
-  <text x="64" y="256" fill="#8b949e" font-size="13">破坏性动作要求 confirm:true；写动作记 ledger。默认不启用消息回流，关闭时不产生子进程、不写账本文件。</text>
 </svg>

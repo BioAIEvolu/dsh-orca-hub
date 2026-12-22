@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 396" width="880" height="396" font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+  <title>Decision gates: human approval flow</title>
+  <defs>
+    <marker id="arr-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="880" height="396" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="28" y="42" font-size="21" font-weight="700" fill="#0F172A">Humans decide at key gates — not the agent</text>
+  <text x="28" y="67" font-size="13" fill="#475569">gate-create pauses for a decision; the human approves, reworks, or stops via gate-resolve.</text>
+  <rect x="28" y="79" width="12" height="12" rx="3" fill="#B5D4F4" stroke="#85B7EB"/>
+  <text x="46" y="90" font-size="12" fill="#334155">Automated</text>
+  <rect x="186.5" y="79" width="12" height="12" rx="3" fill="#FAC775" stroke="#EF9F27"/>
+  <text x="204.5" y="90" font-size="12" fill="#334155">Human decision</text>
+  <rect x="407.5" y="79" width="12" height="12" rx="3" fill="#9FE1CB" stroke="#5DCAA5"/>
+  <text x="425.5" y="90" font-size="12" fill="#334155">Approved</text>
+  <rect x="28" y="118" width="184" height="86" rx="9" fill="#B5D4F4" stroke="#85B7EB" stroke-width="1.2"/>
+  <text x="120" y="157.5" font-size="13.5" font-weight="700" text-anchor="middle" fill="#0C447C">1 · Worker finishes</text>
+  <text x="120" y="177.5" font-size="11.5" text-anchor="middle" fill="#0C447C">Returns status &amp; output</text>
+  <rect x="246" y="118" width="184" height="86" rx="9" fill="#B5D4F4" stroke="#85B7EB" stroke-width="1.2"/>
+  <text x="338" y="157.5" font-size="13.5" font-weight="700" text-anchor="middle" fill="#0C447C">2 · gate-create</text>
+  <text x="338" y="177.5" font-size="11.5" text-anchor="middle" fill="#0C447C">Create gate, pause</text>
+  <rect x="464" y="118" width="184" height="86" rx="9" fill="#FAC775" stroke="#EF9F27" stroke-width="1.2"/>
+  <text x="556" y="157.5" font-size="13.5" font-weight="700" text-anchor="middle" fill="#633806">3 · You decide</text>
+  <text x="556" y="177.5" font-size="11.5" text-anchor="middle" fill="#633806">Review diff &amp; risk</text>
+  <line x1="212" y1="161" x2="240" y2="161" stroke="#475569" stroke-width="2" marker-end="url(#arr-end)"/>
+  <line x1="430" y1="161" x2="458" y2="161" stroke="#475569" stroke-width="2" marker-end="url(#arr-end)"/>
+  <rect x="684" y="114" width="168" height="58" rx="9" fill="#9FE1CB" stroke="#5DCAA5" stroke-width="1.2"/>
+  <text x="768" y="139.5" font-size="12" font-weight="700" text-anchor="middle" fill="#085041">Approve: resolve</text>
+  <text x="768" y="159.5" font-size="11" text-anchor="middle" fill="#085041">Continue</text>
+  <rect x="684" y="190" width="168" height="58" rx="9" fill="#FAC775" stroke="#EF9F27" stroke-width="1.2"/>
+  <text x="768" y="215.5" font-size="12" font-weight="700" text-anchor="middle" fill="#633806">Rework / stop</text>
+  <text x="768" y="235.5" font-size="11" text-anchor="middle" fill="#633806">Send back or halt</text>
+  <polyline points="648,143 680,143" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arr-end)"/>
+  <polyline points="648,179 664,179 664,219 680,219" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arr-end)"/>
+  <rect x="28" y="266" width="824" height="64" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="44" y="293" font-size="12.5" font-weight="700" fill="#0F172A">Human boundary</text>
+  <text x="176" y="293" font-size="12.5" fill="#334155">Workers execute and produce output; merges and PRs are yours to decide.</text>
+  <text x="44" y="315" font-size="12" fill="#475569">Gates steer task flow; they never perform GitHub writes on your behalf.</text>
+  <rect x="28" y="344" width="824" height="42" rx="8" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="44" y="369.5" font-size="12.5" fill="#334155">No GitHub writes by the plugin: never pushes, opens, or merges PRs (human PR gate).</text>
+
+</svg>

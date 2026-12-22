@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 428" width="880" height="428" font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+  <title>dsh-orca-hub 能力地图（421 个动作）</title>
+  <defs>
+    <marker id="arr-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="880" height="428" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="28" y="42" font-size="21" font-weight="700" fill="#0F172A">一个工具，421 个动作</text>
+  <text x="28" y="67" font-size="13" fill="#475569">14 个能力组，合计 421；同一套参数校验、confirm 闸与账本。</text>
+  <rect x="28" y="88" width="212" height="34" rx="7" fill="#B5D4F4" stroke="#85B7EB"/>
+  <text x="40" y="110" font-size="12.5" font-weight="600" fill="#0C447C">平台 / 系统工具</text>
+  <rect x="194" y="93" width="40" height="24" rx="5" fill="#FFFFFF"/>
+  <text x="214" y="110" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0C447C">118</text>
+  <rect x="28" y="130" width="212" height="34" rx="7" fill="#B5D4F4" stroke="#85B7EB"/>
+  <text x="40" y="152" font-size="12.5" font-weight="600" fill="#0C447C">内嵌浏览器自动化</text>
+  <rect x="194" y="135" width="40" height="24" rx="5" fill="#FFFFFF"/>
+  <text x="214" y="152" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0C447C">63</text>
+  <rect x="28" y="172" width="212" height="34" rx="7" fill="#B5D4F4" stroke="#85B7EB"/>
+  <text x="40" y="194" font-size="12.5" font-weight="600" fill="#0C447C">Google 系</text>
+  <rect x="194" y="177" width="40" height="24" rx="5" fill="#FFFFFF"/>
+  <text x="214" y="194" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0C447C">39</text>
+  <rect x="28" y="214" width="212" height="34" rx="7" fill="#B5D4F4" stroke="#85B7EB"/>
+  <text x="40" y="236" font-size="12.5" font-weight="600" fill="#0C447C">编排核心</text>
+  <rect x="194" y="219" width="40" height="24" rx="5" fill="#FFFFFF"/>
+  <text x="214" y="236" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0C447C">35</text>
+  <rect x="28" y="256" width="212" height="34" rx="7" fill="#B5D4F4" stroke="#85B7EB"/>
+  <text x="40" y="278" font-size="12.5" font-weight="600" fill="#0C447C">Linear</text>
+  <rect x="194" y="261" width="40" height="24" rx="5" fill="#FFFFFF"/>
+  <text x="214" y="278" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0C447C">34</text>
+  <rect x="28" y="298" width="212" height="34" rx="7" fill="#B5D4F4" stroke="#85B7EB"/>
+  <text x="40" y="320" font-size="12.5" font-weight="600" fill="#0C447C">Jira</text>
+  <rect x="194" y="303" width="40" height="24" rx="5" fill="#FFFFFF"/>
+  <text x="214" y="320" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0C447C">21</text>
+  <rect x="28" y="340" width="212" height="34" rx="7" fill="#B5D4F4" stroke="#85B7EB"/>
+  <text x="40" y="362" font-size="12.5" font-weight="600" fill="#0C447C">仓库 / 项目 / 文件</text>
+  <rect x="194" y="345" width="40" height="24" rx="5" fill="#FFFFFF"/>
+  <text x="214" y="362" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0C447C">19</text>
+  <rect x="252" y="88" width="212" height="34" rx="7" fill="#CECBF6" stroke="#AFA9EC"/>
+  <text x="264" y="110" font-size="12.5" font-weight="600" fill="#3C3489">Android Emulator</text>
+  <rect x="418" y="93" width="40" height="24" rx="5" fill="#FFFFFF"/>
+  <text x="438" y="110" font-size="12.5" font-weight="700" text-anchor="middle" fill="#3C3489">16</text>
+  <rect x="252" y="130" width="212" height="34" rx="7" fill="#CECBF6" stroke="#AFA9EC"/>
+  <text x="264" y="152" font-size="12.5" font-weight="600" fill="#3C3489">桌面自动化</text>
+  <rect x="418" y="135" width="40" height="24" rx="5" fill="#FFFFFF"/>
+  <text x="438" y="152" font-size="12.5" font-weight="700" text-anchor="middle" fill="#3C3489">16</text>
+  <rect x="252" y="172" width="212" height="34" rx="7" fill="#CECBF6" stroke="#AFA9EC"/>
+  <text x="264" y="194" font-size="12.5" font-weight="600" fill="#3C3489">其它</text>
+  <rect x="418" y="177" width="40" height="24" rx="5" fill="#FFFFFF"/>
+  <text x="438" y="194" font-size="12.5" font-weight="700" text-anchor="middle" fill="#3C3489">14</text>
+  <rect x="252" y="214" width="212" height="34" rx="7" fill="#CECBF6" stroke="#AFA9EC"/>
+  <text x="264" y="236" font-size="12.5" font-weight="600" fill="#3C3489">Agent 会话</text>
+  <rect x="418" y="219" width="40" height="24" rx="5" fill="#FFFFFF"/>
+  <text x="438" y="236" font-size="12.5" font-weight="700" text-anchor="middle" fill="#3C3489">13</text>
+  <rect x="252" y="256" width="212" height="34" rx="7" fill="#CECBF6" stroke="#AFA9EC"/>
+  <text x="264" y="278" font-size="12.5" font-weight="600" fill="#3C3489">Terminal</text>
+  <rect x="418" y="261" width="40" height="24" rx="5" fill="#FFFFFF"/>
+  <text x="438" y="278" font-size="12.5" font-weight="700" text-anchor="middle" fill="#3C3489">13</text>
+  <rect x="252" y="298" width="212" height="34" rx="7" fill="#CECBF6" stroke="#AFA9EC"/>
+  <text x="264" y="320" font-size="12.5" font-weight="600" fill="#3C3489">Slack</text>
+  <rect x="418" y="303" width="40" height="24" rx="5" fill="#FFFFFF"/>
+  <text x="438" y="320" font-size="12.5" font-weight="700" text-anchor="middle" fill="#3C3489">12</text>
+  <rect x="252" y="340" width="212" height="34" rx="7" fill="#CECBF6" stroke="#AFA9EC"/>
+  <text x="264" y="362" font-size="12.5" font-weight="600" fill="#3C3489">Worktree</text>
+  <rect x="418" y="345" width="40" height="24" rx="5" fill="#FFFFFF"/>
+  <text x="438" y="362" font-size="12.5" font-weight="700" text-anchor="middle" fill="#3C3489">8</text>
+  <rect x="484" y="88" width="368" height="286" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="502" y="117" font-size="14" font-weight="700" fill="#0F172A">常用入口</text>
+  <text x="502" y="144" font-size="12" font-weight="600" fill="#0F172A">编排：</text>
+  <text x="578" y="144" font-size="12" fill="#334155">run-create · task-create</text>
+  <text x="502" y="168" font-size="12" font-weight="600" fill="#0F172A">Worker：</text>
+  <text x="578" y="168" font-size="12" fill="#334155">worker-start · worker-wait</text>
+  <text x="502" y="192" font-size="12" font-weight="600" fill="#0F172A">决策：</text>
+  <text x="578" y="192" font-size="12" fill="#334155">gate-create · gate-resolve</text>
+  <text x="502" y="216" font-size="12" font-weight="600" fill="#0F172A">终端：</text>
+  <text x="578" y="216" font-size="12" fill="#334155">terminal-send · terminal-wait</text>
+  <text x="502" y="240" font-size="12" font-weight="600" fill="#0F172A">环境：</text>
+  <text x="578" y="240" font-size="12" fill="#334155">environment-add · environment-update</text>
+  <text x="502" y="264" font-size="12" font-weight="600" fill="#0F172A">服务：</text>
+  <text x="578" y="264" font-size="12" fill="#334155">serve · serve-service-install</text>
+  <text x="502" y="288" font-size="12" font-weight="600" fill="#0F172A">浏览器：</text>
+  <text x="578" y="288" font-size="12" fill="#334155">browser-click · browser-type</text>
+  <text x="502" y="312" font-size="12" font-weight="600" fill="#0F172A">自动化：</text>
+  <text x="578" y="312" font-size="12" fill="#334155">slack-post · computer-type</text>
+  <text x="502" y="336" font-size="12" font-weight="600" fill="#0F172A">协作与账本：</text>
+  <text x="578" y="336" font-size="12" fill="#334155">send · ask · ledger-list</text>
+  <rect x="28" y="392" width="824" height="42" rx="8" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="44" y="417.5" font-size="12.5" fill="#334155">未知参数显式拒绝（&lt;action&gt; does not read: …），不静默丢弃；参数表见 src/tools-action-keys.ts。</text>
+
+</svg>
