@@ -22,6 +22,15 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.automationsRemove(input) }
     }
+    case 'automations-run': {
+      if (args.confirm !== true) return fail('invalid-argument', 'automations run starts an Orca automation run immediately (may cause external side effects) — pass confirm:true to proceed')
+      const input = {
+        automationId: requiredString(args, 'automationId'),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.automationsRun(input) }
+    }
     default:
       return undefined
   }
