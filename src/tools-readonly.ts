@@ -147,6 +147,13 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       return { ok: true, action, data: await deps.hub.environmentRm({
         environment: requiredString(args, 'environment'),
       }) }
+    case 'environment-update':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment update updates a managed Orca server version (may restart over running terminals with force) — pass confirm:true to proceed')
+      { const environment = requiredString(args, 'environment')
+        const force = typedArg<boolean>(args, 'force', 'boolean', action)
+        const yes = typedArg<boolean>(args, 'yes', 'boolean', action)
+        if (yes === true && force !== true) return fail('invalid-argument', 'environment-update --yes requires force:true')
+        return { ok: true, action, data: await deps.hub.environmentUpdate({ environment, force, yes }) } }
     case 'profile-state-exports':
       return { ok: true, action, data: await deps.hub.profileStateExports({
         profileId: typeof args.profileId === 'string' ? args.profileId : undefined,

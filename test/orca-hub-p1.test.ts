@@ -416,6 +416,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'environment-show': { environment: 'env1' },
   'environment-add': { name: 'runtime-east', pairingCode: 'fake-pairing-code', confirm: true },
   'environment-rm': { environment: 'runtime-east', confirm: true, confirmDestructive: true },
+  'environment-update': { environment: 'runtime-east', force: true, yes: true, confirm: true },
   'profile-state-exports': {},
   'return-pending': { runId: 'run_1' },
   'vm-env-doctor': {},
@@ -1800,7 +1801,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 401, 'HUB_ACTIONS.length must be 401 after W2524 T3B environment-rm, got ' + actions.size)
+  assert.equal(actions.size, 402, 'HUB_ACTIONS.length must be 402 after W2524 T3B environment-update, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2864,10 +2865,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 372/372（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 371。
+test('W2169 建议2：参数键覆盖 373/373（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 373。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 372, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 373, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2884,8 +2885,8 @@ test('W2169 建议2：参数键覆盖 372/372（除 action；算法=运行时样
   }
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
-  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 371 → 本测试红。
-  assert.equal(covered.size, 372, 'covered ' + covered.size + '/372 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 373 → 本测试红。
+  assert.equal(covered.size, 373, 'covered ' + covered.size + '/373 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3547,7 +3548,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1806, 'total read pairs: ' + totalPairs + ' (measured after adding environment-rm)')
+  assert.equal(totalPairs, 1810, 'total read pairs: ' + totalPairs + ' (measured after adding environment-update)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -11075,5 +11076,102 @@ test('W2524 T3B: environment-rm records failed and planned ledger rows on failur
   }) as { ok: boolean }
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'environment-removed' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2524 T3B: environment-update builds exact CLI argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.environmentUpdate({ environment: 'runtime-east', force: true, yes: true })
+  assert.deepEqual(result.args, [
+    'environment', 'update', '--environment', 'runtime-east', '--force', '--yes', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: environment-update confirmation gate runs before validation and spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const message = 'environment update updates a managed Orca server version (may restart over running terminals with force) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({
+      action: 'environment-update', environment: '', force: 'invalid', yes: true, confirm,
+    }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, message)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: environment-update rejects invalid and remote-target arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'environment-update', confirm: true },
+    { action: 'environment-update', environment: '', confirm: true },
+    { action: 'environment-update', environment: ' ', confirm: true },
+    { action: 'environment-update', environment: 42, confirm: true },
+    { action: 'environment-update', environment: 'runtime-east', force: 'true', confirm: true },
+    { action: 'environment-update', environment: 'runtime-east', yes: 'true', confirm: true },
+    { action: 'environment-update', environment: 'runtime-east', yes: true, confirm: true },
+    { action: 'environment-update', environment: 'runtime-east', force: false, yes: true, confirm: true },
+    { action: 'environment-update', environment: 'runtime-east', pairingCode: 'remote-selector', confirm: true },
+    { action: 'environment-update', environment: 'runtime-east', worktree: 'name:wt', confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  const adapter = createOrcaAdapter({ spawn })
+  for (const input of [
+    { environment: undefined }, { environment: '' }, { environment: ' ' },
+    { environment: 'runtime-east', force: 'true' }, { environment: 'runtime-east', yes: 'true' },
+    { environment: 'runtime-east', yes: true }, { environment: 'runtime-east', force: false, yes: true },
+  ]) {
+    await assert.rejects(() => adapter.environmentUpdate(input as never), { code: 'invalid-argument' })
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: environment-update records done and planned ledger rows on success', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event),
+  }) })
+  const receipt = await handler({
+    action: 'environment-update', environment: 'runtime-east', force: true, yes: true, confirm: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'environment', 'update', '--environment', 'runtime-east', '--force', '--yes', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'environment-updated' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [
+    { environment: 'runtime-east', force: true, yes: true },
+    { environment: 'runtime-east', force: true, yes: true },
+  ])
+})
+
+test('W2524 T3B: environment-update records failed and planned ledger rows on failure', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'environment_update_failed', message: 'environment update failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({
+    action: 'environment-update', environment: 'runtime-east', force: true, yes: true, confirm: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'environment-updated' }) as {
+    data: Array<{ phase: string }>
+  }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
 })

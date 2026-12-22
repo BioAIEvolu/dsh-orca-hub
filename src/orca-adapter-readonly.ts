@@ -312,6 +312,27 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('environment-rm', ['--environment', input.environment])
   }
 
+  async environmentUpdate(input: { environment: string; force?: boolean; yes?: boolean }): Promise<OrcaCall> {
+    if (typeof input.environment !== 'string' || input.environment.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-update --environment must be a non-empty string')
+    }
+    if (input.force !== undefined && typeof input.force !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'environment-update --force must be a boolean')
+    }
+    if (input.yes !== undefined && typeof input.yes !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'environment-update --yes must be a boolean')
+    }
+    if (input.yes === true && input.force !== true) {
+      throw new OrcaHubError('invalid-argument', 'environment-update --yes requires --force')
+    }
+    const flags = [
+      '--environment', input.environment,
+      ...(input.force === true ? ['--force'] : []),
+      ...(input.yes === true ? ['--yes'] : []),
+    ]
+    return this.call('environment-update', flags)
+  }
+
   async profileStateExports(input: { profileId?: string } = {}): Promise<OrcaCall> {
     const flags: string[] = ['exports']
     if (input.profileId) flags.push('--profile-id', input.profileId)
