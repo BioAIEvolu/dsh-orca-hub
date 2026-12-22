@@ -1,4 +1,4 @@
-import { type HubToolDeps, fail, requiredString, typedArg } from './tools-shared.ts'
+import { type HubToolDeps, fail, remoteOf, requiredString, typedArg } from './tools-shared.ts'
 
 /**
  * W2135 B3: Google branch table (30 actions). Reads plain; writes confirm-gated
@@ -92,6 +92,23 @@ export async function googleSwitch(action: string, args: Record<string, unknown>
           }) }
         case 'google-status':
           return { ok: true, action, data: await deps.hub.googleStatus({ check: args.check === true }) }
+        case 'google-connect':
+          if (args.confirm !== true) return fail('invalid-argument', 'google connect signs a Google account in on this computer (external auth write) — pass confirm:true to proceed')
+          { const services = typedArg<string>(args, 'services', 'string', action), account = typedArg<string>(args, 'account', 'string', action)
+            return { ok: true, action, data: await deps.hub.googleConnect({ services, account }) } }
+        case 'google-disconnect':
+          if (args.confirm !== true) return fail('invalid-argument', 'google disconnect removes a Google sign-in from this computer (destructive auth write) — pass confirm:true to proceed')
+          if (args.confirmDestructive !== true) return fail('invalid-argument', 'google-disconnect is destructive: pass confirmDestructive:true as well (second confirmation)')
+          { const account = typedArg<string>(args, 'account', 'string', action), revoke = typedArg<boolean>(args, 'revoke', 'boolean', action)
+            return { ok: true, action, data: await deps.hub.googleDisconnect({ account, revoke }) } }
+        case 'google-client-export':
+          if (args.confirm !== true) return fail('invalid-argument', 'google client export writes the Google OAuth client config to a file (credential-adjacent write) — pass confirm:true to proceed')
+          const out = requiredString(args, 'out')
+          return { ok: true, action, data: await deps.hub.googleClientExport({ out }) }
+        case 'google-client-import':
+          if (args.confirm !== true) return fail('invalid-argument', 'google client import loads a Google OAuth client config file (credential write) — pass confirm:true to proceed')
+          const file = requiredString(args, 'file')
+          return { ok: true, action, data: await deps.hub.googleClientImport({ file }) }
         case 'calendar-list':
           return { ok: true, action, data: await deps.hub.calendarList({
             from: typeof args.from === 'string' ? args.from : undefined,

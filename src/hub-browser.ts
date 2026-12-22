@@ -1,7 +1,9 @@
 import { OrcaHubReadonly } from './hub-readonly.ts'
+import { OrcaHubError } from './errors.ts'
+import type { HubExternalEvent } from './hub-core.ts'
 
 /**
- * W2147 B4: browser surface (43 actions). Reads plain; the 32 writes drive the
+ * W2147 B4: browser surface (45 actions). Reads plain; the 34 writes drive the
  * Orca embedded browser — ledgered here, confirm-gated in tools-browser.ts.
  */
 export class OrcaHubBrowser extends OrcaHubReadonly {
@@ -235,7 +237,194 @@ export class OrcaHubBrowser extends OrcaHubReadonly {
     return (await this.adapter.browserIdentityGet()).result
   }
 
+  async clipboardRead(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const kind = 'clipboard-read'
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    this.emitPlan(kind, ledgerInput)
+    try {
+      const call = await this.adapter.clipboardRead(input)
+      const at = Date.now()
+      const safeEvent: HubExternalEvent = { kind, op: call.verb, input: ledgerInput, result: { read: true }, at }
+      this.options.onEvent?.(safeEvent)
+      this.options.onLedger?.({ ...safeEvent, phase: 'done' })
+      this.journal.append({ at, kind, phase: 'done', op: call.verb })
+      return call.result
+    } catch (error) {
+      const safeError = error instanceof OrcaHubError && error.code === 'invalid-argument'
+        ? error
+        : new OrcaHubError('runtime-error', 'clipboard-read failed')
+      this.journal.append({ at: Date.now(), kind, phase: 'failed', error: safeError.message })
+      throw safeError
+    }
+  }
+
+  async storageLocalGet(input: { key: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    // Storage key names can identify credentials, so they stay out of the ledger.
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('storage-local-read', ledgerInput, () => this.adapter.storageLocalGet(input))
+  }
+
+  async storageSessionGet(input: { key: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('storage-session-read', ledgerInput, () => this.adapter.storageSessionGet(input))
+  }
+
+  async storageSessionSet(input: { key: string; value: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('storage-session-write', ledgerInput, () => this.adapter.storageSessionSet(input))
+  }
+
+  async storageLocalSet(input: { key: string; value: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('storage-local-write', ledgerInput, () => this.adapter.storageLocalSet(input))
+  }
+
+  async storageLocalClear(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('storage-local-cleared', ledgerInput, () => this.adapter.storageLocalClear(input))
+  }
+
+  async storageSessionClear(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('storage-session-cleared', ledgerInput, () => this.adapter.storageSessionClear(input))
+  }
+
+  async cookieGet(input: { url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const kind = 'cookies-read'
+    const ledgerInput = {
+      ...(input.url === undefined ? {} : { url: input.url }),
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+    }
+    this.emitPlan(kind, ledgerInput)
+    try {
+      const call = await this.adapter.cookieGet(input)
+      const at = Date.now()
+      const safeEvent: HubExternalEvent = { kind, op: call.verb, input: ledgerInput, result: { read: true }, at }
+      this.options.onEvent?.(safeEvent)
+      this.options.onLedger?.({ ...safeEvent, phase: 'done' })
+      this.journal.append({ at, kind, phase: 'done', op: call.verb })
+      return call.result
+    } catch (error) {
+      const safeError = error instanceof OrcaHubError && error.code === 'invalid-argument'
+        ? error
+        : new OrcaHubError('runtime-error', 'cookie-get failed')
+      this.journal.append({ at: Date.now(), kind, phase: 'failed', error: safeError.message })
+      throw safeError
+    }
+  }
+
+  async cookieSet(input: { name: string; value: string; domain?: string; path?: string; secure?: boolean; httpOnly?: boolean; sameSite?: string; expires?: number; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      name: input.name,
+      ...(input.domain === undefined ? {} : { domain: input.domain }),
+      ...(input.path === undefined ? {} : { path: input.path }),
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+    }
+    return this.mutating('cookies-set', ledgerInput, () => this.adapter.cookieSet(input))
+  }
+
+  async cookieDelete(input: { name: string; domain?: string; url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      name: input.name,
+      ...(input.domain === undefined ? {} : { domain: input.domain }),
+      ...(input.url === undefined ? {} : { url: input.url }),
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+    }
+    return this.mutating('cookies-deleted', ledgerInput, () => this.adapter.cookieDelete(input))
+  }
+
+  async cookieImport(input: { from: string; domain: string | string[]; browserProfile?: string; page?: string; profile?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      from: input.from,
+      domain: input.domain,
+      ...(input.browserProfile === undefined ? {} : { browserProfile: input.browserProfile }),
+      ...(input.page === undefined ? {} : { page: input.page }),
+      ...(input.profile === undefined ? {} : { profile: input.profile }),
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+    }
+    return this.mutating('cookies-imported', ledgerInput, () => this.adapter.cookieImport(input))
+  }
+
+  async cookieRefresh(input: { page?: string; profile?: string; includeChanged?: boolean; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.page === undefined ? {} : { page: input.page }),
+      ...(input.profile === undefined ? {} : { profile: input.profile }),
+      ...(input.includeChanged === undefined ? {} : { includeChanged: input.includeChanged }),
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+    }
+    return this.mutating('cookies-refreshed', ledgerInput, () => this.adapter.cookieRefresh(input))
+  }
+
   async browserIdentitySet(input: { mode: string; reset?: boolean }): Promise<Record<string, unknown>> {
     return this.mutating('browser-identity-set', { ...input }, () => this.adapter.browserIdentitySet(input))
+  }
+
+  async interceptEnable(input: { patterns?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.patterns === undefined ? {} : { patterns: input.patterns }),
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('intercept-enabled', ledgerInput, () => this.adapter.interceptEnable(input))
+  }
+
+  async interceptDisable(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('intercept-disabled', ledgerInput, () => this.adapter.interceptDisable(input))
+  }
+
+  async interceptList(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('intercept-listed', ledgerInput, () => this.adapter.interceptList(input))
+  }
+
+  async network(input: { limit?: number; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.limit === undefined ? {} : { limit: input.limit }),
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('network-read', ledgerInput, () => this.adapter.network(input))
+  }
+
+  async setHeaders(input: { headers: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      hasHeaders: true,
+      ...(input.worktree === undefined ? {} : { worktree: input.worktree }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('browser-headers-set', ledgerInput, () => this.adapter.setHeaders(input))
+  }
+
+  async setCredentials(input: { user: string; pass: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = { user: input.user, ...(input.worktree === undefined ? {} : { worktree: input.worktree }) }
+    return this.mutating('credentials-set', ledgerInput, () => this.adapter.setCredentials(input))
   }
 }

@@ -228,10 +228,18 @@ export function createOrcaHubHandler(deps: HubToolDeps) {
       return fail('runtime-error', error instanceof Error ? error.message : String(error))
     }
   }
-  return async (args: Record<string, unknown> = {}): Promise<Record<string, unknown>> =>
+  return async (args: Record<string, unknown> = {}): Promise<Record<string, unknown>> => {
+    const receipt = await handle(args)
+    // Cookie values are intentionally caller-visible for this confirmed read,
+    // but must not enter the event or ledger sinks in the hub method.
+    if (args.action === 'cookie-get' && receipt.ok === true) {
+      const redacted = redactDeep(receipt) as Record<string, unknown>
+      return losslessValue({ ...redacted, data: receipt.data }) as Record<string, unknown>
+    }
     // W2131 A5: deep-redact URL userinfo on every receipt (success included) —
     // hub data can echo authenticated URLs just like error paths do.
-    losslessValue(redactDeep(await handle(args))) as Record<string, unknown>
+    return losslessValue(redactDeep(receipt)) as Record<string, unknown>
+  }
 }
 
 /** Build the DSH defineTool-compatible object without importing a host package. */

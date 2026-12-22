@@ -1,5 +1,5 @@
 import { OrcaAdapterEmulator } from './orca-adapter-emulator.ts'
-import { OrcaHubError } from './errors.ts'
+import { OrcaHubError, redactDeep } from './errors.ts'
 import { resolveOrcaBinary, defaultSpawn } from './orca-adapter-core.ts'
 import type { OrcaCall } from './orca-adapter-core.ts'
 
@@ -7,11 +7,80 @@ import type { OrcaCall } from './orca-adapter-core.ts'
  * Every flag verified against the archived 1.4.312 help in w2123-orca-full-cli.
  * automations watch-pr is NOT wired: its help says it creates a one-shot automation
  * ("runs once, on the first of them, and is then deleted") — a server-side effect,
- * not a pure read, so it stays with the write-batch design. */
+ * not a pure read, so it stays with the write-batch design. W2511 T3C adds the
+ * confirmed credential-writing account-add, account-rm, and account-select commands to this family module. */
 const ACCOUNT_AGENTS: readonly string[] = ['claude', 'codex', 'opencode', 'devin', 'antigravity']
+const ACCOUNT_ADD_AGENTS: readonly string[] = ['claude', 'codex', 'opencode', 'devin']
 const TRIGGER_SOURCES: readonly string[] = ['slack', 'github', 'linear']
 
+function redactAccountAddOutput(value: unknown, answers: readonly string[]): unknown {
+  const sensitiveValues = answers.flatMap((answer) => {
+    const equals = answer.indexOf('=')
+    return equals > 0 && equals < answer.length - 1 ? [answer, answer.slice(equals + 1)] : [answer]
+  }).sort((a, b) => b.length - a.length)
+  if (typeof value === 'string') {
+    return sensitiveValues.reduce((result, sensitive) => result.split(sensitive).join('[REDACTED]'), value)
+  }
+  if (Array.isArray(value)) return value.map((item) => redactAccountAddOutput(item, sensitiveValues))
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+      key, /^(answers?|credentials?)$/i.test(key) ? '[REDACTED]' : redactAccountAddOutput(item, sensitiveValues),
+    ]))
+  }
+  return value
+}
+
 export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
+  async accountAdd(input: { agent?: string; label?: string; integration?: string; method?: string; answer?: string | string[] }): Promise<OrcaCall> {
+    const flags: string[] = []
+    if (input.agent !== undefined) {
+      if (typeof input.agent !== 'string' || !ACCOUNT_ADD_AGENTS.includes(input.agent)) {
+        throw new OrcaHubError('invalid-argument', 'account-add --agent must be one of claude|codex|opencode|devin')
+      }
+      flags.push('--agent', input.agent)
+    }
+    for (const [flag, value] of [['--label', input.label], ['--integration', input.integration], ['--method', input.method]] as const) {
+      if (value !== undefined) {
+        if (typeof value !== 'string' || value.trim() === '') {
+          throw new OrcaHubError('invalid-argument', `account-add ${flag} must be a non-empty string`)
+        }
+        flags.push(flag, value)
+      }
+    }
+    const answers = input.answer === undefined ? [] : typeof input.answer === 'string' ? [input.answer] : Array.isArray(input.answer) ? input.answer : null
+    if (answers === null || answers.some((answer) => typeof answer !== 'string' || answer.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'account-add --answer entries must be non-empty strings')
+    }
+    for (const answer of answers) flags.push('--answer', answer)
+    try {
+      const call = await this.call('account-add', flags)
+      return { verb: call.verb, args: call.args, result: redactAccountAddOutput(redactDeep(call.result), answers) as Record<string, unknown> }
+    } catch (error) {
+      const code = error instanceof OrcaHubError ? error.code : 'runtime-error'
+      throw new OrcaHubError(code, 'Orca account add failed; command details were omitted because answers may contain credentials')
+    }
+  }
+
+  async accountRm(input: { agent: string; account: string }): Promise<OrcaCall> {
+    if (typeof input.agent !== 'string' || !ACCOUNT_AGENTS.includes(input.agent)) {
+      throw new OrcaHubError('invalid-argument', 'account-rm --agent must be one of claude|codex|opencode|devin|antigravity')
+    }
+    if (typeof input.account !== 'string' || input.account.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'account-rm requires a non-empty --account selector')
+    }
+    return this.call('account-rm', ['--agent', input.agent, '--account', input.account])
+  }
+
+  async accountSelect(input: { agent: string; account: string }): Promise<OrcaCall> {
+    if (typeof input.agent !== 'string' || !ACCOUNT_AGENTS.includes(input.agent)) {
+      throw new OrcaHubError('invalid-argument', 'account-select --agent must be one of claude|codex|opencode|devin|antigravity')
+    }
+    if (typeof input.account !== 'string' || input.account.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'account-select requires a non-empty --account selector')
+    }
+    return this.call('account-select', ['--agent', input.agent, '--account', input.account])
+  }
+
   async accountList(input: { agent?: string } = {}): Promise<OrcaCall> {
     const flags: string[] = []
     if (input.agent !== undefined) {
@@ -21,6 +90,29 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
       flags.push('--agent', input.agent)
     }
     return this.call('account-list', flags)
+  }
+
+  async authLogin(input: { org?: string; switch?: boolean; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (input.org !== undefined && (typeof input.org !== 'string' || input.org.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'auth-login org must be a non-empty string')
+    }
+    if (input.switch !== undefined && typeof input.switch !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'auth-login switch must be a boolean')
+    }
+    for (const [key, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'auth-login ' + key + ' must be a non-empty string')
+      }
+    }
+    const flags: string[] = []
+    if (input.org !== undefined) flags.push('--org', input.org)
+    if (input.switch === true) flags.push('--switch')
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('auth-login', flags)
+  }
+
+  async authLogout(input: { pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    return this.call('auth-logout', this.remoteTargetFlags(input))
   }
 
   async authStatus(): Promise<OrcaCall> {
@@ -310,6 +402,22 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('plugin-list', this.remoteTargetFlags(input))
   }
 
+  async pluginLogs(input: { plugin: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (typeof input.plugin !== 'string' || input.plugin.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'plugin-logs requires <plugin-key>')
+    }
+    for (const [name, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'plugin-logs ' + name + ' must be a non-empty string')
+      }
+    }
+    try {
+      return await this.call('plugin-logs', [input.plugin, ...this.remoteTargetFlags(input)])
+    } catch {
+      throw new OrcaHubError('runtime-error', 'plugin-logs failed')
+    }
+  }
+
   async pluginInspect(input: { path: string }): Promise<OrcaCall> {
     // W2372: 'plugin inspect <dir>' is two segments — no duplicated verb word.
     return this.call('plugin-inspect', [input.path])
@@ -342,6 +450,29 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     const flags: string[] = ['status']
     flags.push(...this.remoteTargetFlags(input))
     return this.call('speech-openai-key-status', flags)
+  }
+
+  async speechOpenaiKeySet(input: { key: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (typeof input.key !== 'string' || input.key.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'speech-openai-key-set requires a non-empty key')
+    }
+    for (const [name, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `speech-openai-key-set ${name} must be a non-empty string`)
+      }
+    }
+    const flags: string[] = ['set', ...this.remoteTargetFlags(input)]
+    try {
+      const call = await this.call('speech-openai-key-set', flags, { stdin: input.key })
+      return { verb: call.verb, args: call.args, result: { stored: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'speech-openai-key-set failed')
+    }
+  }
+
+  async speechOpenaiKeyClear(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    const flags: string[] = ['clear', ...this.remoteTargetFlags(input)]
+    return this.call('speech-openai-key-clear', flags)
   }
 
   async botImportSources(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {

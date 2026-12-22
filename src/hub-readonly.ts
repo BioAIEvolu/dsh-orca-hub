@@ -1,9 +1,37 @@
 import { OrcaHubEmulator } from './hub-emulator.ts'
+import { OrcaHubError } from './errors.ts'
+import type { HubExternalEvent } from './hub-core.ts'
 
 /** W2145 B3: read-only surface (15 actions) — plain reads, no ledger entries. */
 export class OrcaHubReadonly extends OrcaHubEmulator {
+  /** W2511 T3C: confirmed-write exception in the account/read-only family. */
+  async accountAdd(input: { agent?: string; label?: string; integration?: string; method?: string; answer?: string | string[] }): Promise<Record<string, unknown>> {
+    const ledgerInput = { agent: input.agent, label: input.label, integration: input.integration, method: input.method }
+    return this.mutating('account-added', ledgerInput, () => this.adapter.accountAdd(input))
+  }
+
+  async accountRm(input: { agent: string; account: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = { agent: input.agent, account: input.account }
+    return this.mutating('account-removed', ledgerInput, () => this.adapter.accountRm(input))
+  }
+
+  async accountSelect(input: { agent: string; account: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = { agent: input.agent, account: input.account }
+    return this.mutating('account-selected', ledgerInput, () => this.adapter.accountSelect(input))
+  }
+
   async accountList(input: { agent?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.accountList(input)).result
+  }
+
+  async authLogin(input: { org?: string; switch?: boolean; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, environment: _environment, ...ledgerInput } = input
+    return this.mutating('auth-logged-in', ledgerInput, () => this.adapter.authLogin(input))
+  }
+
+  async authLogout(input: { pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, environment: _environment, ...ledgerInput } = input
+    return this.mutating('auth-logged-out', ledgerInput, () => this.adapter.authLogout(input))
   }
 
   async authStatus(): Promise<Record<string, unknown>> {
@@ -146,6 +174,29 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
   async pluginList(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.pluginList(input)).result
   }
+  async pluginLogs(input: { plugin: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const kind = 'plugin-logs-read'
+    const ledgerInput = {
+      plugin: input.plugin,
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    this.emitPlan(kind, ledgerInput)
+    try {
+      const call = await this.adapter.pluginLogs(input)
+      const at = Date.now()
+      const safeEvent: HubExternalEvent = { kind, op: call.verb, input: ledgerInput, result: { read: true }, at }
+      this.options.onEvent?.(safeEvent)
+      this.options.onLedger?.({ ...safeEvent, phase: 'done' })
+      this.journal.append({ at, kind, phase: 'done', op: call.verb })
+      return call.result
+    } catch (error) {
+      const safeError = error instanceof OrcaHubError && error.code === 'invalid-argument'
+        ? error
+        : new OrcaHubError('runtime-error', 'plugin-logs failed')
+      this.journal.append({ at: Date.now(), kind, phase: 'failed', error: safeError.message })
+      throw safeError
+    }
+  }
   async pluginInspect(input: { path: string }): Promise<Record<string, unknown>> {
     return (await this.adapter.pluginInspect(input)).result
   }
@@ -160,6 +211,14 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
   }
   async speechOpenaiKeyStatus(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.speechOpenaiKeyStatus(input)).result
+  }
+  async speechOpenaiKeySet(input: { key: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = input.environment === undefined ? {} : { environment: input.environment }
+    return this.mutating('speech-openai-key-set', ledgerInput, () => this.adapter.speechOpenaiKeySet(input))
+  }
+  async speechOpenaiKeyClear(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    const ledgerInput = input.environment === undefined ? {} : { environment: input.environment }
+    return this.mutating('speech-openai-key-cleared', ledgerInput, () => this.adapter.speechOpenaiKeyClear(input))
   }
   async botImportSources(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.botImportSources(input)).result

@@ -6,6 +6,7 @@
  */
 export const ORCA_VERBS = {
   status: { group: null, direct: true },
+  network: { group: null, direct: true },
   open: { group: null, direct: true },
   'open-url': { group: null, direct: true },
   pdf: { group: null, direct: true },
@@ -117,8 +118,9 @@ export const ORCA_VERBS = {
   'linear-comment-delete': { group: 'linear', verb: 'comment' },
   'linear-relation-add': { group: 'linear', verb: 'relation' },
   'linear-relation-remove': { group: 'linear', verb: 'relation' },
+  'linear-connect': { group: 'linear', verb: 'connect' },
   // W2131 C: Jira integration (21 CLI commands; jira connection is a read-only
-  // connection-status probe, not a credential input — no linear-connect analogue).
+  // connection-status probe, not a credential input).
   'jira-issue': { group: 'jira', verb: 'issue' },
   'jira-comment-list': { group: 'jira', verb: 'comment' },
   'jira-comment-add': { group: 'jira', verb: 'comment' },
@@ -152,6 +154,10 @@ export const ORCA_VERBS = {
   'google-bot': { group: 'google', verb: 'bot' },
   'google-default': { group: 'google', verb: 'default' },
   'google-status': { group: 'google', verb: 'status' },
+  'google-connect': { group: 'google', verb: 'connect' },
+  'google-disconnect': { group: 'google', verb: 'disconnect' },
+  'google-client-export': { group: 'google', verb: 'client' },
+  'google-client-import': { group: 'google', verb: 'client' },
   'calendar-list': { group: 'calendar', verb: 'list' },
   'calendar-get': { group: 'calendar', verb: 'get' },
   'calendar-create': { group: 'calendar', verb: 'create' },
@@ -210,7 +216,12 @@ export const ORCA_VERBS = {
   'emulator-type': { group: 'emulator', verb: 'type' },
   // W2145 B3: read-only surface (15 commands, flags verified against archived help).
   'account-list': { group: 'account', verb: 'list' },
+  'account-add': { group: 'account', verb: 'add' },
+  'account-rm': { group: 'account', verb: 'rm' },
+  'account-select': { group: 'account', verb: 'select' },
+  'auth-login': { group: 'auth', verb: 'login' },
   'auth-status': { group: 'auth', verb: 'status' },
+  'auth-logout': { group: 'auth', verb: 'logout' },
   'artifacts-list': { group: 'artifacts', verb: 'list' },
   'artifacts-share': { group: 'artifacts', verb: 'share' },
   'artifacts-update': { group: 'artifacts', verb: 'update' },
@@ -232,8 +243,8 @@ export const ORCA_VERBS = {
   'skills-list': { group: 'skills', verb: 'list' },
   'skills-share': { group: 'skills', verb: 'share' },
   // W2147 B4: top-level browser automation (43 commands, flags verified against
-  // the archived 1.4.312 help). eval/exec/cookie/storage-write/network-intercept
-  // and wait --fn are NOT wired — security-sensitive, separate gate design.
+  // the archived 1.4.312 help). eval/exec/storage-read-write-clear/network-intercept
+  // and wait --fn stay unwired; cookie get/set use dedicated confirmation gates.
   'browser-get': { group: null, verb: 'get' },
   'browser-is': { group: null, verb: 'is' },
   'browser-snapshot': { group: null, verb: 'snapshot' },
@@ -271,6 +282,7 @@ export const ORCA_VERBS = {
   'browser-set-device': { group: 'set', verb: 'device' },
   'browser-set-media': { group: 'set', verb: 'media' },
   'browser-set-offline': { group: 'set', verb: 'offline' },
+  'set-headers': { group: 'set', verb: 'headers' },
   'browser-capture-start': { group: 'capture', verb: 'start' },
   'browser-capture-stop': { group: 'capture', verb: 'stop' },
   'browser-tab-create': { group: 'tab', verb: 'create' },
@@ -295,6 +307,9 @@ export const ORCA_VERBS = {
   'browser-extension-reload': { group: 'extension', verb: 'reload' },
   'browser-identity-get': { group: 'browser', verb: 'identity' },
   'browser-identity-set': { group: 'browser', verb: 'identity' },
+  'intercept-enable': { group: 'intercept', verb: 'enable' },
+  'intercept-disable': { group: 'intercept', verb: 'disable' },
+  'intercept-list': { group: 'intercept', verb: 'list' },
   // W2154 B4-3: computer automation (15 of 16 commands — permissions is a user
   // settings action, single-listed unwired; flags verified against archived help).
   'computer-capabilities': { group: 'computer', verb: 'capabilities' },
@@ -346,6 +361,17 @@ export const ORCA_VERBS = {
   'vm-recipe-doctor': { group: 'vm', verb: 'recipe' },
   'terminal-daemon-status': { group: 'terminal-daemon', verb: 'status' },
   'cookie-sources': { group: 'cookie', verb: 'sources' },
+  'cookie-get': { group: 'cookie', verb: 'get' },
+  'cookie-set': { group: 'cookie', verb: 'set' },
+  'cookie-delete': { group: 'cookie', verb: 'delete' },
+  'cookie-import': { group: 'cookie', verb: 'import' },
+  'cookie-refresh': { group: 'cookie', verb: 'refresh' },
+  'storage-local-get': { group: 'storage', verb: 'local' },
+  'storage-session-get': { group: 'storage', verb: 'session' },
+  'storage-session-set': { group: 'storage', verb: 'session' },
+  'storage-local-set': { group: 'storage', verb: 'local' },
+  'storage-local-clear': { group: 'storage', verb: 'local' },
+  'storage-session-clear': { group: 'storage', verb: 'session' },
   'ports': { group: null, verb: 'ports' },
   'host-list': { group: 'host', verb: 'list' },
   'host-name': { group: 'host', verb: 'name' },
@@ -376,7 +402,9 @@ export const ORCA_VERBS = {
   'reference-add': { group: 'reference', verb: 'add' },
   'reference-remove': { group: 'reference', verb: 'remove' },
   'clipboard-write': { group: 'clipboard', verb: 'write' },
+  'clipboard-read': { group: 'clipboard', verb: 'read' },
   'plugin-list': { group: 'plugin', verb: 'list' },
+  'plugin-logs': { group: 'plugin', verb: 'logs' },
   'plugin-inspect': { group: 'plugin', verb: 'inspect' },
   'plugin-validate': { group: 'plugin', verb: 'validate' },
   'plugin-catalog-list': { group: 'plugin', verb: 'catalog' },
@@ -387,6 +415,9 @@ export const ORCA_VERBS = {
   'plugin-shot': { group: 'plugin', verb: 'shot' },
   'plugin-create': { group: 'plugin', verb: 'create' },
   'speech-openai-key-status': { group: 'speech', verb: 'openai-key' },
+  'speech-openai-key-set': { group: 'speech', verb: 'openai-key' },
+  'speech-openai-key-clear': { group: 'speech', verb: 'openai-key' },
+  'set-credentials': { group: 'set', verb: 'credentials' },
   'bot-import-sources': { group: 'bot', verb: 'import' },
   'bot-import-read': { group: 'bot', verb: 'import' },
   'bot-import-plan': { group: 'bot', verb: 'import' },

@@ -50,7 +50,7 @@ const W2105_ACTIONS = [
   'jira-priority-clear', 'jira-priority-list', 'jira-priority-set', 'jira-project-fields', 'jira-project-list', 'jira-project-types',
   'jira-search', 'jira-status-list', 'jira-status-set',
   'gmail-archive', 'gmail-draft', 'gmail-label', 'gmail-mark-read', 'gmail-read', 'gmail-search', 'gmail-send',
-  'google-bot', 'google-default', 'google-status',
+  'google-bot', 'google-default', 'google-status', 'google-client-export', 'google-client-import',
   'calendar-list', 'calendar-get', 'calendar-create', 'calendar-update', 'calendar-delete', 'calendar-respond', 'calendar-suggest-time',
   'contacts-find',
   'drive-search', 'drive-list', 'drive-read', 'drive-mkdir', 'drive-move', 'drive-share',
@@ -167,6 +167,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'repo-set-base-ref': { repo: 'id:r1', ref: 'main' },
   'repo-set': { repo: 'id:r1' },
   'linear-issue': { issueId: 'ENG-1' },
+  'linear-connect': { key: 'test-linear-key', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'linear-list': {},
   'linear-list-issues': {},
   'linear-search': { query: 'gate' },
@@ -230,6 +231,10 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'google-bot': { bot: 'b', on: true, confirm: true },
   'google-default': { to: 'a@x', confirm: true },
   'google-status': {},
+  'google-connect': { services: 'gmail,calendar,files', account: 'signed-in@example.invalid', confirm: true },
+  'google-disconnect': { account: 'signed-in@example.invalid', revoke: true, confirm: true, confirmDestructive: true },
+  'google-client-export': { out: 'C:/tmp/google-client.json', confirm: true },
+  'google-client-import': { file: 'C:/tmp/google-client.json', confirm: true },
   'calendar-list': {},
   'calendar-get': { target: 'cal:e' },
   'calendar-create': { title: 't', start: '2026-12-19', confirm: true },
@@ -279,6 +284,11 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'emulator-tap': { tapX: 0.5, tapY: 0.25, device: 'd1', confirm: true },
   'emulator-type': { typeText: 't', device: 'd1', confirm: true },
   'account-list': {},
+  'account-add': { agent: 'codex', label: 'Personal', integration: 'openai', method: 'oauth', answer: ['user=demo@example.invalid', 'code=sample-value'], confirm: true },
+  'account-rm': { agent: 'codex', account: 'account-42', confirm: true, confirmDestructive: true },
+  'account-select': { agent: 'codex', account: 'account-42', confirm: true },
+  'auth-login': { org: 'org-123', switch: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'auth-logout': { pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true },
   'auth-status': {},
   'artifacts-list': {},
   'artifacts-share': { file: 'C:/artifacts/report.html', apiUrl: 'https://artifacts.example/api', confirm: true },
@@ -388,6 +398,17 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'vm-recipe-doctor': { recipeId: 'r1' },
   'terminal-daemon-status': {},
   'cookie-sources': {},
+  'cookie-get': { url: 'https://example.com', worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'storage-local-get': { key: 'storage-token-entry', worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'storage-session-get': { key: 'session-storage-entry', worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'storage-session-set': { key: 'session-storage-entry', value: 'fake-session-storage-value', worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
+  'storage-local-set': { key: 'storage-profile-entry', value: 'fake-storage-value', worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'storage-local-clear': { worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true },
+  'storage-session-clear': { worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true },
+  'cookie-set': { name: 'session', value: 'fake-cookie-value', domain: 'example.test', path: '/', secure: true, httpOnly: true, sameSite: 'Lax', expires: 1800000000, worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'cookie-delete': { name: 'session', domain: 'example.test', url: 'https://example.com', worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true },
+  'cookie-import': { from: 'chrome', domain: ['example.com', 'example.test'], browserProfile: 'Default', profile: 'profile_1', worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'cookie-refresh': { page: 'page_42', includeChanged: true, worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'ports': {},
   'host-list': {},
   'host-name': {},
@@ -409,6 +430,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'reference-add': { urls: ['https://example.com', 'ENG-1'], worktree: 'name:wt', referenceSite: 'jira-main', confirm: true },
   'reference-remove': { urls: ['https://example.com/spec'], keys: ['ENG-1'], worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'plugin-list': {},
+  'plugin-logs': { plugin: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'plugin-inspect': { path: './plugin' },
   'plugin-validate': { path: './plugin' },
   'plugin-catalog-list': {},
@@ -420,12 +442,21 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'plugin-shot': { plugin: 'example-plugin', confirm: true },
   reload: { confirm: true },
   'clipboard-write': { text: 'hello clipboard', worktree: 'name:wt', page: 'page-1', confirm: true },
+  'clipboard-read': { worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'speech-openai-key-status': {},
+  'speech-openai-key-set': { key: 'fake-openai-key', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
+  'set-credentials': { user: 'fake-user', pass: 'fake-pass', worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
+  'speech-openai-key-clear': { confirm: true, confirmDestructive: true, pairingCode: 'fake-pair-code', environment: 'env1' },
   'bot-import-sources': {},
   'bot-import-read': { path: './import' },
   'bot-import-plan': { file: './plan.json' },
   'bot-import-done': { file: './done.json' },
   'automations-watch-pr': { pr: 'owner/repo#1', bot: 'reviewer', by: '2026-12-22T10:00:00+08:00', runsIn: 'new', resultsTo: 'thread', confirm: true },
+  'intercept-enable': { patterns: '**/api/**,**/auth/**', worktree: 'current', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
+  'intercept-disable': { worktree: 'current', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true },
+  'intercept-list': { worktree: 'current', pairingCode: 'orca://pair?sample', environment: 'env1', confirm: true },
+  network: { limit: 25, worktree: 'current', pairingCode: 'orca://pair?sample', environment: 'env1', confirm: true },
+  'set-headers': { headers: '{"Authorization":"dummy-auth-987","Cookie":"dummy-session-xyz","X-API-Key":"fake-header-key"}', worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'bot-google-setup-show': {},
   'bot-google-setup-need-user': { step: 'oauth', note: 'Complete browser sign-in', confirm: true },
   'bot-google-setup-start': { mode: 'guide-browser', page: 'page_42', newApp: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
@@ -597,7 +628,7 @@ test('W2107：schema/handler 一致性闸——handler 读取的每个 args 键�
   const { readFileSync } = await import('node:fs')
   // W2127: P1 branches live in tools-p1.ts — scan both files.
   // W2137: all five branch-table files are gated (tools-google was missed in W2135).
-  const srcText = ['tools.ts', 'tools-actions.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
+  const srcText = ['tools.ts', 'tools-actions.ts', 'tools-schema.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
   const paramsBlock = srcText.match(/export const ORCA_HUB_PARAMETERS = \{([\s\S]*?)\n\} as const/)
   assert.ok(paramsBlock, 'ORCA_HUB_PARAMETERS block must exist')
   const paramKeys = new Set([...paramsBlock![1].matchAll(/^  ([a-zA-Z][a-zA-Z0-9]*): \{/gm)].map((m) => m[1]))
@@ -1081,7 +1112,7 @@ test('W2127 A1：kind 描述集合 == hub 实际写入 ledger 的 kind 全集（
   const { readFileSync } = await import('node:fs')
   // W2129: the hub is split — scan all three files for ledger-writing calls.
   const hubSrc = ['hub-core.ts', 'hub-p1.ts', 'hub-linear.ts', 'hub-jira.ts', 'hub-google.ts', 'hub-slack.ts', 'hub-emulator.ts', 'hub-readonly.ts', 'hub-browser.ts', 'hub-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
-  const toolsSrc = readFileSync(new URL('../src/tools-actions.ts', import.meta.url), 'utf8')
+  const toolsSrc = ['tools-actions.ts', 'tools-schema.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
   // 实际写入 = hub 里 mutating/emit/emitPlan/failJournal 调用的 kind 字面量
   const used = new Set<string>()
   for (const m of hubSrc.matchAll(/(?:mutating|emit|emitPlan|failJournal)\('([a-z0-9-]+)'/g)) used.add(m[1])
@@ -1218,15 +1249,14 @@ test('W2129 A5：四个新增写动作的 confirm 闸（严格 === true，truthy
   assert.equal(okSplit.ok, true, 'split without --command needs no confirm')
 })
 
-test('W2129 B3：33 个 Linear action smoke 全走通（connect 不存在）', async () => {
+test('W2129: Linear action smoke including linear-connect', async () => {
   const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
   for (const action of W2105_ACTIONS.filter((a) => a.startsWith('linear-'))) {
     const receipt = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean; error?: { code: string; message: string } }
     assert.equal(receipt.ok, true, `${action} failed: ${JSON.stringify(receipt.error ?? receipt)}`)
   }
-  const connect = await handler({ action: 'linear-connect' }) as { ok: boolean; error: { code: string; message: string } }
-  assert.equal(connect.ok, false)
-  assert.match(connect.error.message, /Unknown action/)
+  const connect = await handler({ action: 'linear-connect', ...(MIN_ARGS['linear-connect'] ?? {}) }) as { ok: boolean }
+  assert.equal(connect.ok, true)
 })
 
 test('W2129 B3：代表 flags 断言（子段/位置参数/stdin 路径）', async () => {
@@ -1264,7 +1294,7 @@ test('W2129 B3：写动作 confirm 闸拒绝且不 spawn；ledger 记 linear kin
 test('W2131 A1 变异锚：tools-linear/tools-jira 里的参数也被闸覆盖（抽查两个）', async () => {
   const { readFileSync } = await import('node:fs')
   // W2137: all five branch-table files are gated (tools-google was missed in W2135).
-  const srcText = ['tools.ts', 'tools-actions.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
+  const srcText = ['tools.ts', 'tools-actions.ts', 'tools-schema.ts', 'tools-p1.ts', 'tools-linear.ts', 'tools-jira.ts', 'tools-google.ts', 'tools-slack.ts', 'tools-emulator.ts', 'tools-readonly.ts', 'tools-browser.ts', 'tools-computer.ts'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
   for (const key of ['comments', 'children', 'activity', 'delegate', 'createdAt', 'updatedAt', 'includeArchived', 'site', 'key', 'fieldsJson', 'userField']) {
     assert.ok(new RegExp(`\\n  ${key}: \\{`).test(srcText), `parameter ${key} must be declared in the table`)
   }
@@ -1554,18 +1584,13 @@ test('W2135 A3：label-set/label-remove 重复 --label 断言（linear + jira）
   assert.deepEqual(calls[3]!.args.slice(1).filter((a) => a === '--label'), ['--label', '--label'])
 })
 
-test('W2135 B3：30 个 Google action smoke 全走通（connect/export/import/disconnect 不存在）', async () => {
+test('W2135 B3：Google action smoke 全走通（credential export 单独 confirm-gated）', async () => {
   const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
   const googleActions = W2105_ACTIONS.filter((a) => /^(gmail|google|calendar|contacts|drive|docs|sheets)-/.test(a))
-  assert.equal(googleActions.length, 30, '30 google actions expected in W2105_ACTIONS')
+  assert.equal(googleActions.length, 32, '32 google actions expected in W2105_ACTIONS')
   for (const action of googleActions) {
     const receipt = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean; error?: { code: string; message: string } }
     assert.equal(receipt.ok, true, `${action} failed: ${JSON.stringify(receipt.error ?? receipt)}`)
-  }
-  for (const gone of ['google-connect', 'google-client-export', 'google-client-import', 'google-disconnect']) {
-    const r = await handler({ action: gone }) as { ok: boolean; error: { code: string; message: string } }
-    assert.equal(r.ok, false)
-    assert.match(r.error.message, /Unknown action/)
   }
 })
 
@@ -1630,7 +1655,7 @@ test('W2135 B3：18 个 Google 写动作 confirm 循环（无 confirm 拒且不 
 
 test('W2137 阻断：13 个 Google 键已登记（含必填 sheet/range/bot），attachment 形状 oneOf', async () => {
   const { readFileSync } = await import('node:fs')
-  const srcText = readFileSync(new URL('../src/tools-actions.ts', import.meta.url), 'utf8')
+  const srcText = readFileSync(new URL('../src/tools-schema.ts', import.meta.url), 'utf8')
   for (const key of ['offset', 'replyAll', 'forward', 'draft', 'cc', 'bcc', 'attachment', 'check', 'calendars', 'without', 'range', 'bot', 'sheet']) {
     assert.ok(new RegExp(`\\n  ${key}: \\{`).test(srcText), `parameter ${key} must be declared`)
   }
@@ -1776,7 +1801,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 368, 'HUB_ACTIONS.length must be 368 after W2491 T3A bot-google-setup-fail, got ' + actions.size)
+  assert.equal(actions.size, 399, 'HUB_ACTIONS.length must be 399 after W2511 T3C-2 clipboard-read, intercept-enable, intercept-disable, intercept-list, network, set-headers, and plugin-logs, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1791,7 +1816,7 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
   assert.ok(desc.includes('approve is gated by the "Let coordinators approve" Orca setting and additionally requires confirm:true;'), 'the approve gating sentence must be back VERBATIM (W2427: altering the setting name left the test green)')
   assert.ok(desc.includes('terminal-list/terminal-create to obtain the coordinator handle'), 'the coordinator-handle guidance must be back')
   // 六条 T2 新动作逐条在动作清单里
-  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-google-setup-step', 'bot-google-setup-answer', 'bot-google-setup-done', 'bot-composio-setup', 'bot-chats-open', 'bot-create', 'bot-import-plan', 'automations-watch-pr', 'drive-upload', 'skills-share', 'artifacts-share', 'artifacts-update', 'artifacts-unshare', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-set-default', 'tab-profile-use-default']) {
+  for (const a of ['open', 'open-url', 'pdf', 'chat-rename', 'host-name', 'reference-add', 'reference-remove', 'plugin-types', 'plugin-dev-inspect', 'plugin-shot', 'plugin-create', 'bot-google-setup-need-user', 'bot-google-setup-step', 'bot-google-setup-answer', 'bot-google-setup-done', 'bot-composio-setup', 'bot-chats-open', 'bot-create', 'bot-import-plan', 'automations-watch-pr', 'drive-upload', 'skills-share', 'artifacts-share', 'artifacts-update', 'artifacts-unshare', 'window-focus', 'tab-profile-create', 'tab-profile-set', 'tab-profile-set-default', 'tab-profile-use-default', 'storage-local-get', 'storage-local-set']) {
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   assert.ok(desc.includes('bot-import-done'), 'bot-import-done listed in the description')
@@ -2622,6 +2647,7 @@ const ENUM_ALT: Record<string, Record<string, unknown>> = {
   'drive-share': { role: 'commenter' },
   'emulator-rotate': { orientation: 'portrait' },
   'account-list': { agent: 'codex' },
+  'account-rm': { agent: 'claude' },
   'automations-trigger-options': { source: 'github' },
   'repo-set': { externalWorktreeVisibility: 'hide' },
   'terminal-split': { direction: 'horizontal' },
@@ -2787,6 +2813,9 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   // W2187 建议2：互斥二选一动作的第二形态样本（index/path 与 extensionId/path）
   { action: 'browser-tab-switch', page: 'p1', confirm: true },
   { action: 'browser-extension-reload', path: 'C:/ext', confirm: true },
+  { action: 'cookie-refresh', profile: 'profile_2', includeChanged: true, worktree: 'name:wt', confirm: true },
+  { action: 'intercept-list', worktree: 'name:wt', pairingCode: 'orca://pair?sample', environment: 'env1', confirm: true },
+  { action: 'network', limit: 25, worktree: 'name:wt', pairingCode: 'orca://pair?sample', environment: 'env1', confirm: true },
   // W2260 B1：本地纯读批次的形态样本（新键逐一入样）
   { action: 'ports', worktree: 'name:wt' },
   { action: 'ports', all: true },
@@ -2836,10 +2865,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 357/357（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 357。
+test('W2169 建议2：参数键覆盖 372/372（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 371。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 357, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 372, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2856,8 +2885,8 @@ test('W2169 建议2：参数键覆盖 357/357（除 action；算法=运行时样
   }
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
-  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 334 → 本测试红。
-  assert.equal(covered.size, 357, 'covered ' + covered.size + '/357 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 371 → 本测试红。
+  assert.equal(covered.size, 372, 'covered ' + covered.size + '/372 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3403,6 +3432,7 @@ test('W2171 建议1（W2177 建议2 重写）：删键→命令行变 ＋ 改值
     delete fullArgs.dryRun
     const keys = Object.keys(fullArgs).filter((k) => !skip.has(k) && !(k === 'kind' && e.label.endsWith(':ledger-list')))
     for (const key of keys) {
+      if (key === 'key' && (e.label.endsWith('MIN_ARGS:linear-connect') || e.label.endsWith('MIN_ARGS:speech-openai-key-set'))) continue
       // W2110 设计：check 的 terminal 是发件身份参数（映射 --from 身份而非 --terminal
       // 命令行 flag；W2111/W2112 已单独钉住）——对 check 跳过 terminal 的删键比较。
       if (key === 'terminal' && e.label.endsWith(':check')) continue
@@ -3581,7 +3611,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1640, 'total read pairs: ' + totalPairs + ' (bot-google-setup-fail adds error, confirm, and remote targeting keys, measured)')
+  assert.equal(totalPairs, 1796, 'total read pairs: ' + totalPairs + ' (measured after W2523 merge: branch fix dropped the 8 remote-target keys from the 4 google actions; main side adds the W2487 net 4 pairs for bot create/import)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -3624,6 +3654,8 @@ test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必�
   }
   // handler 本地键：不产生命令行也不改变 ok 状态（数据级过滤/等待控制）——逐条豁免与理由
   const EXEMPT: Record<string, string> = {
+    'linear-connect/key': 'secret input is intentionally sent over stdin and covered by the dedicated linear-connect stdin test; argv stays unchanged',
+    'speech-openai-key-set/key': 'secret input is intentionally sent over stdin and covered by the dedicated speech-openai-key-set stdin test; argv stays unchanged',
     'ledger-list/kind': 'handler-local journal kind filter（W2187 建议4 过滤行为专测钉住）——数据级，无 CLI flag',
     'ledger-list/limit': 'handler-local journal row cap——数据级，无 CLI flag',
     'worker-wait/maxWaitMs': 'handler-local wait bound（等待上限语义：maxWaitMs 0 即超时；pollMs 下限 250 由 W2187 建议4 专测钉住；300,000 上限真实 300s 不可测记残余）——非命令行键',
@@ -5322,6 +5354,73 @@ test('W2436 T2 batch 2: failed plugin-dev-inspect is marked failed in the ledger
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'plugin-dev-inspected' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2511 T3C-2: plugin-logs builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.pluginLogs({ plugin: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(result.args, ['plugin', 'logs', 'example-plugin', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: plugin-logs requires confirmation before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'plugin-logs', plugin: 'example-plugin', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'plugin logs reads a plugin\'s recent log lines (sensitive read — may contain secrets) — pass confirm:true to proceed')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: plugin-logs rejects invalid args before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidAdapterInputs: Array<Record<string, unknown>> = [
+    {},
+    { plugin: 7 },
+    { plugin: ' ' },
+    { plugin: 'example-plugin', pairingCode: 7 },
+    { plugin: 'example-plugin', environment: '' },
+  ]
+  for (const input of invalidAdapterInputs) {
+    await assert.rejects(() => adapter.pluginLogs(input as Parameters<typeof adapter.pluginLogs>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidAdapterInputs) {
+    const receipt = await handler({ action: 'plugin-logs', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: plugin-logs records safe success and failure ledger rows', async () => {
+  const success = recordingSpawn()
+  const successLedger: Array<Record<string, unknown>> = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: success.spawn, statePath: null, onLedger: (entry) => successLedger.push(entry) }) })
+  const input = { action: 'plugin-logs', plugin: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true }
+  const successReceipt = await successHandler(input) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  const successRows = await successHandler({ action: 'ledger-list', kind: 'plugin-logs-read' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successRows.data.map((row) => row.phase), ['done', 'planned'])
+  assert.equal(JSON.stringify(successLedger).includes('fake-pair-code'), false)
+  assert.deepEqual(successLedger.find((entry) => entry.phase === 'done')?.input, { plugin: 'example-plugin', environment: 'env1' })
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'plugin_logs_failed', message: 'logs could not be read' } }),
+    stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler({ action: 'plugin-logs', plugin: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true }) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureRows = await failureHandler({ action: 'ledger-list', kind: 'plugin-logs-read' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureRows.data.map((row) => row.phase), ['failed', 'planned'])
 })
 
 test('W2436 T2: clipboard-write builds exact argv in dry-run mode', async () => {
@@ -8127,4 +8226,2768 @@ test('W2491 T3A: failed bot-google-setup-fail records failed and planned ledger 
   assert.equal(receipt.ok, false)
   const ledger = await handler({ action: 'ledger-list', kind: 'bot-google-setup-failed' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2511 T3C: account-rm builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.accountRm({ agent: 'codex', account: 'account-42' })
+  assert.deepEqual(result.args, ['account', 'rm', '--agent', 'codex', '--account', 'account-42', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-rm requires both confirmations in order before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const firstMessage = 'account rm removes an Orca agent account (destructive credential write) — pass confirm:true to proceed'
+  const secondMessage = 'account-rm is destructive: pass confirmDestructive:true as well (second confirmation)'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'account-rm', agent: 'invalid', account: '', confirm, confirmDestructive: true }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, firstMessage)
+  }
+  for (const confirmDestructive of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'account-rm', agent: 'invalid', account: '', confirm: true, confirmDestructive }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, secondMessage)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-rm rejects invalid selectors and remote targeting before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  for (const input of [
+    { agent: 'invalid', account: 'account-42' }, { agent: 'codex', account: '' }, { agent: 'codex', account: ' ' },
+    { agent: 7, account: 'account-42' }, { agent: 'codex', account: 7 },
+  ]) {
+    await assert.rejects(() => adapter.accountRm(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    { agent: 'invalid', account: 'account-42' }, { agent: 'codex', account: '' }, {},
+    { agent: 'codex', account: 'account-42', pairingCode: 'remote-selector' },
+    { agent: 'codex', account: 'account-42', environment: 'remote-selector' },
+  ]) {
+    const receipt = await handler({ action: 'account-rm', ...input, confirm: true, confirmDestructive: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-rm records only non-secret selectors and success ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = { action: 'account-rm', agent: 'codex', account: 'account-42', confirm: true, confirmDestructive: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['account', 'rm', '--agent', 'codex', '--account', 'account-42', '--json'])
+  const ledger = await handler({ action: 'ledger-list', kind: 'account-removed' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  const expectedInput = JSON.stringify({ agent: 'codex', account: 'account-42' })
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === expectedInput))
+})
+
+test('W2511 T3C: failed account-rm records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'account_rm_failed', message: 'account could not be removed' } }),
+    stderr: '',
+  }])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({
+    action: 'account-rm', agent: 'codex', account: 'account-42', confirm: true, confirmDestructive: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'account-removed' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.equal(JSON.stringify((ledgerEvents[0] as { input?: Record<string, unknown> }).input), JSON.stringify({ agent: 'codex', account: 'account-42' }))
+})
+
+test('W2511 T3C: account-select builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.accountSelect({ agent: 'codex', account: 'account-42' })
+  assert.deepEqual(result.args, ['account', 'select', '--agent', 'codex', '--account', 'account-42', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-select requires confirmation before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'account-select', agent: 'invalid', account: '', confirm: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'account select switches the active Orca agent account (changes the identity of later calls) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-select rejects invalid selectors and remote targeting before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  for (const input of [
+    { agent: 'invalid', account: 'account-42' }, { agent: 'codex', account: '' }, { agent: 'codex', account: ' ' },
+    { agent: 7, account: 'account-42' }, { agent: 'codex', account: 7 },
+  ]) {
+    await assert.rejects(() => adapter.accountSelect(input as never), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    { agent: 'invalid', account: 'account-42' }, { agent: 'codex', account: '' }, {},
+    { agent: 'codex', account: 'account-42', pairingCode: 'remote-selector' },
+    { agent: 'codex', account: 'account-42', environment: 'remote-selector' },
+  ]) {
+    const receipt = await handler({ action: 'account-select', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-select records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = { action: 'account-select', agent: 'codex', account: 'account-42', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), ['account', 'select', '--agent', 'codex', '--account', 'account-42', '--json'])
+  const ledger = await handler({ action: 'ledger-list', kind: 'account-selected' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  const expectedInput = JSON.stringify({ agent: 'codex', account: 'account-42' })
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === expectedInput))
+})
+
+test('W2511 T3C: failed account-select records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'account_select_failed', message: 'account could not be selected' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'account-select', agent: 'codex', account: 'account-42', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'account-selected' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2511 T3C: account-add builds exact argv with repeated answers in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.accountAdd({
+    agent: 'codex', label: 'Personal', integration: 'openai', method: 'oauth',
+    answer: ['user=demo@example.invalid', 'code=sample-value'],
+  })
+  assert.deepEqual(result.args, [
+    'account', 'add', '--agent', 'codex', '--label', 'Personal', '--integration', 'openai', '--method', 'oauth',
+    '--answer', 'user=demo@example.invalid', '--answer', 'code=sample-value', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-add requires confirmation before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'account-add', agent: 'invalid', confirm: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'account add starts an Orca agent account sign-in (credential write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-add rejects invalid and remote args before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  for (const input of [
+    { agent: 'antigravity' }, { label: ' ' }, { label: ['Personal'] }, { integration: '' }, { method: 7 },
+    { answer: '' }, { answer: ['user=demo@example.invalid', ' '] }, { answer: ['user=demo@example.invalid', 7] }, { answer: 7 },
+  ]) {
+    await assert.rejects(() => adapter.accountAdd(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    { agent: 'antigravity' }, { label: ' ' }, { label: ['Personal'] }, { integration: '' }, { method: 7 },
+    { answer: ['user=demo@example.invalid', ' '] }, { answer: ['user=demo@example.invalid', 7] },
+    { pairingCode: 'remote-selector' }, { environment: 'remote-selector' },
+  ]) {
+    const receipt = await handler({ action: 'account-add', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: account-add records only non-secret selectors in the ledger', async () => {
+  const { spawn, calls } = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { answer: 'sample-value', note: 'received code=sample-value' } }), stderr: '',
+  }])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = {
+    action: 'account-add', agent: 'codex', label: 'Personal', integration: 'openai', method: 'oauth',
+    answer: ['user=demo@example.invalid', 'code=sample-value'], confirm: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.ok(!JSON.stringify(receipt).includes('sample-value'))
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'account', 'add', '--agent', 'codex', '--label', 'Personal', '--integration', 'openai', '--method', 'oauth',
+    '--answer', 'user=demo@example.invalid', '--answer', 'code=sample-value', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'account-added' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(ledger.data.every((row) => row.input?.answer === undefined))
+  assert.ok(!JSON.stringify(ledger.data).includes('sample-value'))
+  assert.ok(!JSON.stringify(ledgerEvents).includes('sample-value'))
+})
+
+test('W2511 T3C: failed account-add records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'account_add_failed', message: 'account sign-in failed for code=sample-value' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({
+    action: 'account-add', agent: 'codex', answer: 'user=demo@example.invalid', confirm: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  assert.ok(!JSON.stringify(receipt).includes('sample-value'))
+  const ledger = await handler({ action: 'ledger-list', kind: 'account-added' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.ok(ledger.data.every((row) => row.input?.answer === undefined))
+  assert.ok(!JSON.stringify(ledger.data).includes('sample-value'))
+})
+
+test('W2511 T3C: auth-login builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.authLogin({ org: 'org-123', switch: true, pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(result.args, [
+    'auth', 'login', '--org', 'org-123', '--switch',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: auth-login confirmation gate refuses before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'auth-login', org: '', switch: 'true', confirm: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'auth login signs this Orca host in to the Orca account (prints a sign-in link and code) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: auth-login rejects invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  for (const input of [
+    { org: '' }, { org: ' ' }, { org: 7 }, { switch: 'true' }, { switch: 1 },
+    { pairingCode: 7 }, { environment: false },
+  ]) {
+    await assert.rejects(() => adapter.authLogin(input as never), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    { org: '' }, { org: ' ' }, { org: 7 }, { switch: 'true' }, { switch: 1 },
+    { pairingCode: 7 }, { environment: false },
+  ]) {
+    const receipt = await handler({ action: 'auth-login', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: auth-login records done and planned ledger rows', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = { action: 'auth-login', org: 'org-123', switch: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'auth', 'login', '--org', 'org-123', '--switch',
+    '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'auth-logged-in' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  const expectedInput = JSON.stringify({ org: 'org-123', switch: true })
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === expectedInput))
+})
+
+test('W2511 T3C: failed auth-login records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'auth_login_failed', message: 'Orca auth login failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'auth-login', org: 'org-123', confirm: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'auth-logged-in' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2511 T3C: auth-logout builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.authLogout({ pairingCode: 'orca://pair?example', environment: 'env1' })
+  assert.deepEqual(result.args, ['auth', 'logout', '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json'])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: auth-logout requires both confirmations before validating or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const first = await handler({ action: 'auth-logout', pairingCode: 7, confirm: false, confirmDestructive: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(first.ok, false)
+  assert.equal(first.error.code, 'invalid-argument')
+  assert.equal(first.error.message, 'auth logout signs this Orca host out of the Orca account (destructive auth write) — pass confirm:true to proceed')
+  const second = await handler({ action: 'auth-logout', environment: false, confirm: true, confirmDestructive: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(second.ok, false)
+  assert.equal(second.error.code, 'invalid-argument')
+  assert.equal(second.error.message, 'auth-logout is destructive: pass confirmDestructive:true as well (second confirmation)')
+  const stringConfirm = await handler({ action: 'auth-logout', confirm: 'true', confirmDestructive: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(stringConfirm.error.message, first.error.message)
+  const stringDestructive = await handler({ action: 'auth-logout', confirm: true, confirmDestructive: 'true' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(stringDestructive.error.message, second.error.message)
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: auth-logout rejects invalid remote args before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    { pairingCode: 7 }, { environment: false }, { pairingCode: '' }, { environment: ' ' },
+  ]) {
+    const receipt = await handler({ action: 'auth-logout', ...input, confirm: true, confirmDestructive: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: auth-logout records done and planned ledger rows without remote selectors', async () => {
+  const { spawn } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = { action: 'auth-logout', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'auth-logged-out' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{}'))
+})
+
+test('W2511 T3C: failed auth-logout records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'auth_logout_failed', message: 'Orca auth logout failed' } }),
+    stderr: '',
+  }])
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'auth-logout', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true, confirmDestructive: true }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'auth-logged-out' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2511 T3C: google-client-export builds exact argv in dry-run mode', async () => {
+  const adapter = createOrcaAdapter({ dryRun: true })
+  const result = await adapter.googleClientExport({
+    out: 'C:/tmp/google-client.json',
+  })
+  assert.deepEqual(result.args, [
+    'google', 'client', 'export', '--out', 'C:/tmp/google-client.json', '--json',
+  ])
+  assert.deepEqual(result.result, { exported: true })
+})
+
+test('W2511 T3C: google-client-export confirmation gate refuses before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'google-client-export', out: 'C:/tmp/google-client.json' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'google client export writes the Google OAuth client config to a file (credential-adjacent write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: google-client-export rejects invalid output and remote arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    {}, { out: '' }, { out: ' ' }, { out: 7 },
+    { out: 'C:/tmp/google-client.json', pairingCode: 7 },
+    { out: 'C:/tmp/google-client.json', environment: false },
+    { out: 'C:/tmp/google-client.json', pairingCode: ' ' },
+    { out: 'C:/tmp/google-client.json', environment: '' },
+  ]) {
+    const receipt = await handler({ action: 'google-client-export', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: google-client-export records empty ledger input (no remote keys, W2523) and safe success rows', async () => {
+  const { spawn } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = {
+    action: 'google-client-export', out: 'C:/tmp/google-client.json',
+    confirm: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(receipt.data, { exported: true })
+  const ledger = await handler({ action: 'ledger-list', kind: 'google-client-exported' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{}'))
+})
+
+test('W2511 T3C: failed google-client-export hides CLI credential text and records failed and planned rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'google_client_export_failed', message: 'fake-oauth-client-secret' } }),
+    stderr: '',
+  }])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({
+    action: 'google-client-export', out: 'C:/tmp/google-client.json',
+    confirm: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  assert.doesNotMatch(JSON.stringify(receipt), /fake-oauth-client-secret/)
+  const ledger = await handler({ action: 'ledger-list', kind: 'google-client-exported' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{}'))
+})
+
+test('W2511 T3C: google-connect builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.googleConnect({
+    services: 'gmail,calendar,files', account: 'signed-in@example.invalid',
+  })
+  assert.deepEqual(result.args, [
+    'google', 'connect', '--services', 'gmail,calendar,files', '--account', 'signed-in@example.invalid', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: linear-connect builds exact remote argv in dry-run mode', async () => {
+  const result = await createOrcaAdapter({ dryRun: true }).linearConnect({
+    key: 'test-linear-key', pairingCode: 'orca://pair?example', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'linear', 'connect', '--pairing-code', 'orca://pair?example', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { connected: true })
+})
+
+test('W2511 T3C: linear-connect confirmation gate refuses before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'linear-connect', key: 7, pairingCode: '', confirm: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'linear connect stores a Linear API key on this Orca host (credential write, key via stdin) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: linear-connect rejects invalid key and remote arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { key: '' }, { key: ' ' }, { key: 7 },
+    { key: 'test-linear-key', pairingCode: '' }, { key: 'test-linear-key', pairingCode: 7 },
+    { key: 'test-linear-key', environment: ' ' }, { key: 'test-linear-key', environment: false },
+  ]
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'linear-connect', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: linear-connect sends the key through stdin and records only remote selectors', async () => {
+  const key = 'test-linear-key'
+  const { spawn, calls } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({
+    action: 'linear-connect', key, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0]!.stdin === key, true)
+  assert.equal(calls[0]!.args.includes(key), false)
+  assert.equal(JSON.stringify(receipt).includes(key), false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'linear-connected' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"environment":"env1"}'))
+  assert.ok(!JSON.stringify(ledger).includes(key))
+  assert.ok(!JSON.stringify(ledgerEvents).includes(key))
+  assert.ok(!JSON.stringify(ledgerEvents).includes('orca://pair?example'))
+})
+
+test('W2511 T3C: failed linear-connect records failed and planned ledger rows without the key', async () => {
+  const key = 'test-linear-key'
+  const { spawn, calls } = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'linear_connect_failed', message: 'connection failed: ' + key } }), stderr: '',
+  }])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({
+    action: 'linear-connect', key, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error?.message, 'linear-connect failed')
+  assert.equal(calls[0]!.stdin === key, true)
+  assert.equal(calls[0]!.args.includes(key), false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'linear-connected' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"environment":"env1"}'))
+  assert.ok(!JSON.stringify(receipt).includes(key))
+  assert.ok(!JSON.stringify(ledger).includes(key))
+  assert.ok(!JSON.stringify(ledgerEvents).includes(key))
+  assert.ok(!JSON.stringify(ledgerEvents).includes('orca://pair?example'))
+})
+
+test('W2511 T3C: google-connect confirmation gate refuses before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'google-connect', account: 7, confirm: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'google connect signs a Google account in on this computer (external auth write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: google-connect rejects invalid optional and remote strings before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { services: '' }, { services: ' ' }, { services: 7 },
+    { account: '' }, { account: ' ' }, { account: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.googleConnect(input as never), { code: 'invalid-argument' }, JSON.stringify(input))
+    const receipt = await handler({ action: 'google-connect', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: google-connect records only safe selectors with done and planned rows', async () => {
+  const { spawn } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = {
+    action: 'google-connect', services: 'gmail,calendar,files', account: 'signed-in@example.invalid',
+    confirm: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'google-connected' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  const expectedInput = JSON.stringify({ services: 'gmail,calendar,files', account: 'signed-in@example.invalid' })
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === expectedInput))
+  assert.ok(!JSON.stringify(ledgerEvents).includes('orca://pair?example'))
+})
+
+test('W2511 T3C: failed google-connect records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'google_connect_failed', message: 'Google sign-in failed' } }), stderr: '',
+  }])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({
+    action: 'google-connect', account: 'signed-in@example.invalid', confirm: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'google-connected' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.ok(!JSON.stringify(ledger.data).includes('orca://pair?example'))
+  assert.ok(!JSON.stringify(ledgerEvents).includes('orca://pair?example'))
+})
+
+test('W2511 T3C: google-disconnect builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.googleDisconnect({
+    account: 'signed-in@example.invalid', revoke: true,
+  })
+  assert.deepEqual(result.args, [
+    'google', 'disconnect', '--account', 'signed-in@example.invalid', '--revoke', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: google-disconnect requires both confirmations before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const first = await handler({ action: 'google-disconnect', account: 7, confirmDestructive: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(first.ok, false)
+  assert.equal(first.error.code, 'invalid-argument')
+  assert.equal(first.error.message, 'google disconnect removes a Google sign-in from this computer (destructive auth write) — pass confirm:true to proceed')
+  const second = await handler({ action: 'google-disconnect', account: 7, confirm: true }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(second.ok, false)
+  assert.equal(second.error.code, 'invalid-argument')
+  assert.equal(second.error.message, 'google-disconnect is destructive: pass confirmDestructive:true as well (second confirmation)')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: google-disconnect rejects invalid optional and remote arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { account: '' }, { account: ' ' }, { account: 7 },
+    { revoke: 'true' }, { revoke: 1 },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: ' ' }, { environment: false },
+  ]
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'google-disconnect', ...input, confirm: true, confirmDestructive: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: google-disconnect records success without the pairing code', async () => {
+  const { spawn } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = {
+    action: 'google-disconnect', account: 'signed-in@example.invalid', revoke: true,
+    confirm: true, confirmDestructive: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  const ledger = await handler({ action: 'ledger-list', kind: 'google-disconnected' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"account":"signed-in@example.invalid","revoke":true}'))
+  assert.ok(!JSON.stringify(ledgerEvents).includes('orca://pair?example'))
+})
+
+test('W2511 T3C: failed google-disconnect records failed and planned ledger rows', async () => {
+  const { spawn } = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'google_disconnect_failed', message: 'Google disconnect failed' } }), stderr: '',
+  }])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({
+    action: 'google-disconnect', account: 'signed-in@example.invalid',
+    confirm: true, confirmDestructive: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'google-disconnected' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"account":"signed-in@example.invalid"}'))
+  assert.ok(!JSON.stringify(ledgerEvents).includes('orca://pair?example'))
+})
+
+test('W2511 T3C: google-client-import builds exact argv in dry-run mode', async () => {
+  const adapter = createOrcaAdapter({ dryRun: true })
+  const result = await adapter.googleClientImport({
+    file: 'C:/tmp/google-client.json',
+  })
+  assert.deepEqual(result.args, [
+    'google', 'client', 'import', 'C:/tmp/google-client.json', '--json',
+  ])
+  assert.deepEqual(result.result, { imported: true })
+})
+
+test('W2511 T3C: google-client-import confirmation gate refuses before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'google-client-import', file: 'C:/tmp/google-client.json' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'google client import loads a Google OAuth client config file (credential write) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: google-client-import rejects invalid file and remote arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    {}, { file: '' }, { file: ' ' }, { file: 7 }, { file: ['C:/tmp/google-client.json'] },
+    { file: 'C:/tmp/google-client.json', pairingCode: 7 },
+    { file: 'C:/tmp/google-client.json', environment: false },
+    { file: 'C:/tmp/google-client.json', pairingCode: ' ' },
+    { file: 'C:/tmp/google-client.json', environment: '' },
+  ]) {
+    const receipt = await handler({ action: 'google-client-import', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: google-client-import records empty ledger input (no remote keys, W2523) and safe success rows', async () => {
+  const { spawn } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = {
+    action: 'google-client-import', file: 'C:/tmp/google-client.json',
+    confirm: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(receipt.data, { imported: true })
+  const ledger = await handler({ action: 'ledger-list', kind: 'google-client-imported' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{}'))
+})
+
+test('W2511 T3C: failed google-client-import hides CLI credential text and records failed and planned rows', async () => {
+  const { spawn } = recordingSpawn([
+    { exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'google_client_import_failed', message: 'fake-client-secret' } }), stderr: '' },
+  ])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({
+    action: 'google-client-import', file: 'C:/tmp/google-client.json',
+    confirm: true,
+  }) as { ok: boolean }
+  assert.equal(receipt.ok, false)
+  assert.doesNotMatch(JSON.stringify(receipt), /fake-client-secret/)
+  const ledger = await handler({ action: 'ledger-list', kind: 'google-client-imported' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{}'))
+})
+
+test('W2511 T3C: set-credentials builds exact remote argv in dry-run mode', async () => {
+  const adapter = createOrcaAdapter({ dryRun: true })
+  const result = await adapter.setCredentials({
+    user: 'fake-user', pass: 'fake-pass', worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'set', 'credentials', '--user', 'fake-user', '--pass', 'fake-pass', '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { stored: true })
+  const minimal = await adapter.setCredentials({ user: 'fake-user', pass: 'fake-pass' })
+  assert.deepEqual(minimal.args, ['set', 'credentials', '--user', 'fake-user', '--pass', 'fake-pass', '--json'])
+})
+
+test('W2511 T3C: set-credentials confirmation gate refuses before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'set-credentials', user: 7, pass: 'fake-pass' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'set credentials affects browser page login (credential write) - pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: set-credentials rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { user: '', pass: 'fake-pass' }, { user: ' ', pass: 'fake-pass' }, { user: 7, pass: 'fake-pass' },
+    { user: 'fake-user' }, { user: 'fake-user', pass: '' }, { user: 'fake-user', pass: ' ' }, { user: 'fake-user', pass: 7 },
+    { user: 'fake-user', pass: 'fake-pass', worktree: '' }, { user: 'fake-user', pass: 'fake-pass', worktree: ' ' },
+    { user: 'fake-user', pass: 'fake-pass', worktree: 7 }, { user: 'fake-user', pass: 'fake-pass', pairingCode: '' },
+    { user: 'fake-user', pass: 'fake-pass', pairingCode: 7 }, { user: 'fake-user', pass: 'fake-pass', environment: ' ' },
+    { user: 'fake-user', pass: 'fake-pass', environment: false },
+  ]
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'set-credentials', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    await assert.rejects(() => adapter.setCredentials(input as Parameters<typeof adapter.setCredentials>[0]), { code: 'invalid-argument' })
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: successful set-credentials records only safe selectors', async () => {
+  const pass = 'fake-pass'
+  const { spawn, calls } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = { action: 'set-credentials', user: 'fake-user', pass, worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.equal(calls.length, 1)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'set', 'credentials', '--user', 'fake-user', '--pass', pass, '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'credentials-set' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  const safeInput = { user: 'fake-user', worktree: 'name:wt' }
+  assert.deepEqual(ledgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [safeInput, safeInput])
+  assert.equal(JSON.stringify(receipt).includes(pass), false)
+  assert.equal(JSON.stringify(ledgerEvents).includes(pass), false)
+})
+
+test('W2511 T3C: failed set-credentials hides CLI text and records failed and planned rows', async () => {
+  const pass = 'fake-pass'
+  const { spawn, calls } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'credentials_set_failed', message: 'credential rejected: ' + pass } }),
+    stderr: 'credential rejected: ' + pass,
+  }])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({ action: 'set-credentials', user: 'fake-user', pass, pairingCode: 'fake-pair-code', environment: 'env1', confirm: true }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error?.message, 'set-credentials failed')
+  assert.equal(JSON.stringify(receipt).includes(pass), false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'credentials-set' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [{ user: 'fake-user' }])
+  assert.equal(JSON.stringify(ledgerEvents).includes(pass), false)
+  assert.equal(calls.length, 1)
+})
+
+test('W2511 T3C: speech-openai-key-set builds exact remote argv in dry-run mode', async () => {
+  const key = 'fake-openai-key'
+  const adapter = createOrcaAdapter({ dryRun: true })
+  const result = await adapter.speechOpenaiKeySet({
+    key, pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'speech', 'openai-key', 'set', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.equal(result.args.includes(key), false)
+  assert.deepEqual(result.result, { stored: true })
+})
+
+test('W2511 T3C: speech-openai-key-set confirmation gate refuses before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'speech-openai-key-set', key: 7, pairingCode: '', confirm: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'speech openai-key set stores the OpenAI key for cloud voice dictation (credential write, key via stdin) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: speech-openai-key-set rejects invalid key and remote arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { key: '' }, { key: ' ' }, { key: 7 },
+    { key: 'fake-openai-key', pairingCode: '' }, { key: 'fake-openai-key', pairingCode: 7 },
+    { key: 'fake-openai-key', environment: ' ' }, { key: 'fake-openai-key', environment: false },
+  ]
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'speech-openai-key-set', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: speech-openai-key-set sends the key via stdin and records only safe selectors', async () => {
+  const key = 'fake-openai-key'
+  const pairingCode = 'fake-pair-code'
+  const { spawn, calls } = recordingSpawn()
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const input = { action: 'speech-openai-key-set', key, pairingCode, environment: 'env1', confirm: true }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean }
+  assert.equal(receipt.ok, true)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0]!.stdin, key)
+  assert.equal(calls[0]!.args.includes(key), false)
+  assert.equal(JSON.stringify(receipt).includes(key), false)
+  const ledger = await handler({ action: 'ledger-list', kind: 'speech-openai-key-set' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"environment":"env1"}'))
+  assert.ok(!JSON.stringify(ledger).includes(key))
+  assert.ok(!JSON.stringify(ledgerEvents).includes(key))
+  assert.ok(!JSON.stringify(ledgerEvents).includes(pairingCode))
+})
+
+test('W2511 T3C: failed speech-openai-key-set hides CLI credential text and records failed and planned rows', async () => {
+  const key = 'fake-openai-key'
+  const pairingCode = 'fake-pair-code'
+  const { spawn, calls } = recordingSpawn([
+    { exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'speech_key_set_failed', message: 'credential rejected: ' + key } }), stderr: 'credential rejected: ' + key },
+  ])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({
+    action: 'speech-openai-key-set', key, pairingCode, environment: 'env1', confirm: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error?.message, 'speech-openai-key-set failed')
+  assert.equal(calls[0]!.stdin, key)
+  assert.equal(calls[0]!.args.includes(key), false)
+  assert.ok(!JSON.stringify(receipt).includes(key))
+  const ledger = await handler({ action: 'ledger-list', kind: 'speech-openai-key-set' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"environment":"env1"}'))
+  assert.ok(!JSON.stringify(ledger).includes(key))
+  assert.ok(!JSON.stringify(ledger).includes(pairingCode))
+  assert.ok(!JSON.stringify(ledgerEvents).includes(key))
+  assert.ok(!JSON.stringify(ledgerEvents).includes(pairingCode))
+})
+
+test('W2511 T3C: speech-openai-key-clear builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.speechOpenaiKeyClear({ pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(result.args, [
+    'speech', 'openai-key', 'clear', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: speech-openai-key-clear requires both confirmations before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const primary = await handler({ action: 'speech-openai-key-clear', confirm: false, confirmDestructive: true, environment: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(primary.ok, false)
+  assert.equal(primary.error.code, 'invalid-argument')
+  assert.equal(primary.error.message, 'speech openai-key clear removes the stored OpenAI dictation key (destructive credential write) — pass confirm:true to proceed')
+  const secondary = await handler({ action: 'speech-openai-key-clear', confirm: true, confirmDestructive: false }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(secondary.ok, false)
+  assert.equal(secondary.error.code, 'invalid-argument')
+  assert.equal(secondary.error.message, 'speech-openai-key-clear is destructive: pass confirmDestructive:true as well (second confirmation)')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: speech-openai-key-clear rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'speech-openai-key-clear', confirm: true, confirmDestructive: 'true' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'speech-openai-key-clear is destructive: pass confirmDestructive:true as well (second confirmation)')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: speech-openai-key-clear records success and failure in the ledger', async () => {
+  const success = recordingSpawn()
+  const successEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: success.spawn, statePath: null, onLedger: (event) => successEvents.push(event) }) })
+  const successReceipt = await successHandler({
+    action: 'speech-openai-key-clear', confirm: true, confirmDestructive: true, pairingCode: 'fake-pair-code', environment: 'env1',
+  }) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  assert.equal(success.calls.length, 1)
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'speech-openai-key-cleared' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(successEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === '{"environment":"env1"}'))
+  assert.ok(!JSON.stringify(successLedger).includes('fake-pair-code'))
+  assert.ok(!JSON.stringify(successEvents).includes('fake-pair-code'))
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'speech_key_clear_failed', message: 'clear failed' } }), stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler({ action: 'speech-openai-key-clear', confirm: true, confirmDestructive: true }) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'speech-openai-key-cleared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2511 T3C: cookie-get builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const fullResult = await adapter.cookieGet({
+    url: 'https://example.com', worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(fullResult.args, [
+    'cookie', 'get', '--url', 'https://example.com', '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  const minimalResult = await adapter.cookieGet({})
+  assert.deepEqual(minimalResult.args, ['cookie', 'get', '--json'])
+  assert.deepEqual(fullResult.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-get requires explicit confirmation before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'cookie get reads browser cookies (sensitive credential read) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'cookie-get', confirm, url: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-get rejects invalid selectors and remote targeting before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { url: '' }, { url: ' ' }, { url: 7 },
+    { worktree: '' }, { worktree: ' ' }, { worktree: 7 },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: '' }, { environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.cookieGet(input as Parameters<typeof adapter.cookieGet>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'cookie-get', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-get returns cookie data but records selectors only', async () => {
+  const cookieResult = { cookies: [{ name: 'session', value: 'fake-cookie-value' }] }
+  const { spawn, calls } = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: cookieResult }), stderr: '',
+  }])
+  const eventRecords: unknown[] = []
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn, statePath: null,
+    onEvent: (event) => eventRecords.push(event),
+    onLedger: (event) => ledgerEvents.push(event),
+  }) })
+  const input = {
+    action: 'cookie-get', url: 'https://example.com', worktree: 'name:wt',
+    pairingCode: 'fake-pair-code', environment: 'env1', confirm: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(receipt.data, cookieResult)
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'cookie', 'get', '--url', 'https://example.com', '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  const ledger = await handler({ action: 'ledger-list', kind: 'cookies-read' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(eventRecords.map((event) => (event as { kind: string }).kind), ['cookies-read'])
+  const selectors = '{"url":"https://example.com","worktree":"name:wt"}'
+  assert.ok(ledgerEvents.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === selectors))
+  assert.ok(eventRecords.every((event) => JSON.stringify((event as { input?: Record<string, unknown> }).input) === selectors))
+  assert.ok(!JSON.stringify(ledgerEvents).includes('fake-cookie-value'))
+  assert.ok(!JSON.stringify(eventRecords).includes('fake-cookie-value'))
+  assert.ok(!JSON.stringify(ledgerEvents).includes('fake-pair-code'))
+  assert.ok(!JSON.stringify(eventRecords).includes('fake-pair-code'))
+  assert.ok(!JSON.stringify(ledger).includes('fake-cookie-value'))
+  assert.ok(!JSON.stringify(ledger).includes('fake-pair-code'))
+})
+
+test('W2511 T3C: cookie-get hides CLI cookie data on failure and records failed and planned rows', async () => {
+  const cookieValue = 'fake-cookie-value'
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'cookie_get_failed', message: 'request failed: ' + cookieValue } }),
+    stderr: 'request failed: ' + cookieValue,
+  }])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({
+    action: 'cookie-get', url: 'https://example.com', worktree: 'name:wt', confirm: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error?.message, 'cookie-get failed')
+  const ledger = await handler({ action: 'ledger-list', kind: 'cookies-read' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.ok(!JSON.stringify(receipt).includes(cookieValue))
+  assert.ok(!JSON.stringify(ledger).includes(cookieValue))
+  assert.ok(!JSON.stringify(ledgerEvents).includes(cookieValue))
+})
+
+test('W2511 T3C: cookie-set builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.cookieSet({
+    name: 'session', value: 'fake-cookie-value', domain: 'example.test', path: '/',
+    secure: true, httpOnly: true, sameSite: 'Lax', expires: 1800000000, worktree: 'name:wt',
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'cookie', 'set', '--name', 'session', '--value', 'fake-cookie-value',
+    '--domain', 'example.test', '--path', '/', '--secure', '--httpOnly', '--sameSite', 'Lax',
+    '--expires', '1800000000', '--worktree', 'name:wt', '--pairing-code', 'fake-pair-code',
+    '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { stored: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-set requires explicit confirmation before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'cookie set writes a browser cookie (credential write) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'cookie-set', confirm, name: 7, value: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-set rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const base = { action: 'cookie-set', name: 'session', value: 'fake-cookie-value', confirm: true }
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { name: '' }, { name: ' ' }, { name: 7 },
+    { value: '' }, { value: ' ' }, { value: 7 },
+    { domain: 7 }, { path: 7 }, { sameSite: 7 }, { worktree: 7 },
+    { secure: 'true' }, { httpOnly: 0 }, { expires: NaN }, { expires: Infinity },
+    { pairingCode: 7 }, { environment: 7 },
+  ]
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ ...base, ...invalid }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-set records selectors only on success', async () => {
+  const cookieValue = 'fake-cookie-value'
+  const pairingCode = 'fake-pair-code'
+  const { spawn, calls } = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { name: 'session', value: cookieValue } }), stderr: '',
+  }])
+  const eventRecords: unknown[] = []
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn, statePath: null,
+    onEvent: (event) => eventRecords.push(event),
+    onLedger: (event) => ledgerEvents.push(event),
+  }) })
+  const input = {
+    action: 'cookie-set', name: 'session', value: cookieValue, domain: 'example.test', path: '/',
+    secure: true, httpOnly: true, sameSite: 'Lax', expires: 1800000000, worktree: 'name:wt',
+    pairingCode, environment: 'env1', confirm: true,
+  }
+  assert.deepEqual(schemaErrors(input), [])
+  const receipt = await handler(input) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(receipt.data, { stored: true })
+  assert.equal(calls.length, 1)
+  const ledger = await handler({ action: 'ledger-list', kind: 'cookies-set' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  const selectors = { name: 'session', domain: 'example.test', path: '/', worktree: 'name:wt' }
+  assert.deepEqual(ledgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(eventRecords.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  const recorded = JSON.stringify({ receipt, ledgerEvents, eventRecords, ledger })
+  assert.ok(!recorded.includes(cookieValue))
+  assert.ok(!recorded.includes(pairingCode))
+})
+
+test('W2511 T3C: cookie-set hides CLI failures and records failed and planned rows', async () => {
+  const cookieValue = 'fake-cookie-value'
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'cookie_set_failed', message: 'request failed: ' + cookieValue } }),
+    stderr: 'request failed: ' + cookieValue,
+  }])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null, onLedger: (event) => ledgerEvents.push(event) }) })
+  const receipt = await handler({
+    action: 'cookie-set', name: 'session', value: cookieValue, worktree: 'name:wt', confirm: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error?.message, 'cookie-set failed')
+  const ledger = await handler({ action: 'ledger-list', kind: 'cookies-set' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  const recorded = JSON.stringify({ receipt, ledgerEvents, ledger })
+  assert.ok(!recorded.includes(cookieValue))
+})
+
+test('W2511 T3C: cookie-delete builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.cookieDelete({
+    name: 'session', domain: 'example.test', url: 'https://example.com', worktree: 'name:wt',
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'cookie', 'delete', '--name', 'session', '--domain', 'example.test', '--url', 'https://example.com',
+    '--worktree', 'name:wt', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { deleted: true })
+  const minimal = await adapter.cookieDelete({ name: 'session' })
+  assert.deepEqual(minimal.args, ['cookie', 'delete', '--name', 'session', '--json'])
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-delete requires both confirmations before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const primaryMessage = 'cookie delete removes a browser cookie (destructive credential write) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'cookie-delete', confirm, confirmDestructive: true, name: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, primaryMessage)
+  }
+  const secondMessage = 'cookie-delete is destructive: pass confirmDestructive:true as well (second confirmation)'
+  for (const confirmDestructive of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'cookie-delete', confirm: true, confirmDestructive, name: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, secondMessage)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-delete rejects invalid selectors and remote targeting before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { name: '' }, { name: ' ' }, { name: 7 },
+    { domain: '' }, { domain: ' ' }, { domain: 7 },
+    { url: '' }, { url: ' ' }, { url: 7 },
+    { worktree: '' }, { worktree: ' ' }, { worktree: 7 },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: '' }, { environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.cookieDelete(input as Parameters<typeof adapter.cookieDelete>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const base = { action: 'cookie-delete', name: 'session', confirm: true, confirmDestructive: true }
+  for (const invalid of invalidInputs.slice(1)) {
+    const receipt = await handler({ ...base, ...invalid }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(invalid))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(invalid))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-delete records done/planned and failed/planned ledger rows', async () => {
+  const success = recordingSpawn()
+  const successEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: success.spawn, statePath: null, onLedger: (event) => successEvents.push(event) }) })
+  const successInput = {
+    action: 'cookie-delete', name: 'session', domain: 'example.test', url: 'https://example.com', worktree: 'name:wt',
+    pairingCode: 'fake-pair-code', environment: 'env1', confirm: true, confirmDestructive: true,
+  }
+  assert.deepEqual(schemaErrors(successInput), [])
+  const successReceipt = await successHandler(successInput) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { deleted: true })
+  assert.deepEqual(success.calls[0]!.args.slice(1), [
+    'cookie', 'delete', '--name', 'session', '--domain', 'example.test', '--url', 'https://example.com',
+    '--worktree', 'name:wt', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'cookies-deleted' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  const selectors = { name: 'session', domain: 'example.test', url: 'https://example.com', worktree: 'name:wt' }
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.ok(!JSON.stringify(successEvents).includes('fake-pair-code'))
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'cookie_delete_failed', message: 'failed fake-pair-code' } }),
+    stderr: 'failed fake-pair-code',
+  }])
+  const failureEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null, onLedger: (event) => failureEvents.push(event) }) })
+  const failureReceipt = await failureHandler({
+    action: 'cookie-delete', name: 'session', pairingCode: 'fake-pair-code', confirm: true, confirmDestructive: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'cookie-delete failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'cookies-deleted' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.ok(!JSON.stringify(failureReceipt).includes('fake-pair-code'))
+  assert.ok(!JSON.stringify(failureLedger).includes('fake-pair-code'))
+  assert.ok(!JSON.stringify(failureEvents).includes('fake-pair-code'))
+})
+
+test('W2511 T3C: cookie-import builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const pageResult = await adapter.cookieImport({
+    from: 'chrome', domain: ['example.com', 'example.test'], browserProfile: 'Profile 1', page: 'page_42',
+    worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(pageResult.args, [
+    'cookie', 'import', '--from', 'chrome', '--browser-profile', 'Profile 1',
+    '--domain', 'example.com', '--domain', 'example.test', '--page', 'page_42', '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(pageResult.result, { imported: true })
+  const profileResult = await adapter.cookieImport({ from: 'firefox', domain: 'example.net', profile: 'profile_2' })
+  assert.deepEqual(profileResult.args, ['cookie', 'import', '--from', 'firefox', '--domain', 'example.net', '--profile', 'profile_2', '--json'])
+  assert.deepEqual(profileResult.result, { imported: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-import confirmation gate refuses before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'cookie import imports site cookies from another browser into an Orca profile (credential write; the owner approves on the browser page) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'cookie-import', confirm, from: 7, domain: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-import rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const base = { from: 'chrome', domain: ['example.com'] }
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { ...base, from: '' }, { ...base, from: ' ' }, { ...base, from: 7 },
+    { ...base, domain: undefined }, { ...base, domain: '' }, { ...base, domain: ' ' },
+    { ...base, domain: [] }, { ...base, domain: ['example.com', ' '] }, { ...base, domain: ['example.com', 7] }, { ...base, domain: 7 },
+    { ...base, browserProfile: '' }, { ...base, browserProfile: 7 },
+    { ...base, page: 'page_1', profile: 'profile_1' }, { ...base, page: ' ' }, { ...base, profile: 7 },
+    { ...base, worktree: ' ' }, { ...base, worktree: 7 },
+    { ...base, pairingCode: '' }, { ...base, pairingCode: 7 }, { ...base, environment: '' }, { ...base, environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.cookieImport(input as never), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ action: 'cookie-import', ...invalid, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(invalid))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(invalid))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-import records selector-only done/planned and failed/planned rows', async () => {
+  const cookieValue = 'fake-cookie-value'
+  const tokenValue = 'fake-import-token'
+  const pairingCode = 'fake-pair-code'
+  const success = recordingSpawn([{
+    exitCode: 0,
+    stdout: JSON.stringify({ ok: true, result: { cookies: [{ name: 'sid', value: cookieValue }], token: tokenValue } }),
+    stderr: '',
+  }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successInput = {
+    action: 'cookie-import', from: 'chrome', domain: ['example.com', 'example.test'],
+    browserProfile: 'Profile 1', page: 'page_42', worktree: 'name:wt',
+    pairingCode, environment: 'env1', confirm: true,
+  }
+  assert.deepEqual(schemaErrors(successInput), [])
+  const successReceipt = await successHandler(successInput) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { imported: true })
+  assert.deepEqual(success.calls[0]!.args.slice(1), [
+    'cookie', 'import', '--from', 'chrome', '--browser-profile', 'Profile 1',
+    '--domain', 'example.com', '--domain', 'example.test', '--page', 'page_42', '--worktree', 'name:wt',
+    '--pairing-code', pairingCode, '--environment', 'env1', '--json',
+  ])
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'cookies-imported' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  const selectors = { from: 'chrome', domain: ['example.com', 'example.test'], browserProfile: 'Profile 1', page: 'page_42', worktree: 'name:wt' }
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.ok(!JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents }).includes(cookieValue))
+  assert.ok(!JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents }).includes(tokenValue))
+  assert.ok(!JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents }).includes(pairingCode))
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'cookie_import_failed', message: 'failed ' + cookieValue + ' ' + tokenValue + ' ' + pairingCode } }),
+    stderr: 'failed ' + cookieValue + ' ' + tokenValue + ' ' + pairingCode,
+  }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({
+    action: 'cookie-import', from: 'chrome', domain: 'example.com', pairingCode, confirm: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'cookie-import failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'cookies-imported' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [{ from: 'chrome', domain: 'example.com' }])
+  const recordedFailure = JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents })
+  assert.ok(!recordedFailure.includes(cookieValue))
+  assert.ok(!recordedFailure.includes(tokenValue))
+  assert.ok(!recordedFailure.includes(pairingCode))
+})
+
+test('W2511 T3C: cookie-refresh builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const pageResult = await adapter.cookieRefresh({
+    page: 'page_42', includeChanged: true, worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(pageResult.args, [
+    'cookie', 'refresh', '--page', 'page_42', '--include-changed', '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(pageResult.result, { refreshed: true })
+  const profileResult = await adapter.cookieRefresh({ profile: 'profile_2', includeChanged: false })
+  assert.deepEqual(profileResult.args, ['cookie', 'refresh', '--profile', 'profile_2', '--json'])
+  assert.deepEqual(profileResult.result, { refreshed: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-refresh confirmation gate refuses before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'cookie refresh refreshes imported login cookies (credential write) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'cookie-refresh', confirm, page: 7, includeChanged: 'yes' }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-refresh rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { page: 'page_1', profile: 'profile_1' },
+    { page: '' }, { page: ' ' }, { page: 7 },
+    { profile: '' }, { profile: ' ' }, { profile: 7 },
+    { includeChanged: 1 },
+    { worktree: '' }, { worktree: ' ' }, { worktree: 7 },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: '' }, { environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.cookieRefresh(input as never), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ action: 'cookie-refresh', ...invalid, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(invalid))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(invalid))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: cookie-refresh records selector-only done/planned and failed/planned rows', async () => {
+  const cookieValue = 'fake-refreshed-cookie'
+  const tokenValue = 'fake-refresh-token'
+  const pairingCode = 'fake-pair-code'
+  const success = recordingSpawn([{
+    exitCode: 0,
+    stdout: JSON.stringify({ ok: true, result: { cookies: [{ name: 'sid', value: cookieValue }], token: tokenValue } }),
+    stderr: '',
+  }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successInput = {
+    action: 'cookie-refresh', page: 'page_42', includeChanged: true, worktree: 'name:wt',
+    pairingCode, environment: 'env1', confirm: true,
+  }
+  assert.deepEqual(schemaErrors(successInput), [])
+  const successReceipt = await successHandler(successInput) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { refreshed: true })
+  assert.deepEqual(success.calls[0]!.args.slice(1), [
+    'cookie', 'refresh', '--page', 'page_42', '--include-changed', '--worktree', 'name:wt',
+    '--pairing-code', pairingCode, '--environment', 'env1', '--json',
+  ])
+  const selectors = { page: 'page_42', includeChanged: true, worktree: 'name:wt' }
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'cookies-refreshed' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  const recordedSuccess = JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents })
+  assert.ok(!recordedSuccess.includes(cookieValue))
+  assert.ok(!recordedSuccess.includes(tokenValue))
+  assert.ok(!recordedSuccess.includes(pairingCode))
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'cookie_refresh_failed', message: 'failed ' + cookieValue + ' ' + tokenValue + ' ' + pairingCode } }),
+    stderr: 'failed ' + cookieValue + ' ' + tokenValue + ' ' + pairingCode,
+  }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({
+    action: 'cookie-refresh', profile: 'profile_2', pairingCode, confirm: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'cookie-refresh failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'cookies-refreshed' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [{ profile: 'profile_2' }])
+  const recordedFailure = JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents })
+  assert.ok(!recordedFailure.includes(cookieValue))
+  assert.ok(!recordedFailure.includes(tokenValue))
+  assert.ok(!recordedFailure.includes(pairingCode))
+})
+
+test('W2511 T3C: storage-local-get builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.storageLocalGet({
+    key: 'storage-token-entry', worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'storage', 'local', 'get', '--key', 'storage-token-entry', '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { read: true })
+  const localResult = await adapter.storageLocalGet({ key: 'profile-label' })
+  assert.deepEqual(localResult.args, ['storage', 'local', 'get', '--key', 'profile-label', '--json'])
+  assert.deepEqual(localResult.result, { read: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: storage-local-get confirmation gate refuses before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'storage local get reads a localStorage value (sensitive credential read) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'storage-local-get', confirm, key: 7, worktree: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: storage-local-get rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { key: undefined }, { key: '' }, { key: ' ' }, { key: 7 },
+    { key: 'entry', worktree: '' }, { key: 'entry', worktree: ' ' }, { key: 'entry', worktree: 7 },
+    { key: 'entry', pairingCode: '' }, { key: 'entry', pairingCode: 7 },
+    { key: 'entry', environment: '' }, { key: 'entry', environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.storageLocalGet(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ action: 'storage-local-get', ...invalid, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: storage-local-get records selectors only and redacts success/failure payloads', async () => {
+  const storageValue = 'fake-storage-payload'
+  const tokenValue = 'fake-token-payload'
+  const apiKeyValue = 'fake-api-key-payload'
+  const pairingCode = 'fake-pair-code'
+  const selectors = { worktree: 'name:wt', environment: 'env1' }
+  const success = recordingSpawn([{
+    exitCode: 0,
+    stdout: JSON.stringify({ ok: true, result: { value: storageValue, token: tokenValue, key: apiKeyValue } }),
+    stderr: '',
+  }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({
+    action: 'storage-local-get', key: 'storage-token-entry', ...selectors,
+    pairingCode, confirm: true,
+  }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { read: true })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'storage-local-read' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  const recordedSuccess = JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents })
+  for (const secret of [storageValue, tokenValue, apiKeyValue, pairingCode, 'storage-token-entry']) assert.ok(!recordedSuccess.includes(secret))
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'storage_read_failed', message: storageValue + ' ' + tokenValue + ' ' + apiKeyValue + ' ' + pairingCode } }),
+    stderr: storageValue + ' ' + tokenValue + ' ' + apiKeyValue + ' ' + pairingCode,
+  }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({
+    action: 'storage-local-get', key: 'storage-token-entry', worktree: 'name:wt',
+    pairingCode, confirm: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'storage-local-get failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'storage-local-read' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [{ worktree: 'name:wt' }])
+  assert.deepEqual(failureEvents, [])
+  const recordedFailure = JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents })
+  for (const secret of [storageValue, tokenValue, apiKeyValue, pairingCode, 'storage-token-entry']) assert.ok(!recordedFailure.includes(secret))
+})
+
+test('W2511 T3C: storage-local-set builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const storedValue = 'fake-storage-value'
+  const result = await adapter.storageLocalSet({
+    key: 'storage-profile-entry', value: storedValue, worktree: 'name:wt',
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'storage', 'local', 'set', '--key', 'storage-profile-entry', '--value', storedValue, '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { written: true })
+  const localResult = await adapter.storageLocalSet({ key: 'profile-label', value: 'fake-local-value' })
+  assert.deepEqual(localResult.args, ['storage', 'local', 'set', '--key', 'profile-label', '--value', 'fake-local-value', '--json'])
+  assert.deepEqual(localResult.result, { written: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: storage-local-set confirmation gate refuses before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'storage local set writes a localStorage value (credential write) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'storage-local-set', confirm, key: 7, value: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: storage-local-set rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { key: undefined, value: 'fake' }, { key: 'entry', value: undefined },
+    { key: '', value: 'fake' }, { key: ' ', value: 'fake' }, { key: 7, value: 'fake' },
+    { key: 'entry', value: '' }, { key: 'entry', value: ' ' }, { key: 'entry', value: 7 },
+    { key: 'entry', value: 'fake', worktree: '' }, { key: 'entry', value: 'fake', worktree: ' ' }, { key: 'entry', value: 'fake', worktree: 7 },
+    { key: 'entry', value: 'fake', pairingCode: '' }, { key: 'entry', value: 'fake', pairingCode: 7 },
+    { key: 'entry', value: 'fake', environment: '' }, { key: 'entry', value: 'fake', environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.storageLocalSet(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ action: 'storage-local-set', ...invalid, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: storage-local-set records selectors only and hides success/failure payloads', async () => {
+  const storedValue = 'fake-storage-secret'
+  const storedToken = 'fake-token-payload'
+  const pairingCode = 'fake-pair-code'
+  const selectors = { worktree: 'name:wt', environment: 'env1' }
+  const success = recordingSpawn([{
+    exitCode: 0,
+    stdout: JSON.stringify({ ok: true, result: { value: storedValue, token: storedToken } }),
+    stderr: '',
+  }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({
+    action: 'storage-local-set', key: 'storage-credential-entry', value: storedValue, ...selectors,
+    pairingCode, confirm: true,
+  }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { written: true })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'storage-local-write' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  const recordedSuccess = JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents })
+  for (const secret of [storedValue, storedToken, pairingCode, 'storage-credential-entry']) assert.ok(!recordedSuccess.includes(secret))
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'storage_write_failed', message: storedValue + ' ' + storedToken + ' ' + pairingCode } }),
+    stderr: storedValue + ' ' + storedToken + ' ' + pairingCode,
+  }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({
+    action: 'storage-local-set', key: 'storage-credential-entry', value: storedValue, ...selectors,
+    pairingCode, confirm: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'storage-local-set failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'storage-local-write' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.deepEqual(failureEvents, [])
+  const recordedFailure = JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents })
+  for (const secret of [storedValue, storedToken, pairingCode, 'storage-credential-entry']) assert.ok(!recordedFailure.includes(secret))
+})
+
+test('W2511 T3C: storage-local-clear builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.storageLocalClear({
+    worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'storage', 'local', 'clear', '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { cleared: true })
+  const localResult = await adapter.storageLocalClear({})
+  assert.deepEqual(localResult.args, ['storage', 'local', 'clear', '--json'])
+  assert.deepEqual(localResult.result, { cleared: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: storage-local-clear requires both confirmations before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const firstGate = 'storage local clear wipes all localStorage for the page (destructive credential write) — pass confirm:true to proceed'
+  const secondGate = 'storage-local-clear is destructive: pass confirmDestructive:true as well (second confirmation)'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'storage-local-clear', confirm, confirmDestructive: true, worktree: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, firstGate)
+  }
+  for (const confirmDestructive of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'storage-local-clear', confirm: true, confirmDestructive, worktree: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, secondGate)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: storage-local-clear rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { worktree: '' }, { worktree: ' ' }, { worktree: 7 },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: '' }, { environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.storageLocalClear(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({
+      action: 'storage-local-clear', ...invalid, confirm: true, confirmDestructive: true,
+    }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C: storage-local-clear records done/planned and failed/planned ledger rows', async () => {
+  const pairingCode = 'fake-pair-code'
+  const selectors = { worktree: 'name:wt', environment: 'env1' }
+  const success = recordingSpawn([{
+    exitCode: 0,
+    stdout: JSON.stringify({ ok: true, result: { cleared: true, token: 'storage-payload-test-only' } }),
+    stderr: '',
+  }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({
+    action: 'storage-local-clear', ...selectors, pairingCode, confirm: true, confirmDestructive: true,
+  }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { cleared: true })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'storage-local-cleared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  const recordedSuccess = JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents })
+  assert.ok(!recordedSuccess.includes(pairingCode))
+  assert.ok(!recordedSuccess.includes('storage-payload-test-only'))
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'storage_clear_failed', message: pairingCode + ' storage-payload-test-only' } }),
+    stderr: pairingCode + ' storage-payload-test-only',
+  }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({
+    action: 'storage-local-clear', ...selectors, pairingCode, confirm: true, confirmDestructive: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'storage-local-clear failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'storage-local-cleared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.deepEqual(failureEvents, [])
+  const recordedFailure = JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents })
+  assert.ok(!recordedFailure.includes(pairingCode))
+  assert.ok(!recordedFailure.includes('storage-payload-test-only'))
+})
+
+test('W2511 T3C-2: storage-session-get builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.storageSessionGet({
+    key: 'session-storage-entry', worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'storage', 'session', 'get', '--key', 'session-storage-entry', '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { read: true })
+  const minimalResult = await adapter.storageSessionGet({ key: 'display-mode' })
+  assert.deepEqual(minimalResult.args, ['storage', 'session', 'get', '--key', 'display-mode', '--json'])
+  assert.deepEqual(minimalResult.result, { read: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: storage-session-get confirmation gate refuses before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'storage session get reads a sessionStorage value (sensitive credential read) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'storage-session-get', confirm, key: 7, worktree: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: storage-session-get rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { key: undefined }, { key: '' }, { key: ' ' }, { key: 7 },
+    { key: 'entry', worktree: '' }, { key: 'entry', worktree: ' ' }, { key: 'entry', worktree: 7 },
+    { key: 'entry', pairingCode: '' }, { key: 'entry', pairingCode: 7 },
+    { key: 'entry', environment: '' }, { key: 'entry', environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.storageSessionGet(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ action: 'storage-session-get', ...invalid, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: storage-session-get records selectors only and redacts success/failure payloads', async () => {
+  const sessionValue = 'fake-session-payload'
+  const tokenValue = 'fake-session-token'
+  const keyValue = 'fake-session-key-payload'
+  const pairingCode = 'fake-pair-code'
+  const selectors = { worktree: 'name:wt', environment: 'env1' }
+  const success = recordingSpawn([{
+    exitCode: 0,
+    stdout: JSON.stringify({ ok: true, result: { value: sessionValue, token: tokenValue, key: keyValue } }),
+    stderr: '',
+  }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({
+    action: 'storage-session-get', key: 'session-credential-entry', ...selectors,
+    pairingCode, confirm: true,
+  }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { read: true })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'storage-session-read' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  const recordedSuccess = JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents })
+  for (const secret of [sessionValue, tokenValue, keyValue, pairingCode, 'session-credential-entry']) assert.ok(!recordedSuccess.includes(secret))
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'storage_read_failed', message: sessionValue + ' ' + tokenValue + ' ' + keyValue + ' ' + pairingCode } }),
+    stderr: sessionValue + ' ' + tokenValue + ' ' + keyValue + ' ' + pairingCode,
+  }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({
+    action: 'storage-session-get', key: 'session-credential-entry', worktree: 'name:wt',
+    pairingCode, confirm: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'storage-session-get failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'storage-session-read' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [{ worktree: 'name:wt' }])
+  assert.deepEqual(failureEvents, [])
+  const recordedFailure = JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents })
+  for (const secret of [sessionValue, tokenValue, keyValue, pairingCode, 'session-credential-entry']) assert.ok(!recordedFailure.includes(secret))
+})
+
+test('W2511 T3C-2: storage-session-set builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.storageSessionSet({
+    key: 'session-storage-entry', value: 'fake-session-storage-value', worktree: 'name:wt',
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'storage', 'session', 'set', '--key', 'session-storage-entry', '--value', 'fake-session-storage-value', '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { written: true })
+  const minimalResult = await adapter.storageSessionSet({ key: 'display-mode', value: 'compact' })
+  assert.deepEqual(minimalResult.args, ['storage', 'session', 'set', '--key', 'display-mode', '--value', 'compact', '--json'])
+  assert.deepEqual(minimalResult.result, { written: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: storage-session-set confirmation gate refuses before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'storage session set writes a sessionStorage value (credential write) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'storage-session-set', confirm, key: 7, value: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: storage-session-set rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { key: undefined, value: 'fake' }, { key: 'entry', value: undefined },
+    { key: '', value: 'fake' }, { key: ' ', value: 'fake' }, { key: 7, value: 'fake' },
+    { key: 'entry', value: '' }, { key: 'entry', value: ' ' }, { key: 'entry', value: 7 },
+    { key: 'entry', value: 'fake', worktree: '' }, { key: 'entry', value: 'fake', worktree: ' ' }, { key: 'entry', value: 'fake', worktree: 7 },
+    { key: 'entry', value: 'fake', pairingCode: '' }, { key: 'entry', value: 'fake', pairingCode: 7 },
+    { key: 'entry', value: 'fake', environment: '' }, { key: 'entry', value: 'fake', environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.storageSessionSet(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ action: 'storage-session-set', ...invalid, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: storage-session-set records only selectors on success and failure', async () => {
+  const storedValue = 'fake-session-storage-value'
+  const storedToken = 'fake-session-set-token'
+  const pairingCode = 'fake-pair-code'
+  const selectors = { worktree: 'name:wt', environment: 'env1' }
+  const success = recordingSpawn([{
+    exitCode: 0,
+    stdout: JSON.stringify({ ok: true, result: { value: storedValue, token: storedToken } }),
+    stderr: '',
+  }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({
+    action: 'storage-session-set', key: 'session-credential-entry', value: storedValue, ...selectors,
+    pairingCode, confirm: true,
+  }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { written: true })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'storage-session-write' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  const recordedSuccess = JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents })
+  for (const secret of [storedValue, storedToken, pairingCode, 'session-credential-entry']) assert.ok(!recordedSuccess.includes(secret))
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'storage_write_failed', message: storedValue + ' ' + storedToken + ' ' + pairingCode } }),
+    stderr: storedValue + ' ' + storedToken + ' ' + pairingCode,
+  }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({
+    action: 'storage-session-set', key: 'session-credential-entry', value: storedValue, ...selectors,
+    pairingCode, confirm: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'storage-session-set failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'storage-session-write' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.deepEqual(failureEvents, [])
+  const recordedFailure = JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents })
+  for (const secret of [storedValue, storedToken, pairingCode, 'session-credential-entry']) assert.ok(!recordedFailure.includes(secret))
+})
+
+test('W2511 T3C-2: storage-session-clear builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.storageSessionClear({
+    worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'storage', 'session', 'clear', '--worktree', 'name:wt', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { cleared: true })
+  const minimalResult = await adapter.storageSessionClear({})
+  assert.deepEqual(minimalResult.args, ['storage', 'session', 'clear', '--json'])
+  assert.deepEqual(minimalResult.result, { cleared: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: storage-session-clear requires both confirmations before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const firstGate = 'storage session clear wipes all sessionStorage for the page (destructive credential write) — pass confirm:true to proceed'
+  const secondGate = 'storage-session-clear is destructive: pass confirmDestructive:true as well (second confirmation)'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'storage-session-clear', confirm, confirmDestructive: true, worktree: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, firstGate)
+  }
+  for (const confirmDestructive of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'storage-session-clear', confirm: true, confirmDestructive, worktree: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, secondGate)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: storage-session-clear rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { worktree: '' }, { worktree: ' ' }, { worktree: 7 },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: '' }, { environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.storageSessionClear(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({
+      action: 'storage-session-clear', ...invalid, confirm: true, confirmDestructive: true,
+    }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: storage-session-clear records done/planned and failed/planned ledger rows', async () => {
+  const pairingCode = 'fake-pair-code'
+  const selectors = { worktree: 'name:wt', environment: 'env1' }
+  const success = recordingSpawn([{ exitCode: 0, stdout: JSON.stringify({ ok: true, result: { cleared: true } }), stderr: '' }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({
+    action: 'storage-session-clear', ...selectors, pairingCode, confirm: true, confirmDestructive: true,
+  }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { cleared: true })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'storage-session-cleared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.ok(!JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents }).includes(pairingCode))
+
+  const failure = recordingSpawn([{ exitCode: 1, stdout: JSON.stringify({ ok: false }), stderr: 'failed' }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({
+    action: 'storage-session-clear', ...selectors, pairingCode, confirm: true, confirmDestructive: true,
+  }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'storage-session-clear failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'storage-session-cleared' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.deepEqual(failureEvents, [])
+  assert.ok(!JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents }).includes(pairingCode))
+})
+
+test('W2511 T3C-2: network builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.network({
+    limit: 25, worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'network', '--limit', '25', '--worktree', 'name:wt', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: network confirmation gate refuses before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'network reads captured browser network requests (sensitive read — may contain auth headers) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'network', confirm, limit: 0, worktree: '', pairingCode: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: network rejects invalid limit and selectors before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { limit: 0 }, { limit: -1 }, { limit: 1.5 }, { limit: '25' },
+    { worktree: '' }, { worktree: ' ' }, { worktree: 7 },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: '' }, { environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.network(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ action: 'network', ...invalid, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: network records done/planned and failed/planned without sensitive values', async () => {
+  const pairingCode = 'fake-pair-code'
+  const authValue = 'Bearer fake-auth-value'
+  const cookieValue = 'fake-cookie-value'
+  const apiKeyValue = 'fake-api-key-value'
+  const bodyValue = 'fake-request-body-value'
+  const selectors = { limit: 25, worktree: 'name:wt', environment: 'env1' }
+  const sensitiveResult = { requests: [{
+    id: 'request-1', url: 'https://example.test/api', method: 'GET',
+    headers: { authorization: authValue, cookie: cookieValue, 'x-api-key': apiKeyValue },
+    postData: bodyValue,
+  }] }
+  const success = recordingSpawn([{ exitCode: 0, stdout: JSON.stringify({ ok: true, result: sensitiveResult }), stderr: '' }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({ action: 'network', ...selectors, pairingCode, confirm: true }) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'network-read' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  const successSerialized = JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents })
+  assert.ok(!successSerialized.includes(pairingCode))
+  assert.ok(!successSerialized.includes(authValue))
+  assert.ok(!successSerialized.includes(cookieValue))
+  assert.ok(!successSerialized.includes(apiKeyValue))
+  assert.ok(!successSerialized.includes(bodyValue))
+
+  const failure = recordingSpawn([{ exitCode: 1, stdout: JSON.stringify({ ok: false }), stderr: 'failed' }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({ action: 'network', ...selectors, pairingCode, confirm: true }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'network failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'network-read' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.deepEqual(failureEvents, [])
+  assert.ok(!JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents }).includes(pairingCode))
+})
+
+test('W2511 T3C-2: intercept-disable builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.interceptDisable({
+    worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'intercept', 'disable', '--worktree', 'name:wt', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: intercept-disable requires both confirmations in order before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const firstGate = 'intercept disable releases paused browser requests (may trigger held side effects) — pass confirm:true to proceed'
+  const secondGate = 'intercept-disable is destructive: pass confirmDestructive:true as well (second confirmation)'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'intercept-disable', confirm, confirmDestructive: true, worktree: 7, pairingCode: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, firstGate)
+  }
+  for (const confirmDestructive of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'intercept-disable', confirm: true, confirmDestructive, worktree: '', pairingCode: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, secondGate)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: intercept-disable rejects invalid optional strings before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { worktree: '' }, { worktree: ' ' }, { worktree: 7 },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: '' }, { environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.interceptDisable(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ action: 'intercept-disable', ...invalid, confirm: true, confirmDestructive: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: intercept-disable records done/planned and failed/planned ledger rows', async () => {
+  const pairingCode = 'fake-pair-code'
+  const selectors = { worktree: 'name:wt', environment: 'env1' }
+  const success = recordingSpawn([{ exitCode: 0, stdout: JSON.stringify({ ok: true, result: { disabled: true } }), stderr: '' }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({ action: 'intercept-disable', ...selectors, pairingCode, confirm: true, confirmDestructive: true }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { disabled: true })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'intercept-disabled' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.ok(!JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents }).includes(pairingCode))
+
+  const failure = recordingSpawn([{ exitCode: 1, stdout: JSON.stringify({ ok: false }), stderr: 'failed' }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({ action: 'intercept-disable', ...selectors, pairingCode, confirm: true, confirmDestructive: true }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'intercept-disable failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'intercept-disabled' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.deepEqual(failureEvents, [])
+  assert.ok(!JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents }).includes(pairingCode))
+})
+
+test('W2511 T3C-2: intercept-enable builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.interceptEnable({
+    patterns: '**/api/**,**/auth/**', worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'intercept', 'enable', '--patterns', '**/api/**,**/auth/**', '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: intercept-enable confirmation gate refuses before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'intercept enable pauses matching browser requests (network interception write) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'intercept-enable', confirm, patterns: 7, worktree: '', pairingCode: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: intercept-enable rejects invalid optional strings before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { patterns: '' }, { patterns: ' ' }, { patterns: 7 },
+    { worktree: '' }, { worktree: ' ' }, { worktree: 7 },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: '' }, { environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.interceptEnable(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ action: 'intercept-enable', ...invalid, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: intercept-enable records done/planned and failed/planned ledger rows', async () => {
+  const pairingCode = 'fake-pair-code'
+  const selectors = { patterns: '**/api/**,**/auth/**', worktree: 'name:wt', environment: 'env1' }
+  const success = recordingSpawn([{ exitCode: 0, stdout: JSON.stringify({ ok: true, result: { enabled: true } }), stderr: '' }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({ action: 'intercept-enable', ...selectors, pairingCode, confirm: true }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { enabled: true })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'intercept-enabled' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.ok(!JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents }).includes(pairingCode))
+
+  const failure = recordingSpawn([{ exitCode: 1, stdout: JSON.stringify({ ok: false }), stderr: 'failed' }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({ action: 'intercept-enable', ...selectors, pairingCode, confirm: true }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'intercept-enable failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'intercept-enabled' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.deepEqual(failureEvents, [])
+  assert.ok(!JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents }).includes(pairingCode))
+})
+
+test('W2511 T3C-2: intercept-list builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.interceptList({
+    worktree: 'name:wt', pairingCode: 'orca://pair?sample', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'intercept', 'list', '--worktree', 'name:wt', '--pairing-code', 'orca://pair?sample', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: intercept-list confirmation gate refuses before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'intercept list lists held browser requests (sensitive read — may contain auth headers) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'intercept-list', confirm, worktree: 7, pairingCode: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: intercept-list rejects invalid optional strings before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { worktree: '' }, { worktree: ' ' }, { worktree: 7 },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: '' }, { environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.interceptList(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ action: 'intercept-list', ...invalid, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: intercept-list records done/planned and failed/planned without sensitive values', async () => {
+  const pairingCode = 'orca://pair?sample'
+  const authValue = 'Bearer fake-auth-value'
+  const cookieValue = 'fake-cookie-value'
+  const apiKeyValue = 'fake-api-key-value'
+  const selectors = { worktree: 'name:wt', environment: 'env1' }
+  const sensitiveResult = { requests: [{
+    id: 'request-1', url: 'https://example.test/api', method: 'GET',
+    headers: { authorization: authValue, cookie: cookieValue, 'x-api-key': apiKeyValue },
+  }] }
+  const success = recordingSpawn([{ exitCode: 0, stdout: JSON.stringify({ ok: true, result: sensitiveResult }), stderr: '' }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({ action: 'intercept-list', ...selectors, pairingCode, confirm: true }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'intercept-listed' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  const successSerialized = JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents })
+  assert.ok(!successSerialized.includes(pairingCode))
+  assert.ok(!successSerialized.includes(authValue))
+  assert.ok(!successSerialized.includes(cookieValue))
+  assert.ok(!successSerialized.includes(apiKeyValue))
+
+  const failure = recordingSpawn([{ exitCode: 1, stdout: JSON.stringify({ ok: false }), stderr: 'failed' }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({ action: 'intercept-list', ...selectors, pairingCode, confirm: true }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'intercept-list failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'intercept-listed' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.deepEqual(failureEvents, [])
+  assert.ok(!JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents }).includes(pairingCode))
+})
+
+test('W2511 T3C-2: set-headers builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const headers = '{"Authorization":"dummy-auth-987","Cookie":"dummy-session-xyz","X-API-Key":"fake-header-key"}'
+  const result = await adapter.setHeaders({
+    headers, worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'set', 'headers', '--headers', headers, '--worktree', 'name:wt',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { set: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: set-headers confirmation gate refuses before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expected = 'set headers sets extra HTTP headers for the browser (credential-adjacent write) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'set-headers', confirm, headers: 7, worktree: '' }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expected)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: set-headers rejects invalid JSON and selectors before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {}, { headers: '' }, { headers: ' ' }, { headers: '{invalid-json}' }, { headers: 7 },
+    { headers: '{}', worktree: '' }, { headers: '{}', worktree: ' ' }, { headers: '{}', worktree: 7 },
+    { headers: '{}', pairingCode: '' }, { headers: '{}', pairingCode: 7 },
+    { headers: '{}', environment: '' }, { headers: '{}', environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.setHeaders(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const invalid of invalidInputs) {
+    const receipt = await handler({ action: 'set-headers', ...invalid, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: set-headers records safe done/planned and failed/planned ledger rows', async () => {
+  const headers = '{"Authorization":"dummy-auth-987","Cookie":"dummy-session-xyz","X-API-Key":"fake-header-key"}'
+  const pairingCode = 'fake-pair-code'
+  const selectors = { hasHeaders: true, worktree: 'name:wt', environment: 'env1' }
+  const success = recordingSpawn([{
+    exitCode: 0,
+    stdout: JSON.stringify({ ok: true, result: { headers: JSON.parse(headers), updated: true } }),
+    stderr: '',
+  }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({ action: 'set-headers', headers, worktree: 'name:wt', pairingCode, environment: 'env1', confirm: true }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { set: true })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'browser-headers-set' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned', 'done'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  const successSerialized = JSON.stringify({ successReceipt, successLedger, successLedgerEvents, successEvents })
+  for (const secret of [headers, 'dummy-auth-987', 'dummy-session-xyz', 'fake-header-key', pairingCode]) {
+    assert.ok(!successSerialized.includes(secret))
+  }
+
+  const failure = recordingSpawn([{ exitCode: 1, stdout: JSON.stringify({ ok: false }), stderr: headers }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({ action: 'set-headers', headers, worktree: 'name:wt', pairingCode, environment: 'env1', confirm: true }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'set-headers failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'browser-headers-set' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { phase: string }).phase), ['planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.deepEqual(failureEvents, [])
+  const failureSerialized = JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents })
+  for (const secret of [headers, 'dummy-auth-987', 'dummy-session-xyz', 'fake-header-key', pairingCode]) {
+    assert.ok(!failureSerialized.includes(secret))
+  }
+})
+
+test('W2511 T3C-2: clipboard-read builds exact remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.clipboardRead({ worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(result.args, [
+    'clipboard', 'read', '--worktree', 'name:wt', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: clipboard-read confirmation gate refuses before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'clipboard-read', worktree: 'name:wt', pairingCode: 'fake-pair-code', environment: 'env1' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'clipboard read reads the local clipboard (sensitive read) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: clipboard-read rejects invalid selectors before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs = [
+    { worktree: '' }, { worktree: ' ' }, { worktree: 7 },
+    { pairingCode: '' }, { pairingCode: 7 },
+    { environment: ' ' }, { environment: 7 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.clipboardRead(input as never), { code: 'invalid-argument' })
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'clipboard-read', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2511 T3C-2: clipboard-read records safe done/planned and failed/planned ledger rows', async () => {
+  const clipboardText = 'fake-clipboard-sensitive-text'
+  const pairingCode = 'fake-pair-code'
+  const selectors = { worktree: 'name:wt', environment: 'env1' }
+  const success = recordingSpawn([{
+    exitCode: 0,
+    stdout: JSON.stringify({ ok: true, result: { text: clipboardText } }),
+    stderr: '',
+  }])
+  const successEvents: unknown[] = []
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null,
+    onEvent: (event) => successEvents.push(event), onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({ action: 'clipboard-read', ...selectors, pairingCode, confirm: true }) as { ok: boolean; data?: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { text: clipboardText })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'clipboard-read' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors, selectors])
+  assert.deepEqual(successEvents.map((event) => (event as { result?: Record<string, unknown> }).result), [{ read: true }])
+  const safeSuccessData = JSON.stringify({ successLedger, successLedgerEvents, successEvents })
+  assert.ok(!safeSuccessData.includes(clipboardText))
+  assert.ok(!safeSuccessData.includes(pairingCode))
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'clipboard_failed', message: 'clipboard read failed' } }),
+    stderr: clipboardText,
+  }])
+  const failureEvents: unknown[] = []
+  const failureLedgerEvents: unknown[] = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null,
+    onEvent: (event) => failureEvents.push(event), onLedger: (event) => failureLedgerEvents.push(event),
+  }) })
+  const failureReceipt = await failureHandler({ action: 'clipboard-read', ...selectors, pairingCode, confirm: true }) as { ok: boolean; error?: { message?: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error?.message, 'clipboard-read failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'clipboard-read' }) as { data: Array<{ phase: string; input?: Record<string, unknown> }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [selectors])
+  assert.deepEqual(failureEvents, [])
+  const safeFailureData = JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents })
+  assert.ok(!safeFailureData.includes(clipboardText))
+  assert.ok(!safeFailureData.includes(pairingCode))
 })

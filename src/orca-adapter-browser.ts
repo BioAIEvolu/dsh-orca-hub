@@ -1,14 +1,15 @@
 import { OrcaAdapterReadonly } from './orca-adapter-readonly.ts'
-import { OrcaHubError } from './errors.ts'
+import { OrcaHubError, redactDeep } from './errors.ts'
 import type { OrcaCall, OrcaVerb } from './orca-adapter-core.ts'
 
 /**
- * W2147 B4: top-level browser automation surface (43 commands; every flag
- * verified against the archived 1.4.312 help). Reads plain; writes (click/type/
+ * W2147 B4: top-level browser automation surface (44 commands; legacy flags
+ * verified against archived 1.4.312 help, storage-local-clear against 1.4.315). Reads plain; writes (click/type/
  * navigate/download/tab ops/state toggles) confirm-gated at the tools layer and
  * ledgered. Security-sensitive paths are NOT wired and stay that way until a
- * dedicated gate design exists: eval/exec, cookie read/write, storage
- * read/write/clear, network + intercept, and wait --fn (page-context JS).
+ * dedicated gate design exists: eval/exec, cookie read, storage
+ * read/write/clear, network controls beyond confirm-gated intercept-enable,
+ * and wait --fn (page-context JS).
  */
 const SCREENSHOT_FORMATS: readonly string[] = ['png', 'jpeg']
 const WAIT_STATES: readonly string[] = ['hidden', 'visible']
@@ -18,6 +19,13 @@ const COLOR_SCHEMES: readonly string[] = ['dark', 'light']
 const REDUCED_MOTION: readonly string[] = ['reduce', 'no-preference']
 const TAB_SPLITS: readonly string[] = ['right', 'left', 'down', 'up']
 const OFFLINE_STATES: readonly string[] = ['on', 'off']
+
+function redactInterceptListResult(value: unknown): unknown {
+  const redacted = redactDeep(value)
+  if (Array.isArray(redacted)) return redacted.map(redactInterceptListResult)
+  if (redacted !== null && typeof redacted === 'object') return Object.fromEntries(Object.entries(redacted).map(([key, child]) => [key, /header|authorization|cookie|token|api[-_]?key|pass(word)?|secret|body|payload|post[-_]?data|request[-_]?data|response[-_]?data/i.test(key) ? '[REDACTED]' : redactInterceptListResult(child)]))
+  return redacted
+}
 
 interface BrowserContext {
   worktreeSel?: string
@@ -438,13 +446,324 @@ export class OrcaAdapterBrowser extends OrcaAdapterReadonly {
     return this.call('browser-extension-reload', hasId ? [input.extensionId!] : ['--path', input.path!])
   }
 
-  async browserIdentityGet(): Promise<OrcaCall> {
-    return this.call('browser-identity-get', ['get'])
+  async browserIdentityGet(): Promise<OrcaCall> { return this.call('browser-identity-get', ['get']) }
+
+  async clipboardRead(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> { for (const [name, value] of Object.entries({ worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment })) if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) throw new OrcaHubError('invalid-argument', 'clipboard-read ' + name + ' must be a non-empty string'); const flags = [...(input.worktree === undefined ? [] : ['--worktree', input.worktree]), ...this.remoteTargetFlags(input)]; try { return await this.call('clipboard-read', flags) } catch { throw new OrcaHubError('runtime-error', 'clipboard-read failed') } }
+
+  async storageLocalGet(input: { key: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({
+      key: input.key, worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if ((name === 'key' && value === undefined) || (value !== undefined && (typeof value !== 'string' || value.trim() === ''))) {
+        throw new OrcaHubError('invalid-argument', 'storage-local-get ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags = ['get', '--key', input.key, ...(input.worktree === undefined ? [] : ['--worktree', input.worktree]), ...this.remoteTargetFlags(input)]
+    try {
+      const call = await this.call('storage-local-get', flags)
+      return { verb: call.verb, args: call.args, result: { read: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'storage-local-get failed')
+    }
+  }
+
+  async storageSessionGet(input: { key: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({
+      key: input.key, worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if ((name === 'key' && value === undefined) || (value !== undefined && (typeof value !== 'string' || value.trim() === ''))) {
+        throw new OrcaHubError('invalid-argument', 'storage-session-get ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags = ['get', '--key', input.key, ...(input.worktree === undefined ? [] : ['--worktree', input.worktree]), ...this.remoteTargetFlags(input)]
+    try {
+      const call = await this.call('storage-session-get', flags)
+      return { verb: call.verb, args: call.args, result: { read: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'storage-session-get failed')
+    }
+  }
+
+  async storageSessionSet(input: { key: string; value: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({
+      key: input.key, value: input.value, worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if ((name === 'key' || name === 'value') && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'storage-session-set ' + name + ' must be a non-empty string')
+      }
+      if (name !== 'key' && name !== 'value' && value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'storage-session-set ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags = [
+      'set', '--key', input.key, '--value', input.value,
+      ...(input.worktree === undefined ? [] : ['--worktree', input.worktree]),
+      ...this.remoteTargetFlags(input),
+    ]
+    try {
+      const call = await this.call('storage-session-set', flags)
+      return { verb: call.verb, args: call.args, result: { written: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'storage-session-set failed')
+    }
+  }
+
+  async storageLocalSet(input: { key: string; value: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({
+      key: input.key, value: input.value, worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if ((name === 'key' || name === 'value') && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'storage-local-set ' + name + ' must be a non-empty string')
+      }
+      if (name !== 'key' && name !== 'value' && value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'storage-local-set ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags = [
+      'set', '--key', input.key, '--value', input.value,
+      ...(input.worktree === undefined ? [] : ['--worktree', input.worktree]),
+      ...this.remoteTargetFlags(input),
+    ]
+    try {
+      const call = await this.call('storage-local-set', flags)
+      return { verb: call.verb, args: call.args, result: { written: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'storage-local-set failed')
+    }
+  }
+
+  async storageLocalClear(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries(input)) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'storage-local-clear ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags = ['clear', ...(input.worktree === undefined ? [] : ['--worktree', input.worktree]), ...this.remoteTargetFlags(input)]
+    try {
+      const call = await this.call('storage-local-clear', flags)
+      return { verb: call.verb, args: call.args, result: { cleared: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'storage-local-clear failed')
+    }
+  }
+
+  async storageSessionClear(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries(input)) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'storage-session-clear ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags = ['clear', ...(input.worktree === undefined ? [] : ['--worktree', input.worktree]), ...this.remoteTargetFlags(input)]
+    try {
+      const call = await this.call('storage-session-clear', flags)
+      return { verb: call.verb, args: call.args, result: { cleared: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'storage-session-clear failed')
+    }
+  }
+
+  async cookieGet(input: { url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries(input)) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'cookie-get ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags: string[] = []
+    if (input.url !== undefined) flags.push('--url', input.url)
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      return await this.call('cookie-get', flags)
+    } catch {
+      throw new OrcaHubError('runtime-error', 'cookie-get failed')
+    }
+  }
+
+  async cookieSet(input: { name: string; value: string; domain?: string; path?: string; secure?: boolean; httpOnly?: boolean; sameSite?: string; expires?: number; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({
+      name: input.name, value: input.value, domain: input.domain, path: input.path,
+      sameSite: input.sameSite, worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if ((name === 'name' || name === 'value') && value === undefined || value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'cookie-set ' + name + ' must be a non-empty string')
+      }
+    }
+    for (const name of ['secure', 'httpOnly'] as const) {
+      if (input[name] !== undefined && typeof input[name] !== 'boolean') {
+        throw new OrcaHubError('invalid-argument', 'cookie-set ' + name + ' must be a boolean')
+      }
+    }
+    if (input.expires !== undefined && (typeof input.expires !== 'number' || !Number.isFinite(input.expires))) {
+      throw new OrcaHubError('invalid-argument', 'cookie-set expires must be a finite number')
+    }
+    const flags = ['--name', input.name, '--value', input.value]
+    if (input.domain !== undefined) flags.push('--domain', input.domain)
+    if (input.path !== undefined) flags.push('--path', input.path)
+    if (input.secure === true) flags.push('--secure')
+    if (input.httpOnly === true) flags.push('--httpOnly')
+    if (input.sameSite !== undefined) flags.push('--sameSite', input.sameSite)
+    if (input.expires !== undefined) flags.push('--expires', String(input.expires))
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      const call = await this.call('cookie-set', flags)
+      return { verb: call.verb, args: call.args, result: { stored: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'cookie-set failed')
+    }
+  }
+
+  async cookieDelete(input: { name: string; domain?: string; url?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({
+      name: input.name, domain: input.domain, url: input.url, worktree: input.worktree,
+      pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if (name === 'name' && value === undefined || value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'cookie-delete ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags = ['--name', input.name]
+    if (input.domain !== undefined) flags.push('--domain', input.domain)
+    if (input.url !== undefined) flags.push('--url', input.url)
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      const call = await this.call('cookie-delete', flags)
+      return { verb: call.verb, args: call.args, result: { deleted: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'cookie-delete failed')
+    }
+  }
+
+  async cookieImport(input: { from: string; domain: string | string[]; browserProfile?: string; page?: string; profile?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    if (typeof input.from !== 'string' || input.from.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'cookie-import from must be a non-empty string')
+    }
+    const domains = typeof input.domain === 'string' ? [input.domain] : input.domain
+    if (!Array.isArray(domains) || domains.length === 0 || domains.some((domain) => typeof domain !== 'string' || domain.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'cookie-import requires one or more non-empty domain strings')
+    }
+    for (const [name, value] of Object.entries({
+      browserProfile: input.browserProfile, page: input.page, profile: input.profile,
+      worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'cookie-import ' + name + ' must be a non-empty string')
+      }
+    }
+    if (input.page !== undefined && input.profile !== undefined) {
+      throw new OrcaHubError('invalid-argument', 'cookie-import --page and --profile are mutually exclusive')
+    }
+    const flags = ['--from', input.from]
+    if (input.browserProfile !== undefined) flags.push('--browser-profile', input.browserProfile)
+    for (const domain of domains) flags.push('--domain', domain)
+    if (input.page !== undefined) flags.push('--page', input.page)
+    if (input.profile !== undefined) flags.push('--profile', input.profile)
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      const call = await this.call('cookie-import', flags)
+      return { verb: call.verb, args: call.args, result: { imported: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'cookie-import failed')
+    }
+  }
+
+  async cookieRefresh(input: { page?: string; profile?: string; includeChanged?: boolean; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({
+      page: input.page, profile: input.profile, worktree: input.worktree,
+      pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'cookie-refresh ' + name + ' must be a non-empty string')
+      }
+    }
+    if (input.page !== undefined && input.profile !== undefined) {
+      throw new OrcaHubError('invalid-argument', 'cookie-refresh --page and --profile are mutually exclusive')
+    }
+    if (input.includeChanged !== undefined && typeof input.includeChanged !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'cookie-refresh includeChanged must be a boolean')
+    }
+    const flags: string[] = []
+    if (input.page !== undefined) flags.push('--page', input.page)
+    if (input.profile !== undefined) flags.push('--profile', input.profile)
+    if (input.includeChanged === true) flags.push('--include-changed')
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      const call = await this.call('cookie-refresh', flags)
+      return { verb: call.verb, args: call.args, result: { refreshed: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'cookie-refresh failed')
+    }
   }
 
   async browserIdentitySet(input: { mode: string; reset?: boolean }): Promise<OrcaCall> {
     if (!input.mode) throw new OrcaHubError('invalid-argument', 'browser-identity-set requires --mode <clean|native>')
     enumReject('browser-identity-set --mode', input.mode, ['clean', 'native'])
     return this.call('browser-identity-set', ['set', '--mode', input.mode, ...(input.reset === true ? ['--reset'] : [])])
+  }
+
+  async interceptEnable(input: { patterns?: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries(input)) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'intercept-enable ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags: string[] = []
+    if (input.patterns !== undefined) flags.push('--patterns', input.patterns)
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      return await this.call('intercept-enable', flags)
+    } catch {
+      throw new OrcaHubError('runtime-error', 'intercept-enable failed')
+    }
+  }
+
+  async interceptDisable(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries(input)) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'intercept-disable ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags: string[] = []
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      return await this.call('intercept-disable', flags)
+    } catch {
+      throw new OrcaHubError('runtime-error', 'intercept-disable failed')
+    }
+  }
+
+  async interceptList(input: { worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries(input)) if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) throw new OrcaHubError('invalid-argument', 'intercept-list ' + name + ' must be a non-empty string')
+    const flags: string[] = input.worktree === undefined ? [] : ['--worktree', input.worktree]
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      const call = await this.call('intercept-list', flags)
+      return { ...call, result: redactInterceptListResult(call.result) as Record<string, unknown> }
+    } catch { throw new OrcaHubError('runtime-error', 'intercept-list failed') }
+  }
+
+  async network(input: { limit?: number; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> { if (input.limit !== undefined && (typeof input.limit !== 'number' || !Number.isInteger(input.limit) || input.limit <= 0)) throw new OrcaHubError('invalid-argument', 'network limit must be a positive integer'); for (const [name, value] of Object.entries({ worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment })) if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) throw new OrcaHubError('invalid-argument', 'network ' + name + ' must be a non-empty string'); const flags: string[] = []; if (input.limit !== undefined) flags.push('--limit', String(input.limit)); if (input.worktree !== undefined) flags.push('--worktree', input.worktree); flags.push(...this.remoteTargetFlags(input)); try { const call = await this.call('network', flags); return { ...call, result: redactInterceptListResult(call.result) as Record<string, unknown> } } catch { throw new OrcaHubError('runtime-error', 'network failed') } }
+
+  async setHeaders(input: { headers: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> { if (typeof input.headers !== 'string' || input.headers.trim() === '') throw new OrcaHubError('invalid-argument', 'set-headers headers must be a non-empty string'); try { JSON.parse(input.headers) } catch { throw new OrcaHubError('invalid-argument', 'set-headers headers must be valid JSON') } for (const [name, value] of Object.entries({ worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment })) if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) throw new OrcaHubError('invalid-argument', 'set-headers ' + name + ' must be a non-empty string'); const flags = ['--headers', input.headers]; if (input.worktree !== undefined) flags.push('--worktree', input.worktree); flags.push(...this.remoteTargetFlags(input)); try { const call = await this.call('set-headers', flags); return { verb: call.verb, args: call.args, result: { set: true } } } catch { throw new OrcaHubError('runtime-error', 'set-headers failed') } }
+  async setCredentials(input: { user: string; pass: string; worktree?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({ user: input.user, pass: input.pass, worktree: input.worktree, pairingCode: input.pairingCode, environment: input.environment })) {
+      if ((name === 'user' || name === 'pass') && value === undefined || value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'set-credentials ' + name + ' must be a non-empty string')
+      }
+    }
+    const flags = ['--user', input.user, '--pass', input.pass]
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    flags.push(...this.remoteTargetFlags(input))
+    try {
+      const call = await this.call('set-credentials', flags)
+      return { verb: call.verb, args: call.args, result: { stored: true } }
+    } catch {
+      throw new OrcaHubError('runtime-error', 'set-credentials failed')
+    }
   }
 }

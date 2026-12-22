@@ -1,7 +1,7 @@
-import { type HubToolDeps, fail, requiredString } from './tools-shared.ts'
+import { type HubToolDeps, fail, requiredString, remoteOf, typedArg } from './tools-shared.ts'
 
 /**
- * W2147 B4: browser branch table (43 actions). Reads plain; the 32 writes drive
+ * W2147 B4: browser branch table (46 actions). Reads plain; the 35 writes drive
  * the Orca embedded browser — confirm strict gate (=== true) + ledger.
  */
 function browserCtx(args: Record<string, unknown>): { worktreeSel?: string; pageId?: string; expectUrl?: string } {
@@ -334,9 +334,174 @@ export async function browserSwitch(action: string, args: Record<string, unknown
     }
     case 'browser-identity-get':
       return { ok: true, action, data: await deps.hub.browserIdentityGet() }
+    case 'clipboard-read': {
+      if (args.confirm !== true) return fail('invalid-argument', 'clipboard read reads the local clipboard (sensitive read) — pass confirm:true to proceed')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.clipboardRead({ worktree, ...remoteOf(args) }) }
+    }
+    case 'storage-local-get': {
+      if (args.confirm !== true) return fail('invalid-argument', 'storage local get reads a localStorage value (sensitive credential read) — pass confirm:true to proceed')
+      const key = requiredString(args, 'key')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.storageLocalGet({ key, worktree, ...remoteOf(args) }) }
+    }
+    case 'storage-session-get': {
+      if (args.confirm !== true) return fail('invalid-argument', 'storage session get reads a sessionStorage value (sensitive credential read) — pass confirm:true to proceed')
+      const key = requiredString(args, 'key')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.storageSessionGet({ key, worktree, ...remoteOf(args) }) }
+    }
+    case 'storage-session-set': {
+      if (args.confirm !== true) return fail('invalid-argument', 'storage session set writes a sessionStorage value (credential write) — pass confirm:true to proceed')
+      const key = requiredString(args, 'key')
+      const value = requiredString(args, 'value')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.storageSessionSet({ key, value, worktree, ...remoteOf(args) }) }
+    }
+    case 'storage-local-set': {
+      if (args.confirm !== true) return fail('invalid-argument', 'storage local set writes a localStorage value (credential write) — pass confirm:true to proceed')
+      const key = requiredString(args, 'key')
+      const value = requiredString(args, 'value')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.storageLocalSet({ key, value, worktree, ...remoteOf(args) }) }
+    }
+    case 'storage-local-clear': {
+      if (args.confirm !== true) return fail('invalid-argument', 'storage local clear wipes all localStorage for the page (destructive credential write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'storage-local-clear is destructive: pass confirmDestructive:true as well (second confirmation)')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.storageLocalClear({ worktree, ...remoteOf(args) }) }
+    }
+    case 'storage-session-clear': {
+      if (args.confirm !== true) return fail('invalid-argument', 'storage session clear wipes all sessionStorage for the page (destructive credential write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'storage-session-clear is destructive: pass confirmDestructive:true as well (second confirmation)')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.storageSessionClear({ worktree, ...remoteOf(args) }) }
+    }
+    case 'cookie-get': {
+      if (args.confirm !== true) return fail('invalid-argument', 'cookie get reads browser cookies (sensitive credential read) — pass confirm:true to proceed')
+      const url = typedArg<string>(args, 'url', 'string', action)
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.cookieGet({ url, worktree, ...remoteOf(args) }) }
+    }
+    case 'cookie-set': {
+      if (args.confirm !== true) return fail('invalid-argument', 'cookie set writes a browser cookie (credential write) — pass confirm:true to proceed')
+      const name = requiredString(args, 'name')
+      const value = requiredString(args, 'value')
+      const domain = typedArg<string>(args, 'domain', 'string', action)
+      const path = typedArg<string>(args, 'path', 'string', action)
+      const secure = typedArg<boolean>(args, 'secure', 'boolean', action)
+      const httpOnly = typedArg<boolean>(args, 'httpOnly', 'boolean', action)
+      const sameSite = typedArg<string>(args, 'sameSite', 'string', action)
+      if (args.expires !== undefined && typeof args.expires !== 'number') return fail('invalid-argument', 'cookie-set expires must be a number')
+      const expires = typeof args.expires === 'number' ? args.expires : undefined
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.cookieSet({ name, value, domain, path, secure, httpOnly, sameSite, expires, worktree, ...remoteOf(args) }) }
+    }
+    case 'cookie-delete': {
+      if (args.confirm !== true) return fail('invalid-argument', 'cookie delete removes a browser cookie (destructive credential write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'cookie-delete is destructive: pass confirmDestructive:true as well (second confirmation)')
+      const name = requiredString(args, 'name')
+      const domain = typedArg<string>(args, 'domain', 'string', action)
+      const url = typedArg<string>(args, 'url', 'string', action)
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.cookieDelete({ name, domain, url, worktree, ...remoteOf(args) }) }
+    }
+    case 'cookie-import': {
+      if (args.confirm !== true) return fail('invalid-argument', 'cookie import imports site cookies from another browser into an Orca profile (credential write; the owner approves on the browser page) — pass confirm:true to proceed')
+      const from = requiredString(args, 'from')
+      const domainValue = args.domain
+      if (domainValue === undefined) return fail('invalid-argument', 'cookie-import requires at least one --domain')
+      if (typeof domainValue !== 'string' && !Array.isArray(domainValue)) return fail('invalid-argument', 'cookie-import domain must be a string or an array of strings')
+      const browserProfile = typedArg<string>(args, 'browserProfile', 'string', action)
+      const page = typedArg<string>(args, 'page', 'string', action)
+      const profile = typedArg<string>(args, 'profile', 'string', action)
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.cookieImport({ from, domain: domainValue as string | string[], browserProfile, page, profile, worktree, ...remoteOf(args) }) }
+    }
+    case 'cookie-refresh': {
+      if (args.confirm !== true) return fail('invalid-argument', 'cookie refresh refreshes imported login cookies (credential write) — pass confirm:true to proceed')
+      const page = typedArg<string>(args, 'page', 'string', action)
+      const profile = typedArg<string>(args, 'profile', 'string', action)
+      const includeChanged = typedArg<boolean>(args, 'includeChanged', 'boolean', action)
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.cookieRefresh({ page, profile, includeChanged, worktree, ...remoteOf(args) }) }
+    }
     case 'browser-identity-set': {
       if (args.confirm !== true) return fail('invalid-argument', 'browser identity set changes which browser the Orca host renders pages with (write) — pass confirm:true to proceed')
       return { ok: true, action, data: await deps.hub.browserIdentitySet({ mode: requiredString(args, 'mode'), reset: args.reset === true }) }
+    }
+    case 'intercept-enable': {
+      if (args.confirm !== true) return fail('invalid-argument', 'intercept enable pauses matching browser requests (network interception write) — pass confirm:true to proceed')
+      const patterns = typedArg<string>(args, 'patterns', 'string', action)
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.interceptEnable({ patterns, worktree, ...remoteOf(args) }) }
+    }
+    case 'intercept-disable': {
+      if (args.confirm !== true) return fail('invalid-argument', 'intercept disable releases paused browser requests (may trigger held side effects) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'intercept-disable is destructive: pass confirmDestructive:true as well (second confirmation)')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.interceptDisable({ worktree, ...remoteOf(args) }) }
+    }
+    case 'intercept-list': {
+      if (args.confirm !== true) return fail('invalid-argument', 'intercept list lists held browser requests (sensitive read — may contain auth headers) — pass confirm:true to proceed')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.interceptList({ worktree, ...remoteOf(args) }) }
+    }
+    case 'network': {
+      if (args.confirm !== true) return fail('invalid-argument', 'network reads captured browser network requests (sensitive read — may contain auth headers) — pass confirm:true to proceed')
+      const limit = args.limit
+      if (limit !== undefined && (typeof limit !== 'number' || !Number.isInteger(limit) || limit <= 0)) return fail('invalid-argument', 'network limit must be a positive integer')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.network({ limit: limit as number | undefined, worktree, ...remoteOf(args) }) }
+    }
+    case 'set-headers': {
+      if (args.confirm !== true) return fail('invalid-argument', 'set headers sets extra HTTP headers for the browser (credential-adjacent write) — pass confirm:true to proceed')
+      const headers = requiredString(args, 'headers')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.setHeaders({ headers, worktree, ...remoteOf(args) }) }
+    }
+    case 'set-credentials': {
+      if (args.confirm !== true) return fail('invalid-argument', 'set credentials affects browser page login (credential write) - pass confirm:true to proceed')
+      const user = requiredString(args, 'user')
+      const pass = requiredString(args, 'pass')
+      const worktree = typedArg<string>(args, 'worktree', 'string', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.setCredentials({ user, pass, worktree, ...remoteOf(args) }) }
     }
     default:
       return undefined

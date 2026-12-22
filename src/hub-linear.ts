@@ -3,11 +3,15 @@ import type { HubExternalEvent } from './hub-core.ts'
 import type { OrcaAdapterLinear } from './orca-adapter.ts'
 
 /**
- * W2129 B3: Linear integration (33 actions; linear connect skipped — it reads a
- * key file from stdin, which is a credential path and stays with the user).
+ * W2129 B3: Linear integration (34 actions; connect reads its key from stdin).
  * Reads are plain; writes are confirm-gated at the tools layer and ledgered here.
  */
 export class OrcaHubLinear extends OrcaHubP1 {
+  async linearConnect(input: { key: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = input.environment === undefined ? {} : { environment: input.environment }
+    return this.mutating('linear-connected', ledgerInput, () => this.adapter.linearConnect(input))
+  }
+
   async linearIssue(input: { issueId?: string; current?: boolean; comments?: boolean; children?: boolean; depth?: number; attachments?: boolean; relations?: boolean; activity?: boolean; full?: boolean; workspace?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.linearIssue(input)).result
   }

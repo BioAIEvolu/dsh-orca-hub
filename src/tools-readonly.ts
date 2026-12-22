@@ -1,13 +1,48 @@
-import { type HubToolDeps, requiredString } from './tools-shared.ts'
+import { fail, type HubToolDeps, requiredString, typedArg } from './tools-shared.ts'
 import { remoteOf } from './tools-shared.ts'
 
 /**
  * W2145 B3: read-only branch table (15 actions). Pure reads — no confirm, no ledger.
+ * W2511 T3C: account-add, account-rm, and account-select are confirmed-write exceptions in this family module.
  */
 export async function readonlySwitch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
+    case 'account-add':
+      if (args.confirm !== true) return fail('invalid-argument', 'account add starts an Orca agent account sign-in (credential write) — pass confirm:true to proceed')
+      return { ok: true, action, data: await deps.hub.accountAdd({
+        agent: args.agent as string | undefined,
+        label: args.label as string | undefined,
+        integration: args.integration as string | undefined,
+        method: args.method as string | undefined,
+        answer: args.answer as string | string[] | undefined,
+      }) }
+    case 'account-rm':
+      if (args.confirm !== true) return fail('invalid-argument', 'account rm removes an Orca agent account (destructive credential write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'account-rm is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.accountRm({
+        agent: args.agent as string,
+        account: args.account as string,
+      }) }
+    case 'account-select':
+      if (args.confirm !== true) return fail('invalid-argument', 'account select switches the active Orca agent account (changes the identity of later calls) — pass confirm:true to proceed')
+      return { ok: true, action, data: await deps.hub.accountSelect({
+        agent: args.agent as string,
+        account: args.account as string,
+      }) }
     case 'account-list':
       return { ok: true, action, data: await deps.hub.accountList({ agent: typeof args.agent === 'string' ? args.agent : undefined }) }
+    case 'auth-login':
+      if (args.confirm !== true) return fail('invalid-argument', 'auth login signs this Orca host in to the Orca account (prints a sign-in link and code) — pass confirm:true to proceed')
+      { const org = typedArg<string>(args, 'org', 'string', action), useSwitch = typedArg<boolean>(args, 'switch', 'boolean', action)
+        typedArg<string>(args, 'pairingCode', 'string', action)
+        typedArg<string>(args, 'environment', 'string', action)
+        return { ok: true, action, data: await deps.hub.authLogin({ org, switch: useSwitch, ...remoteOf(args) }) } }
+    case 'auth-logout':
+      if (args.confirm !== true) return fail('invalid-argument', 'auth logout signs this Orca host out of the Orca account (destructive auth write) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'auth-logout is destructive: pass confirmDestructive:true as well (second confirmation)')
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.authLogout({ ...remoteOf(args) }) }
     case 'auth-status':
       return { ok: true, action, data: await deps.hub.authStatus() }
     case 'artifacts-list':
@@ -153,6 +188,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
     }) }
   case 'plugin-list':
     return { ok: true, action, data: await deps.hub.pluginList(remoteOf(args)) }
+  case 'plugin-logs':
+    if (args.confirm !== true) return fail('invalid-argument', 'plugin logs reads a plugin\'s recent log lines (sensitive read — may contain secrets) — pass confirm:true to proceed')
+    { const plugin = requiredString(args, 'plugin')
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.pluginLogs({ plugin, ...remoteOf(args) }) } }
   case 'plugin-inspect':
     return { ok: true, action, data: await deps.hub.pluginInspect({ path: requiredString(args, 'path') }) }
   case 'plugin-validate':
@@ -166,6 +207,16 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
     return { ok: true, action, data: await deps.hub.pluginReleaseEntry({ dir: requiredString(args, 'dir') }) }
   case 'speech-openai-key-status':
     return { ok: true, action, data: await deps.hub.speechOpenaiKeyStatus(remoteOf(args)) }
+  case 'speech-openai-key-set':
+    if (args.confirm !== true) return fail('invalid-argument', 'speech openai-key set stores the OpenAI key for cloud voice dictation (credential write, key via stdin) — pass confirm:true to proceed')
+    { const key = requiredString(args, 'key')
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.speechOpenaiKeySet({ key, ...remoteOf(args) }) } }
+  case 'speech-openai-key-clear':
+    if (args.confirm !== true) return fail('invalid-argument', 'speech openai-key clear removes the stored OpenAI dictation key (destructive credential write) — pass confirm:true to proceed')
+    if (args.confirmDestructive !== true) return fail('invalid-argument', 'speech-openai-key-clear is destructive: pass confirmDestructive:true as well (second confirmation)')
+    return { ok: true, action, data: await deps.hub.speechOpenaiKeyClear({ ...remoteOf(args) }) }
   case 'bot-import-sources':
     return { ok: true, action, data: await deps.hub.botImportSources(remoteOf(args)) }
   case 'bot-import-read':

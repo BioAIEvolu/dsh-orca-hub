@@ -49,6 +49,26 @@ export class OrcaHubGoogle extends OrcaHubJira {
     return (await this.adapter.googleStatus(input)).result
   }
 
+  async googleConnect(input: { services?: string; account?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = { ...input }
+    return this.mutating('google-connected', ledgerInput, () => this.adapter.googleConnect(input))
+  }
+
+  async googleDisconnect(input: { account?: string; revoke?: boolean }): Promise<Record<string, unknown>> {
+    const ledgerInput = { ...input }
+    return this.mutating('google-disconnected', ledgerInput, () => this.adapter.googleDisconnect(input))
+  }
+
+  async googleClientExport(input: { out: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {}
+    return this.mutating('google-client-exported', ledgerInput, () => this.adapter.googleClientExport(input))
+  }
+
+  async googleClientImport(input: { file: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {}
+    return this.mutating('google-client-imported', ledgerInput, () => this.adapter.googleClientImport(input))
+  }
+
   async calendarList(input: { from?: string; to?: string; calendarId?: string; pageToken?: string; calendars?: boolean; account?: string }): Promise<Record<string, unknown>> {
     return (await this.adapter.calendarList(input)).result
   }

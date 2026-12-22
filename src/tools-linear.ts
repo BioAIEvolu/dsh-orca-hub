@@ -1,12 +1,18 @@
-import { type HubToolDeps, fail, requiredString, typedArg } from './tools-shared.ts'
+import { type HubToolDeps, fail, remoteOf, requiredString, typedArg } from './tools-shared.ts'
 
 /**
- * W2129 B3: Linear branch table (33 actions; connect skipped — credentials).
+ * W2129 B3: Linear branch table (34 actions; connect receives its key via stdin).
  * Reads return plain receipts; every write refuses without a strict
  * confirm === true (no truthy aliases) and is ledgered by the hub.
  */
 export async function linearSwitch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
+        case 'linear-connect':
+          if (args.confirm !== true) return fail('invalid-argument', 'linear connect stores a Linear API key on this Orca host (credential write, key via stdin) — pass confirm:true to proceed')
+          { const key = requiredString(args, 'key')
+            typedArg<string>(args, 'pairingCode', 'string', action)
+            typedArg<string>(args, 'environment', 'string', action)
+            return { ok: true, action, data: await deps.hub.linearConnect({ key, ...remoteOf(args) }) } }
         case 'linear-issue':
           return { ok: true, action, data: await deps.hub.linearIssue({
             issueId: typeof args.issueId === 'string' ? args.issueId : undefined,
