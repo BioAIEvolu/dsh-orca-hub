@@ -530,6 +530,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'bot-tools-rm': { name: 'notion', bot: 'assistant', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true, confirmDestructive: true },
   'claude-teams': { claudeArgs: ['--help'], confirm: true },
   eval: { expression: 'document.title', worktree: 'name:wt', expectUrl: 'https://example.com/', page: 'page-1', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
+  exec: { command: 'get text @e3', worktree: 'name:wt', page: 'page-1', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'bot-create': { name: 'Triage helper', purpose: 'Routes incoming support requests.', on: 'production', template: 'custom-template', agent: 'codex', model: 'gpt-5.6', effort: 'high', watches: 'new support requests', does: 'routes each request', reports: 'daily queue summary', worktree: ['current', 'name:isolated'] },
   'bot-post': { text: 'Owner update', bot: 'assistant', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-reply': { text: 'Thread update', note: ['src/a.ts:1:first note', 'src/b.ts:2:second note'], file: ['C:/a.pdf', 'C:/b.pdf'], choice: ['Approve', 'Reject'], react: '👍', cardFile: 'C:/card.json', leaveThread: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
@@ -1863,7 +1864,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 431, 'HUB_ACTIONS.length must be 431 after W2549 T3D eval, got ' + actions.size)
+  assert.equal(actions.size, 432, 'HUB_ACTIONS.length must be 432 after W2549 T3D exec, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3694,7 +3695,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 2015, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D eval)')
+  assert.equal(totalPairs, 2021, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D exec)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -13826,5 +13827,95 @@ test('W2549 T3D: eval records done/planned and failed/planned rows without pairi
   const failureHub = createOrcaHub({ spawn: failure.spawn, statePath: null, onLedger: (entry) => failureEntries.push(entry) })
   await assert.rejects(() => failureHub.pageEval(hubInput))
   assert.deepEqual(failureHub.ledger({ kind: 'page-evaluated' }).map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureEntries.map((entry) => summarizeInput(entry.input)), [expectedInput])
+})
+
+test('W2549 T3D: exec builds exact local and remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const local = await adapter.execBrowser({ command: 'get text @e3' })
+  assert.deepEqual(local.args, ['exec', '--command', 'get text @e3', '--json'])
+  const remote = await adapter.execBrowser({
+    command: 'get text @e3', worktree: 'name:wt', page: 'page-1',
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(remote.args, [
+    'exec', '--command', 'get text @e3', '--worktree', 'name:wt', '--page', 'page-1',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.equal(local.result.dryRun, true)
+  assert.equal(remote.result.dryRun, true)
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: exec requires confirmation before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'exec', command: '', confirm: false }) as {
+    ok: boolean; error: { code: string; message: string }
+  }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'exec runs an arbitrary agent-browser command against the active browser tab (bypasses the action whitelist) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: exec rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const base = { action: 'exec', confirm: true, command: 'get text @e3' }
+  const invalid: Array<Record<string, unknown>> = [
+    { command: undefined }, { command: '' }, { command: '   ' }, { command: 42 },
+    { worktree: '' }, { worktree: ' ' }, { worktree: 42 }, { worktree: ['name:wt'] },
+    { page: '' }, { page: ' ' }, { page: false }, { page: ['page-1'] },
+    { pairingCode: '' }, { pairingCode: 7 }, { environment: ' ' }, { environment: false },
+  ]
+  for (const patch of invalid) {
+    const receipt = await handler({ ...base, ...patch }) as { ok: boolean; error?: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(patch))
+    assert.equal(receipt.error?.code, 'invalid-argument', JSON.stringify(patch))
+  }
+  await assert.rejects(
+    () => createOrcaAdapter({ spawn }).execBrowser({ command: undefined as unknown as string }),
+    (error: unknown) => (error as { code?: string }).code === 'invalid-argument',
+  )
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: exec records done/planned and failed/planned rows without pairingCode', async () => {
+  const hubInput = {
+    command: 'get text @e3', worktree: 'name:wt', page: 'page-1',
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  }
+  const summarizeInput = (input: unknown) => {
+    const ledgerInput = input && typeof input === 'object' ? input as Record<string, unknown> : {}
+    return {
+      keys: Object.keys(ledgerInput).sort(),
+      command: ledgerInput.command,
+      worktree: ledgerInput.worktree,
+      page: ledgerInput.page,
+      environment: ledgerInput.environment,
+      pairingCodeIncluded: Object.hasOwn(ledgerInput, 'pairingCode'),
+    }
+  }
+  const expectedInput = {
+    keys: ['command', 'environment', 'page', 'worktree'],
+    command: 'get text @e3', worktree: 'name:wt', page: 'page-1', environment: 'env1',
+    pairingCodeIncluded: false,
+  }
+  const success = recordingSpawn([ok({ output: 'Example' })])
+  const successEntries: Array<Record<string, unknown>> = []
+  const successHub = createOrcaHub({ spawn: success.spawn, statePath: null, onLedger: (entry) => successEntries.push(entry) })
+  await successHub.pageExec(hubInput)
+  assert.deepEqual(successHub.ledger({ kind: 'browser-command-executed' }).map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successEntries.map((entry) => summarizeInput(entry.input)), [expectedInput, expectedInput])
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'exec_failed', message: 'browser command failed' } }), stderr: '',
+  }])
+  const failureEntries: Array<Record<string, unknown>> = []
+  const failureHub = createOrcaHub({ spawn: failure.spawn, statePath: null, onLedger: (entry) => failureEntries.push(entry) })
+  await assert.rejects(() => failureHub.pageExec(hubInput))
+  assert.deepEqual(failureHub.ledger({ kind: 'browser-command-executed' }).map((row) => row.phase), ['failed', 'planned'])
   assert.deepEqual(failureEntries.map((entry) => summarizeInput(entry.input)), [expectedInput])
 })

@@ -98,6 +98,17 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.pageEval(input) }
     }
+    case 'exec': {
+      if (args.confirm !== true) return fail('invalid-argument', 'exec runs an arbitrary agent-browser command against the active browser tab (bypasses the action whitelist) — pass confirm:true to proceed')
+      const input = {
+        command: requiredString(args, 'command'),
+        worktree: typedArg<string>(args, 'worktree', 'string', action),
+        page: typedArg<string>(args, 'page', 'string', action),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.pageExec(input) }
+    }
     default:
       return undefined
   }

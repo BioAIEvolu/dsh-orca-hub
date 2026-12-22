@@ -451,4 +451,5 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'bot-tools-rm': ['bot', 'confirm', 'confirmDestructive', 'environment', 'name', 'pairingCode'],
   'claude-teams': ['claudeArgs', 'confirm'],
   'eval': ['confirm', 'environment', 'expectUrl', 'expression', 'page', 'pairingCode', 'worktree'],
+  'exec': ['command', 'confirm', 'environment', 'page', 'pairingCode', 'worktree'],
 }

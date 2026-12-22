@@ -107,6 +107,14 @@ export interface EvalPageInput {
   environment?: string
 }
 
+export interface ExecBrowserInput {
+  command: string
+  worktree?: string
+  page?: string
+  pairingCode?: string
+  environment?: string
+}
+
 /** W2549 T3D: non-plugin T3D adapter methods (18 actions). */
 export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
   async automationsCreate(input: AutomationsCreateInput): Promise<OrcaCall> {
@@ -425,5 +433,25 @@ export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
     if (input.page !== undefined) flags.push('--page', input.page)
     flags.push(...this.remoteTargetFlags(input))
     return this.call('eval', flags)
+  }
+
+  async execBrowser(input: ExecBrowserInput): Promise<OrcaCall> {
+    for (const [key, value] of Object.entries({
+      command: input.command,
+      worktree: input.worktree,
+      page: input.page,
+      pairingCode: input.pairingCode,
+      environment: input.environment,
+    })) {
+      if ((key === 'command' || value !== undefined) && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'exec ' + key + ' must be a non-empty string')
+      }
+    }
+
+    const flags: string[] = ['--command', input.command]
+    if (input.worktree !== undefined) flags.push('--worktree', input.worktree)
+    if (input.page !== undefined) flags.push('--page', input.page)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('exec', flags)
   }
 }
