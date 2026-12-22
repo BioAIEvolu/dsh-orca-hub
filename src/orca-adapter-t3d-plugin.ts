@@ -4,7 +4,7 @@ import { OrcaHubError } from './errors.ts'
 import { resolveOrcaBinary } from './orca-adapter-core.ts'
 import type { OrcaCall } from './orca-adapter-core.ts'
 
-/** W2549 T3D: plugin-family adapter methods (24 actions); split for the 800-line budget. */
+/** W2549 T3D: plugin-family adapter methods (18 actions); split for the 800-line budget. */
 export interface PluginCatalogAddInput {
   source: string
   ref?: string

@@ -3,7 +3,7 @@ import type { AutomationsCancelRunInput, AutomationsCreateInput, AutomationsEdit
 import type { PluginCatalogAddInput, PluginCatalogRmInput, PluginCheckInput, PluginDevEmitInput, PluginDevHookInput, PluginDevLoadInput, PluginDevReloadInput, PluginDevRequestInput, PluginDevUnloadInput, PluginDevWatchInput, PluginDisableInput, PluginEnableInput, PluginInstallInput, PluginSystemOnInput, PluginTestInput, PluginUninstallInput, PluginUpdateInput } from './orca-adapter-t3d-plugin.ts'
 import type { PluginSystemOffInput } from './orca-adapter-t3d-plugin.ts'
 
-/** W2549 T3D: hub methods for the 42 T3D actions. */
+/** W2549 T3D: hub methods for the 31 T3D actions. */
 export class OrcaHubT3d extends OrcaHubComputer {
   async skillsInstall(input: SkillsInstallInput): Promise<Record<string, unknown>> {
     const ledgerInput = Object.fromEntries(Object.entries(input).filter(([key, value]) => key !== 'pairingCode' && value !== undefined))
