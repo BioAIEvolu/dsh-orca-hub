@@ -379,6 +379,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'environment-update': ['confirm', 'environment', 'force', 'yes'],
   'environment-recover': ['acceptChangedState', 'confirm', 'environment', 'yes'],
   'profile-state-exports': ['profileId'],
+  'profile-state-rollback': ['backup', 'confirm', 'confirmDestructive', 'currentJson', 'currentSqlite', 'latestJson', 'profileId', 'repair', 'revision'],
   'vm-env-doctor': ['path'],
   'tab-profile-list': ['environment', 'pairingCode'],
   'tab-profile-show': ['environment', 'page', 'pairingCode', 'worktree'],

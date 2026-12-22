@@ -437,6 +437,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'environment-update': { environment: 'runtime-east', force: true, yes: true, confirm: true },
   'environment-recover': { environment: 'runtime-east', acceptChangedState: true, yes: true, confirm: true },
   'profile-state-exports': {},
+  'profile-state-rollback': { repair: true, confirm: true, confirmDestructive: true },
   'return-pending': { runId: 'run_1' },
   'vm-env-doctor': {},
   'tab-profile-list': {},
@@ -1823,7 +1824,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 418, 'HUB_ACTIONS.length must be 418 after W2524 T3B computer-permissions, got ' + actions.size)
+  assert.equal(actions.size, 419, 'HUB_ACTIONS.length must be 419 after W2524 T3B profile-state-rollback, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2861,6 +2862,11 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'mcp-list', pairingCode: 'orca://pair?example' },
   { action: 'vm-recipe-doctor', recipeId: 'r1', repoPath: 'C:/repo' },
   { action: 'profile-state-exports', profileId: 'p1' },
+  { action: 'profile-state-rollback', backup: 'backup-1', profileId: 'p1', confirm: true, confirmDestructive: true },
+  { action: 'profile-state-rollback', revision: 'rev-2', confirm: true, confirmDestructive: true },
+  { action: 'profile-state-rollback', currentJson: true, confirm: true, confirmDestructive: true },
+  { action: 'profile-state-rollback', currentSqlite: true, confirm: true, confirmDestructive: true },
+  { action: 'profile-state-rollback', latestJson: true, confirm: true, confirmDestructive: true },
 
   // W2283 Batch 1：编排参数补齐的新键样本（worker-start --item/--on/--retry-of、task-update --note、send 五键）
   { action: 'worker-start', agent: 'codex', spec: 's', item: 5 },
@@ -2900,10 +2906,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 391/391（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 391。
+test('W2169 建议2：参数键覆盖 397/397（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 397。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 391, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 397, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2920,8 +2926,8 @@ test('W2169 建议2：参数键覆盖 391/391（除 action；算法=运行时样
   }
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
-  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 391 → 本测试红。
-  assert.equal(covered.size, 391, 'covered ' + covered.size + '/391 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 397 → 本测试红。
+  assert.equal(covered.size, 397, 'covered ' + covered.size + '/397 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3583,7 +3589,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1884, 'total action-key pairs: ' + totalPairs + ' (measured after adding computer-permissions)')
+  assert.equal(totalPairs, 1893, 'total action-key pairs: ' + totalPairs + ' (measured after adding profile-state-rollback)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -12551,5 +12557,95 @@ test('W2524 T3B: computer-permissions records done/planned and failed/planned le
   const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'computer-permission-set' }) as {
     data: Array<{ phase: string }>
   }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2524 T3B: profile-state-rollback builds exact three-segment argv for each mode in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const samples: Array<{ input: Parameters<typeof adapter.profileStateRollback>[0]; argv: string[] }> = [
+    { input: { repair: true }, argv: ['profile', 'state', 'rollback', '--repair', '--json'] },
+    { input: { backup: 'backup-1', profileId: 'p1' }, argv: ['profile', 'state', 'rollback', '--backup', 'backup-1', '--profile-id', 'p1', '--json'] },
+    { input: { revision: 'rev-2' }, argv: ['profile', 'state', 'rollback', '--revision', 'rev-2', '--json'] },
+    { input: { currentJson: true }, argv: ['profile', 'state', 'rollback', '--current-json', '--json'] },
+    { input: { currentSqlite: true }, argv: ['profile', 'state', 'rollback', '--current-sqlite', '--json'] },
+    { input: { latestJson: true }, argv: ['profile', 'state', 'rollback', '--latest-json', '--json'] },
+  ]
+  for (const sample of samples) {
+    const result = await adapter.profileStateRollback(sample.input)
+    assert.deepEqual(result.args, sample.argv)
+    assert.deepEqual(result.result, { dryRun: true })
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: profile-state-rollback requires both confirmations before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const firstMessage = 'profile state rollback replaces profile state from a backup/revision or repair (destructive: archives and replaces state) — pass confirm:true to proceed'
+  const secondMessage = 'profile-state-rollback is destructive: pass confirmDestructive:true as well (second confirmation)'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'profile-state-rollback', backup: '', confirm, confirmDestructive: true }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, firstMessage)
+  }
+  for (const confirmDestructive of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'profile-state-rollback', backup: '', confirm: true, confirmDestructive }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, secondMessage)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: profile-state-rollback rejects invalid selectors and remote flags before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalid: Array<Record<string, unknown>> = [
+    {},
+    { repair: false },
+    { repair: true, backup: 'backup-1' },
+    { backup: '' },
+    { revision: '   ' },
+    { currentJson: 'true' },
+    { latestJson: true, profileId: '' },
+    { repair: true, environment: 'remote' },
+    { backup: 'backup-1', pairingCode: 'remote-selector' },
+    { revision: 'rev-1', worktree: 'name:wt' },
+  ]
+  for (const selector of invalid) {
+    const receipt = await handler({ action: 'profile-state-rollback', ...selector, confirm: true, confirmDestructive: true }) as { ok: boolean; error?: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(selector))
+    assert.equal(receipt.error?.code, 'invalid-argument', JSON.stringify(selector))
+  }
+  const adapter = createOrcaAdapter({ spawn })
+  for (const selector of [{}, { repair: false }, { repair: true, backup: 'backup-1' }, { backup: ' ' }, { currentJson: 1 }] as Array<Record<string, unknown>>) {
+    await assert.rejects(() => adapter.profileStateRollback(selector as never), { code: 'invalid-argument' })
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: profile-state-rollback records done/planned and failed/planned ledger rows', async () => {
+  const input = { action: 'profile-state-rollback', currentJson: true, profileId: 'p1', confirm: true, confirmDestructive: true }
+  const success = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { restored: true } }), stderr: '',
+  }])
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: success.spawn, statePath: null }) })
+  const successReceipt = await successHandler(input) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(success.calls[0]!.args.slice(1), [
+    'profile', 'state', 'rollback', '--current-json', '--profile-id', 'p1', '--json',
+  ])
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'profile-state-rolled-back' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'profile_state_rollback_failed', message: 'profile state rollback failed' } }), stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler(input) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'profile-state-rolled-back' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
 })

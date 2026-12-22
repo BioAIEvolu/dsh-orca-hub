@@ -243,6 +243,19 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       return { ok: true, action, data: await deps.hub.profileStateExports({
         profileId: typeof args.profileId === 'string' ? args.profileId : undefined,
       }) }
+    case 'profile-state-rollback':
+      if (args.confirm !== true) return fail('invalid-argument', 'profile state rollback replaces profile state from a backup/revision or repair (destructive: archives and replaces state) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'profile-state-rollback is destructive: pass confirmDestructive:true as well (second confirmation)')
+      { const repair = typedArg<boolean>(args, 'repair', 'boolean', action)
+        const backup = typedArg<string>(args, 'backup', 'string', action)
+        const revision = typedArg<string>(args, 'revision', 'string', action)
+        const currentJson = typedArg<boolean>(args, 'currentJson', 'boolean', action)
+        const currentSqlite = typedArg<boolean>(args, 'currentSqlite', 'boolean', action)
+        const latestJson = typedArg<boolean>(args, 'latestJson', 'boolean', action)
+        const profileId = typedArg<string>(args, 'profileId', 'string', action)
+        const selectedModes = Number(repair === true) + Number(backup !== undefined) + Number(revision !== undefined) + Number(currentJson === true) + Number(currentSqlite === true) + Number(latestJson === true)
+        if (selectedModes !== 1) return fail('invalid-argument', 'profile-state-rollback requires exactly one mode: repair, backup, revision, currentJson, currentSqlite, or latestJson')
+        return { ok: true, action, data: await deps.hub.profileStateRollback({ repair, backup, revision, currentJson, currentSqlite, latestJson, profileId }) } }
   // W2335 B2 T1 余量（19 条外部/GUI 只读）
   case 'vm-env-doctor':
     return { ok: true, action, data: await deps.hub.vmEnvDoctor({ path: typeof args.path === 'string' ? args.path : undefined }) }

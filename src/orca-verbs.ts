@@ -392,6 +392,7 @@ export const ORCA_VERBS = {
   'environment-list': { group: 'environment', verb: 'list' },
   'environment-show': { group: 'environment', verb: 'show' },
   'profile-state-exports': { group: 'profile', verb: 'state' },
+  'profile-state-rollback': { group: 'profile', verb: 'state' },
   // W2335 B2 T1 余量（19 条外部/GUI 只读）。W2372 修正：多词命令按 B1 口径拆写——
   // 三段命令（vm env doctor / tab profile show / workspace cleanup preview / plugin catalog list /
   // speech openai-key status / bot import sources / bot import read / bot google-setup show）动词表

@@ -212,6 +212,19 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
   async profileStateExports(input: { profileId?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.profileStateExports(input)).result
   }
+
+  async profileStateRollback(input: { repair?: boolean; backup?: string; revision?: string; currentJson?: boolean; currentSqlite?: boolean; latestJson?: boolean; profileId?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.repair === true ? { repair: true } : {}),
+      ...(input.backup === undefined ? {} : { backup: input.backup }),
+      ...(input.revision === undefined ? {} : { revision: input.revision }),
+      ...(input.currentJson === true ? { currentJson: true } : {}),
+      ...(input.currentSqlite === true ? { currentSqlite: true } : {}),
+      ...(input.latestJson === true ? { latestJson: true } : {}),
+      ...(input.profileId === undefined ? {} : { profileId: input.profileId }),
+    }
+    return this.mutating('profile-state-rolled-back', ledgerInput, () => this.adapter.profileStateRollback(input))
+  }
   // W2335 B2 T1 余量（19 条外部/GUI 只读）
 
   async vmEnvDoctor(input: { path?: string } = {}): Promise<Record<string, unknown>> {

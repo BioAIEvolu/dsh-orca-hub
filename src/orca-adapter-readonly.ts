@@ -512,6 +512,20 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     if (input.profileId) flags.push('--profile-id', input.profileId)
     return this.call('profile-state-exports', flags)
   }
+  async profileStateRollback(input: { repair?: boolean; backup?: string; revision?: string; currentJson?: boolean; currentSqlite?: boolean; latestJson?: boolean; profileId?: string }): Promise<OrcaCall> {
+    const booleans = [['repair', input.repair], ['currentJson', input.currentJson], ['currentSqlite', input.currentSqlite], ['latestJson', input.latestJson]] as const
+    for (const [name, value] of booleans) if (value !== undefined && typeof value !== 'boolean') throw new OrcaHubError('invalid-argument', `profile-state-rollback ${name} must be a boolean`)
+    const strings = [['backup', input.backup], ['revision', input.revision], ['profileId', input.profileId]] as const
+    for (const [name, value] of strings) if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) throw new OrcaHubError('invalid-argument', `profile-state-rollback ${name} must be a non-empty string`)
+    const selectedModes = Number(input.repair === true) + Number(input.backup !== undefined) + Number(input.revision !== undefined) + Number(input.currentJson === true) + Number(input.currentSqlite === true) + Number(input.latestJson === true)
+    if (selectedModes !== 1) throw new OrcaHubError('invalid-argument', 'profile-state-rollback requires exactly one mode: repair, backup, revision, currentJson, currentSqlite, or latestJson')
+    const flags: string[] = ['rollback']
+    for (const [selected, flag] of [[input.repair === true, '--repair'], [input.currentJson === true, '--current-json'], [input.currentSqlite === true, '--current-sqlite'], [input.latestJson === true, '--latest-json']] as const) if (selected) flags.push(flag)
+    if (input.backup !== undefined) flags.push('--backup', input.backup)
+    if (input.revision !== undefined) flags.push('--revision', input.revision)
+    if (input.profileId !== undefined) flags.push('--profile-id', input.profileId)
+    return this.call('profile-state-rollback', flags)
+  }
   // W2335 B2 T1 余量（19 条外部/GUI 只读）。W2372：两段命令的 flags 不带子命令词、
   // 三段命令的 flags 只带第三段（B1 口径）；plugin-release-entry 补必填 <dir> 位置参数、
   // reference-find 的 --worktree/--repo 二选一（help 明示 either-or）。。W2372：两段命令的 flags 不带子命令词、
