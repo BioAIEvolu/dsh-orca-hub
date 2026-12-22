@@ -21,6 +21,24 @@ export interface OrcaSpawnOutput {
 
 export type OrcaSpawn = (input: OrcaSpawnInput) => Promise<OrcaSpawnOutput>
 
+export interface OrcaServeInput {
+  port?: number
+  bind?: string
+  pairingAddress?: string
+  allowPublic?: boolean
+  refusePublic?: boolean
+  mobilePairing?: boolean
+  noPairing?: boolean
+  grantDesktopControl?: boolean
+  projectRoot?: string
+  recipeJson?: boolean
+  supervise?: boolean
+  force?: boolean
+  reclaimStaleLock?: boolean
+  dataRoot?: string
+  yes?: boolean
+}
+
 export interface OrcaAdapterOptions {
   /** W2401: min interval between cached-autoFrom liveness probes (terminal-list) on the
    * async ensure path (ensureSender/ensureSenderHandle). Sender verbs themselves validate
@@ -37,6 +55,8 @@ export interface OrcaAdapterOptions {
   binary?: string
   /** Test injection; production uses node:child_process.spawn with shell:false. */
   spawn?: OrcaSpawn
+  /** Test injection for long-running commands that detach after the spawn event. */
+  detachedSpawn?: typeof spawn
   env?: NodeJS.ProcessEnv
   /** Default sender terminal handle passed as --from to sender verbs. */
   from?: string

@@ -1,6 +1,7 @@
 import { OrcaHubEmulator } from './hub-emulator.ts'
 import { OrcaHubError } from './errors.ts'
 import type { HubExternalEvent } from './hub-core.ts'
+import type { OrcaServeInput } from './orca-adapter-core.ts'
 
 /** W2145 B3: read-only surface (15 actions) — plain reads, no ledger entries. */
 export class OrcaHubReadonly extends OrcaHubEmulator {
@@ -130,6 +131,11 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
 
   async serveServiceStatus(): Promise<Record<string, unknown>> {
     return (await this.adapter.serveServiceStatus()).result
+  }
+
+  async serve(input: OrcaServeInput = {}): Promise<Record<string, unknown>> {
+    const ledgerInput = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined))
+    return this.mutating('serve-started', ledgerInput, () => this.adapter.serve(input))
   }
 
   async environmentList(): Promise<Record<string, unknown>> {

@@ -360,6 +360,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'host-list': ['includeWsl'],
   'host-rm': ['confirm', 'confirmDestructive', 'host'],
   'host-name': ['confirm', 'environment', 'name', 'pairingCode'],
+  'serve': ['allowPublic', 'bind', 'confirm', 'dataRoot', 'environment', 'force', 'grantDesktopControl', 'mobilePairing', 'noPairing', 'pairingAddress', 'pairingCode', 'port', 'projectRoot', 'recipeJson', 'reclaimStaleLock', 'refusePublic', 'supervise', 'yes'],
   'serve-service-status': [],
   'environment-list': [],
   'environment-show': ['environment'],

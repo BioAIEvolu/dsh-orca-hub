@@ -381,6 +381,7 @@ export const ORCA_VERBS = {
   'host-list': { group: 'host', verb: 'list' },
   'host-rm': { group: 'host', verb: 'rm' },
   'host-name': { group: 'host', verb: 'name' },
+  serve: { group: null, direct: true },
   'serve-service-status': { group: 'serve', verb: 'service' },
   'environment-list': { group: 'environment', verb: 'list' },
   'environment-show': { group: 'environment', verb: 'show' },

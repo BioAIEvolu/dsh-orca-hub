@@ -135,6 +135,28 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       }) }
     case 'serve-service-status':
       return { ok: true, action, data: await deps.hub.serveServiceStatus() }
+    case 'serve':
+      if (args.confirm !== true) return fail('invalid-argument', 'serve starts a long-running Orca runtime server on this machine (new listening endpoint) — pass confirm:true to proceed')
+      if (args.pairingCode !== undefined || args.environment !== undefined) return fail('invalid-argument', 'serve is local and does not accept remote target selectors')
+      { const port = args.port as number | undefined
+        const bind = typedArg<string>(args, 'bind', 'string', action)
+        const pairingAddress = typedArg<string>(args, 'pairingAddress', 'string', action)
+        const allowPublic = typedArg<boolean>(args, 'allowPublic', 'boolean', action)
+        const refusePublic = typedArg<boolean>(args, 'refusePublic', 'boolean', action)
+        const mobilePairing = typedArg<boolean>(args, 'mobilePairing', 'boolean', action)
+        const noPairing = typedArg<boolean>(args, 'noPairing', 'boolean', action)
+        const grantDesktopControl = typedArg<boolean>(args, 'grantDesktopControl', 'boolean', action)
+        const projectRoot = typedArg<string>(args, 'projectRoot', 'string', action)
+        const recipeJson = typedArg<boolean>(args, 'recipeJson', 'boolean', action)
+        const supervise = typedArg<boolean>(args, 'supervise', 'boolean', action)
+        const force = typedArg<boolean>(args, 'force', 'boolean', action)
+        const reclaimStaleLock = typedArg<boolean>(args, 'reclaimStaleLock', 'boolean', action)
+        const dataRoot = typedArg<string>(args, 'dataRoot', 'string', action)
+        const yes = typedArg<boolean>(args, 'yes', 'boolean', action)
+        return { ok: true, action, data: await deps.hub.serve({
+          port, bind, pairingAddress, allowPublic, refusePublic, mobilePairing, noPairing, grantDesktopControl,
+          projectRoot, recipeJson, supervise, force, reclaimStaleLock, dataRoot, yes,
+        }) } }
     case 'environment-list':
       return { ok: true, action, data: await deps.hub.environmentList() }
     case 'environment-show':

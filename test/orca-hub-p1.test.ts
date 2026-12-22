@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { test } from 'node:test'
 import { createOrcaHub } from '../src/hub.ts'
 import { clampWorkerWait, OrcaHubCore } from '../src/hub-core.ts'
@@ -6,7 +7,7 @@ import { createOrcaHubHandler, ORCA_HUB_PARAMETERS, HUB_ACTIONS, ORCA_HUB_PARAME
 import { createReturnLedger } from '../src/return-ledger.ts'
 import { PER_ACTION_KEYS } from '../src/tools-action-keys.ts'
 import { buildActionKeys } from '../scripts/gen-action-keys.mjs'
-import { createOrcaAdapter, type OrcaSpawnInput, type OrcaSpawnOutput } from '../src/orca-adapter.ts'
+import { createOrcaAdapter, type OrcaAdapterOptions, type OrcaSpawnInput, type OrcaSpawnOutput } from '../src/orca-adapter.ts'
 import { OrcaAdapterCore } from '../src/orca-adapter-core.ts'
 
 const ok = (result: unknown) => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result }), stderr: '' })
@@ -81,6 +82,12 @@ const W2105_ACTIONS = [
 const MIN_ARGS: Record<string, Record<string, unknown>> = {
   // W2152 A2: the 22 pre-W2105 legacy actions — full coverage of HUB_ACTIONS.
   status: {},
+  // Generic behavior probes confirm this sample but inject a detached child so no server is launched.
+  serve: {
+    port: 4382, bind: '127.0.0.1', pairingAddress: 'orca.example.test', allowPublic: true, mobilePairing: true,
+    noPairing: true, grantDesktopControl: true, projectRoot: 'C:/projects/app', recipeJson: true, supervise: true,
+    force: true, reclaimStaleLock: true, dataRoot: 'C:/orca-data', yes: true, confirm: true,
+  },
   'run-create': { objective: 'o' },
   'run-show': { runId: 'run_x' },
   'run-list': {},
@@ -1810,7 +1817,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 411, 'HUB_ACTIONS.length must be 411 after W2524 T3B pair-revoke, got ' + actions.size)
+  assert.equal(actions.size, 412, 'HUB_ACTIONS.length must be 412 after W2524 T3B serve, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2682,13 +2689,22 @@ function universalSpawn() {
     }
     return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: UNIVERSAL_RESULT }), stderr: '' }
   }
-  return { spawn, calls }
+  const detachedSpawn = ((binary: string, args: string[]) => {
+    calls.push({ args: [binary, ...args] })
+    const child = new EventEmitter() as EventEmitter & { pid?: number; unref: () => void }
+    child.pid = 4321
+    child.unref = () => {}
+    queueMicrotask(() => child.emit('spawn'))
+    return child
+  }) as unknown as NonNullable<OrcaAdapterOptions['detachedSpawn']>
+  return { spawn, detachedSpawn, calls }
 }
 
 /** W2151 建议1：改过类型的键与互斥形态在 MIN_ARGS 里放不下的，用额外合规样本补覆盖
  * （每个样本本身也要过 schema 校验并走通 handler）。 */
 const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'pair', mobile: true, confirm: true },
+  { action: 'serve', refusePublic: true, confirm: true },
   { action: 'sheets-append', sheet: 'sheet-123', valuesFile: '-', confirm: true },
   { action: 'docs-append', doc: 'doc-123', bodyFile: '-', confirm: true },
   { action: 'docs-create', title: 'Launch notes', bodyFile: '-', confirm: true },
@@ -2876,10 +2892,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 379/379（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 379。
+test('W2169 建议2：参数键覆盖 391/391（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 391。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 379, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 391, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2896,16 +2912,16 @@ test('W2169 建议2：参数键覆盖 379/379（除 action；算法=运行时样
   }
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
-  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 379 → 本测试红。
-  assert.equal(covered.size, 379, 'covered ' + covered.size + '/379 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 391 → 本测试红。
+  assert.equal(covered.size, 391, 'covered ' + covered.size + '/391 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
   const loopStarted = Date.now()
   // W2428: vm-env-doctor uses the no-envelope path — the generic {ok,result} default would be refused.
   const doctorSpawn = (base: () => { spawn: (input: OrcaSpawnInput) => Promise<OrcaSpawnOutput>, calls: OrcaSpawnInput[] }) => base
-  const { spawn, calls } = universalSpawn()
-  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  const { spawn, detachedSpawn, calls } = universalSpawn()
+  const hub = createOrcaHub({ from: 'term_x', spawn, detachedSpawn, statePath: null })
   hub.returnLedger = createReturnLedger({ filePath: undefined })
   const handler = createOrcaHubHandler({ hub })
   // 负锚组：校验器必须真的查——类型错、未知键、数组项错、缺 required 全部要报
@@ -3390,10 +3406,10 @@ test('W2171 建议1（W2177 建议2 重写）：删键→命令行变 ＋ 改值
       const reduced: Record<string, unknown> = { ...fullArgs }
       delete reduced[key]
       const spawnA = universalSpawn()
-      const hA = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: spawnA.spawn, statePath: null }) })
+      const hA = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: spawnA.spawn, detachedSpawn: spawnA.detachedSpawn, statePath: null }) })
       const rA = await hA(fullArgs) as { ok: boolean }
       const spawnB = universalSpawn()
-      const hB = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: spawnB.spawn, statePath: null }) })
+      const hB = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: spawnB.spawn, detachedSpawn: spawnB.detachedSpawn, statePath: null }) })
       const rB = await hB(reduced) as { ok: boolean }
       checked++
       if (!rB.ok) {
@@ -3405,7 +3421,7 @@ test('W2171 建议1（W2177 建议2 重写）：删键→命令行变 ＋ 改值
         const probeVal = alt !== undefined && alt !== fullArgs[key] ? alt : mutateValue(fullArgs[key])
         const mutated: Record<string, unknown> = { ...fullArgs, [key]: probeVal }
         const spawnM = universalSpawn()
-        const hM = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: spawnM.spawn, statePath: null }) })
+        const hM = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: spawnM.spawn, detachedSpawn: spawnM.detachedSpawn, statePath: null }) })
         const rM = await hM(mutated) as { ok: boolean }
         const aM = spawnM.calls[0]?.args
         const aF = spawnA.calls[0]?.args
@@ -3559,7 +3575,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1845, 'total action-key pairs: ' + totalPairs + ' (measured after adding pair-revoke)')
+  assert.equal(totalPairs, 1863, 'total action-key pairs: ' + totalPairs + ' (measured after adding serve)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -3617,8 +3633,8 @@ test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必�
 
     'return-pending/runId': 'handler-local ledger run filter（W2333 方案 A；数据级过滤——consume-on-read 幂等由 message-return.test.ts 专测钉住）——非命令行键'
   }
-  const { spawn } = universalSpawn()
-  const hub = createOrcaHub({ from: 'term_x', spawn, statePath: null })
+  const { spawn, detachedSpawn } = universalSpawn()
+  const hub = createOrcaHub({ from: 'term_x', spawn, detachedSpawn, statePath: null })
   hub.returnLedger = createReturnLedger({ filePath: undefined })
   // W2333: seed one pending delivery for run_other so the return-pending/runId filter is observable
   hub.returnLedger.recordPending({ runtimeId: 'rt-O', runId: 'run_other', mailbox: null, deliveryId: 'd-o1', type: 'worker_done' })
@@ -3666,13 +3682,13 @@ test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必�
         for (const probeVal of candidates) {
           const sideA: Record<string, unknown> = { ...baseArgs, [key]: probeVal }
           const sA = universalSpawn()
-  const hubA = createOrcaHub({ from: 'term_x', spawn: sA.spawn, statePath: null })
+          const hubA = createOrcaHub({ from: 'term_x', spawn: sA.spawn, detachedSpawn: sA.detachedSpawn, statePath: null })
   hubA.returnLedger = createReturnLedger({ filePath: undefined })
   hubA.returnLedger.recordPending({ runtimeId: 'rt-P', runId: 'run_1', deliveryId: 'd-p1', type: 'worker_done' })
   hubA.returnLedger.recordPending({ runtimeId: 'rt-P', runId: 'run_other', deliveryId: 'd-o1', type: 'worker_done' })
   const hA = createOrcaHubHandler({ hub: hubA })
           const sB = universalSpawn()
-  const hubB = createOrcaHub({ from: 'term_x', spawn: sB.spawn, statePath: null })
+          const hubB = createOrcaHub({ from: 'term_x', spawn: sB.spawn, detachedSpawn: sB.detachedSpawn, statePath: null })
   hubB.returnLedger = createReturnLedger({ filePath: undefined })
   hubB.returnLedger.recordPending({ runtimeId: 'rt-P', runId: 'run_1', deliveryId: 'd-p1', type: 'worker_done' })
   hubB.returnLedger.recordPending({ runtimeId: 'rt-P', runId: 'run_other', deliveryId: 'd-o1', type: 'worker_done' })
@@ -11979,4 +11995,125 @@ test('W2524 T3B: pair-revoke records done/planned and failed/planned ledger rows
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
   assert.deepEqual(failureLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [ledgerInput])
   assert.ok(!JSON.stringify(failureLedgerEvents).includes(pairingCode))
+})
+
+function recordingDetachedSpawn(failMessage?: string) {
+  type DetachedOptions = { detached?: boolean; stdio?: unknown; windowsHide?: boolean; cwd?: string; env?: NodeJS.ProcessEnv }
+  const calls: Array<{ binary: string; args: string[]; options: DetachedOptions }> = []
+  const state = { unrefCalls: 0 }
+  const detachedSpawn = ((binary: string, args: string[], options: DetachedOptions) => {
+    calls.push({ binary, args: [...args], options })
+    const child = new EventEmitter() as EventEmitter & { pid?: number; unref: () => void }
+    child.pid = 4321
+    child.unref = () => { state.unrefCalls++ }
+    queueMicrotask(() => failMessage === undefined ? child.emit('spawn') : child.emit('error', new Error(failMessage)))
+    return child
+  }) as unknown as NonNullable<OrcaAdapterOptions['detachedSpawn']>
+  return { detachedSpawn, calls, state }
+}
+
+test('W2524 T3B: serve builds exact top-level argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const detached = recordingDetachedSpawn()
+  const adapter = createOrcaAdapter({ spawn, detachedSpawn: detached.detachedSpawn, dryRun: true })
+  const result = await adapter.serve({
+    port: 49321, bind: '0.0.0.0', pairingAddress: 'phone.example.test', allowPublic: true, mobilePairing: true,
+    noPairing: true, grantDesktopControl: true, projectRoot: 'C:/projects/app', recipeJson: true, supervise: true,
+    force: true, reclaimStaleLock: true, dataRoot: 'C:/orca-data', yes: true,
+  })
+  assert.equal(result.verb, 'serve')
+  assert.deepEqual(result.args, [
+    'serve', '--port', '49321', '--bind', '0.0.0.0', '--pairing-address', 'phone.example.test', '--allow-public',
+    '--mobile-pairing', '--no-pairing', '--grant-desktop-control', '--project-root', 'C:/projects/app', '--recipe-json',
+    '--supervise', '--force', '--reclaim-stale-lock', '--data-root', 'C:/orca-data', '--yes', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.deepEqual((await adapter.serve({ refusePublic: true })).args, ['serve', '--refuse-public', '--json'])
+  assert.equal(calls.length, 0)
+  assert.equal(detached.calls.length, 0)
+})
+
+test('W2524 T3B: serve requires confirmation before validating or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const detached = recordingDetachedSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn, detachedSpawn: detached.detachedSpawn, binary: 'orca', statePath: null,
+  }) })
+  const message = 'serve starts a long-running Orca runtime server on this machine (new listening endpoint) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'serve', port: 0, confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, message)
+  }
+  assert.equal(calls.length, 0)
+  assert.equal(detached.calls.length, 0)
+})
+
+test('W2524 T3B: serve rejects invalid arguments before detached spawn', async () => {
+  const detached = recordingDetachedSpawn()
+  const adapter = createOrcaAdapter({ binary: 'orca', detachedSpawn: detached.detachedSpawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { port: 0 }, { port: 65536 }, { port: 1.5 }, { port: '4321' },
+    { bind: ' ' }, { pairingAddress: '' }, { projectRoot: ' ' }, { dataRoot: '' },
+    { allowPublic: true, refusePublic: true }, { mobilePairing: 'true' }, { force: 1 },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.serve(input as never), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({
+    binary: 'orca', detachedSpawn: detached.detachedSpawn, statePath: null,
+  }) })
+  for (const input of [
+    ...invalidInputs, { pairingCode: 'remote-target' }, { environment: 'remote-env' },
+  ]) {
+    const receipt = await handler({ action: 'serve', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(detached.calls.length, 0)
+})
+
+test('W2524 T3B: serve detaches after spawn and returns without waiting for exit', async () => {
+  const detached = recordingDetachedSpawn()
+  const adapter = createOrcaAdapter({
+    binary: 'orca', cwd: 'C:/projects/app', env: { ORCA_CLI_PATH: 'ignored', SERVE_TEST: 'yes' },
+    detachedSpawn: detached.detachedSpawn,
+  })
+  const result = await adapter.serve({ port: 4321 })
+  assert.deepEqual(result.args, ['serve', '--port', '4321', '--json'])
+  assert.deepEqual(result.result, { started: true, pid: 4321 })
+  assert.equal(detached.calls.length, 1)
+  assert.equal(detached.calls[0]!.binary, 'orca')
+  assert.deepEqual(detached.calls[0]!.args, ['--port', '4321', '--json'])
+  assert.equal(detached.calls[0]!.options.detached, true)
+  assert.equal(detached.calls[0]!.options.stdio, 'ignore')
+  assert.equal(detached.calls[0]!.options.windowsHide, true)
+  assert.equal(detached.calls[0]!.options.cwd, 'C:/projects/app')
+  assert.equal(detached.calls[0]!.options.env?.SERVE_TEST, 'yes')
+  assert.equal(detached.state.unrefCalls, 1)
+})
+
+test('W2524 T3B: serve records done/planned and failed/planned ledger rows', async () => {
+  const successDetached = recordingDetachedSpawn()
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    binary: 'orca', detachedSpawn: successDetached.detachedSpawn, statePath: null,
+  }) })
+  const input = { action: 'serve', port: 4321, bind: '127.0.0.1', confirm: true }
+  const successReceipt = await successHandler(input) as { ok: boolean; data: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { started: true, pid: 4321 })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'serve-started' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+
+  const failureDetached = recordingDetachedSpawn('simulated detached spawn failure')
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    binary: 'orca', detachedSpawn: failureDetached.detachedSpawn, statePath: null,
+  }) })
+  const failureReceipt = await failureHandler(input) as { ok: boolean; error: { code: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error.code, 'spawn-failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'serve-started' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
 })

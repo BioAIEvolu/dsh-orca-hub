@@ -36,6 +36,7 @@ export type HubExternalEvent = {
     | 'credentials-set' | 'cookies-read' | 'cookies-set' | 'cookies-deleted' | 'cookies-imported' | 'cookies-refreshed' | 'storage-local-read' | 'storage-session-read' | 'storage-session-write' | 'storage-local-write' | 'storage-local-cleared' | 'storage-session-cleared' | 'plugin-logs-read'
     | 'intercept-enabled' | 'intercept-disabled' | 'intercept-listed' | 'network-read' | 'browser-headers-set'
     | 'artifact-deleted' | 'artifact-unshared'
+    | 'serve-started'
     | 'worktree-activated' | 'worktree-metadata-set' | 'agent-hooks-enabled' | 'agent-hooks-disabled'
     | 'file-opened' | 'file-changed-opened'
     | 'project-setup-cloned' | 'project-setup-created' | 'project-setup-deleted' | 'project-setup-updated'

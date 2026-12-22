@@ -1,7 +1,8 @@
+import { spawn as nodeSpawn } from 'node:child_process'
 import { OrcaAdapterEmulator } from './orca-adapter-emulator.ts'
 import { OrcaHubError, redactDeep } from './errors.ts'
 import { resolveOrcaBinary, defaultSpawn } from './orca-adapter-core.ts'
-import type { OrcaCall } from './orca-adapter-core.ts'
+import type { OrcaCall, OrcaServeInput } from './orca-adapter-core.ts'
 
 /** W2145 B3: read-only surface (15 commands: account/auth/artifacts/automations/bot/skills).
  * Every flag verified against the archived 1.4.312 help in w2123-orca-full-cli.
@@ -281,6 +282,75 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
 
   async serveServiceStatus(): Promise<OrcaCall> {
     return this.call('serve-service-status', ['status'])
+  }
+
+  async serve(input: OrcaServeInput = {}): Promise<OrcaCall> {
+    if (input.port !== undefined && (typeof input.port !== 'number' || !Number.isInteger(input.port) || input.port < 1 || input.port > 65535)) {
+      throw new OrcaHubError('invalid-argument', 'serve --port must be an integer from 1 to 65535')
+    }
+    for (const [key, value] of Object.entries({
+      bind: input.bind, pairingAddress: input.pairingAddress, projectRoot: input.projectRoot, dataRoot: input.dataRoot,
+    })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `serve ${key} must be a non-empty string`)
+      }
+    }
+    for (const [key, value] of Object.entries({
+      allowPublic: input.allowPublic, refusePublic: input.refusePublic, mobilePairing: input.mobilePairing,
+      noPairing: input.noPairing, grantDesktopControl: input.grantDesktopControl, recipeJson: input.recipeJson,
+      supervise: input.supervise, force: input.force, reclaimStaleLock: input.reclaimStaleLock, yes: input.yes,
+    })) {
+      if (value !== undefined && typeof value !== 'boolean') {
+        throw new OrcaHubError('invalid-argument', `serve ${key} must be a boolean`)
+      }
+    }
+    if (input.allowPublic === true && input.refusePublic === true) {
+      throw new OrcaHubError('invalid-argument', 'serve allowPublic and refusePublic are mutually exclusive')
+    }
+
+    const flags: string[] = []
+    if (input.port !== undefined) flags.push('--port', String(input.port))
+    if (input.bind !== undefined) flags.push('--bind', input.bind)
+    if (input.pairingAddress !== undefined) flags.push('--pairing-address', input.pairingAddress)
+    if (input.allowPublic === true) flags.push('--allow-public')
+    if (input.refusePublic === true) flags.push('--refuse-public')
+    if (input.mobilePairing === true) flags.push('--mobile-pairing')
+    if (input.noPairing === true) flags.push('--no-pairing')
+    if (input.grantDesktopControl === true) flags.push('--grant-desktop-control')
+    if (input.projectRoot !== undefined) flags.push('--project-root', input.projectRoot)
+    if (input.recipeJson === true) flags.push('--recipe-json')
+    if (input.supervise === true) flags.push('--supervise')
+    if (input.force === true) flags.push('--force')
+    if (input.reclaimStaleLock === true) flags.push('--reclaim-stale-lock')
+    if (input.dataRoot !== undefined) flags.push('--data-root', input.dataRoot)
+    if (input.yes === true) flags.push('--yes')
+    const args = ['serve', ...flags, '--json']
+    if (this.options.dryRun === true) return { verb: 'serve', args, result: { dryRun: true } }
+
+    const binary = resolveOrcaBinary(this.options)
+    const env = { ...process.env, ...this.options.env }
+    const cwd = this.options.cwd ?? (this.options.env?.ORCA_CWD?.trim() || process.cwd())
+    const runner = this.options.detachedSpawn ?? nodeSpawn
+    return new Promise<OrcaCall>((resolve, reject) => {
+      let child: ReturnType<typeof nodeSpawn>
+      try {
+        child = runner(binary, args.slice(1), { detached: true, stdio: 'ignore', windowsHide: true, cwd, env })
+      } catch (error) {
+        reject(new OrcaHubError('spawn-failed', `Orca serve failed to start: ${error instanceof Error ? error.message : String(error)}`))
+        return
+      }
+      child.once('error', (error) => {
+        reject(new OrcaHubError('spawn-failed', `Orca serve failed to start: ${error.message}`))
+      })
+      child.once('spawn', () => {
+        try {
+          child.unref()
+          resolve({ verb: 'serve', args, result: { started: true, pid: child.pid ?? null } })
+        } catch (error) {
+          reject(new OrcaHubError('spawn-failed', `Orca serve failed to detach: ${error instanceof Error ? error.message : String(error)}`))
+        }
+      })
+    })
   }
 
   async environmentList(): Promise<OrcaCall> {
