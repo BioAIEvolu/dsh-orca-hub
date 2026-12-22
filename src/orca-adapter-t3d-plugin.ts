@@ -2,7 +2,7 @@ import { OrcaAdapterComputer } from './orca-adapter-computer.ts'
 import { OrcaHubError } from './errors.ts'
 import type { OrcaCall } from './orca-adapter-core.ts'
 
-/** W2549 T3D: plugin-family adapter methods (18 actions); split for the 800-line budget. */
+/** W2549 T3D: plugin-family adapter methods (19 actions); split for the 800-line budget. */
 export interface PluginCatalogAddInput {
   source: string
   ref?: string
@@ -41,6 +41,13 @@ export interface PluginDevHookInput {
   target: string
   hook: string
   data: string
+  pairingCode?: string
+  environment?: string
+}
+
+export interface PluginDevLoadInput {
+  dir: string
+  approve?: string
   pairingCode?: string
   environment?: string
 }
@@ -155,5 +162,26 @@ export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
 
     const flags = ['hook', input.target, input.hook, '--data', input.data, ...this.remoteTargetFlags(input)]
     return this.call('plugin-dev-hook', flags)
+  }
+
+  async pluginDevLoad(input: PluginDevLoadInput): Promise<OrcaCall> {
+    if (typeof input.dir !== 'string' || input.dir.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'plugin-dev-load dir must be a non-empty string')
+    }
+    for (const [key, value] of Object.entries({ approve: input.approve })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `plugin-dev-load ${key} must be a non-empty string`)
+      }
+    }
+    for (const [key, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `plugin-dev-load ${key} must be a non-empty string`)
+      }
+    }
+
+    const flags = ['load', input.dir]
+    if (input.approve !== undefined) flags.push('--approve', input.approve)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('plugin-dev-load', flags)
   }
 }

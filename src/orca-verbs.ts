@@ -446,6 +446,7 @@ export const ORCA_VERBS = {
   'plugin-dev-inspect': { group: 'plugin', verb: 'dev' },
   'plugin-dev-emit': { group: 'plugin', verb: 'dev' },
   'plugin-dev-hook': { group: 'plugin', verb: 'dev' },
+  'plugin-dev-load': { group: 'plugin', verb: 'dev' },
   'plugin-open': { group: 'plugin', verb: 'open' },
   'plugin-shot': { group: 'plugin', verb: 'shot' },
   'plugin-create': { group: 'plugin', verb: 'create' },

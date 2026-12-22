@@ -1,7 +1,7 @@
 import { fail, requiredString, typedArg, type HubToolDeps } from './tools-shared.ts'
 import { automationsCreateInput, automationsEditInput } from './tools-t3d-input.ts'
 
-/** W2549 T3D: branch table for the 36 T3D actions. */
+/** W2549 T3D: branch table for the 37 T3D actions. */
 export async function t3dSwitch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
     case 'automations-create': {
@@ -169,6 +169,16 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
         environment: typedArg<string>(args, 'environment', 'string', action),
       }
       return { ok: true, action, data: await deps.hub.pluginDevHook(input) }
+    }
+    case 'plugin-dev-load': {
+      if (args.confirm !== true) return fail('invalid-argument', 'plugin dev load loads a plugin folder into Orca as a development plugin (runs arbitrary code) — pass confirm:true to proceed')
+      const input = {
+        dir: requiredString(args, 'dir'),
+        approve: typedArg<string>(args, 'approve', 'string', action),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.pluginDevLoad(input) }
     }
     default:
       return undefined

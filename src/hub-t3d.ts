@@ -1,8 +1,8 @@
 import { OrcaHubComputer } from './hub-computer.ts'
 import type { AutomationsCancelRunInput, AutomationsCreateInput, AutomationsEditInput, AutomationsRemoveInput, AutomationsRunInput, BotSetInput, BotToolsAddInput, BotToolsRmInput, ClaudeTeamsInput, EvalPageInput, ExecBrowserInput, OrcaAdapterT3d } from './orca-adapter-t3d.ts'
-import type { PluginCatalogAddInput, PluginCatalogRmInput, PluginCheckInput, PluginDevEmitInput, PluginDevHookInput, PluginTestInput } from './orca-adapter-t3d-plugin.ts'
+import type { PluginCatalogAddInput, PluginCatalogRmInput, PluginCheckInput, PluginDevEmitInput, PluginDevHookInput, PluginDevLoadInput, PluginTestInput } from './orca-adapter-t3d-plugin.ts'
 
-/** W2549 T3D: hub methods for the 36 T3D actions. */
+/** W2549 T3D: hub methods for the 37 T3D actions. */
 export class OrcaHubT3d extends OrcaHubComputer {
   async automationsCreate(input: AutomationsCreateInput): Promise<Record<string, unknown>> {
     const ledgerInput = Object.fromEntries(Object.entries(input).filter(([key, value]) => key !== 'pairingCode' && value !== undefined))
@@ -87,5 +87,10 @@ export class OrcaHubT3d extends OrcaHubComputer {
   async pluginDevHook(input: PluginDevHookInput): Promise<Record<string, unknown>> {
     const ledgerInput = Object.fromEntries(Object.entries(input).filter(([key, value]) => key !== 'pairingCode' && value !== undefined))
     return this.mutating('plugin-dev-hook-run', ledgerInput, () => (this.adapter as OrcaAdapterT3d).pluginDevHook(input))
+  }
+
+  async pluginDevLoad(input: PluginDevLoadInput): Promise<Record<string, unknown>> {
+    const ledgerInput = Object.fromEntries(Object.entries(input).filter(([key, value]) => key !== 'pairingCode' && value !== undefined))
+    return this.mutating('plugin-dev-loaded', ledgerInput, () => (this.adapter as OrcaAdapterT3d).pluginDevLoad(input))
   }
 }
