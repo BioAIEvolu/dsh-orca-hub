@@ -32,6 +32,15 @@ export interface PluginEnableInput {
   environment?: string
 }
 
+export interface PluginInstallInput {
+  source: string
+  ref?: string
+  catalog?: string
+  approve?: string
+  pairingCode?: string
+  environment?: string
+}
+
 export interface PluginCheckInput {
   dir?: string
   pairingCode?: string
@@ -101,6 +110,27 @@ export interface PluginDevWatchInput {
 }
 
 export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
+  async pluginInstall(input: PluginInstallInput): Promise<OrcaCall> {
+    if (typeof input.source !== 'string' || input.source.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'plugin-install source must be a non-empty string')
+    }
+    for (const [key, value] of Object.entries({
+      ref: input.ref, catalog: input.catalog, approve: input.approve,
+      pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `plugin-install ${key} must be a non-empty string`)
+      }
+    }
+
+    const flags: string[] = [input.source]
+    if (input.ref !== undefined) flags.push('--ref', input.ref)
+    if (input.catalog !== undefined) flags.push('--catalog', input.catalog)
+    if (input.approve !== undefined) flags.push('--approve', input.approve)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('plugin-install', flags)
+  }
+
   async pluginEnable(input: PluginEnableInput): Promise<OrcaCall> {
     if (typeof input.plugin !== 'string' || input.plugin.trim() === '') {
       throw new OrcaHubError('invalid-argument', 'plugin-enable plugin must be a non-empty string')
