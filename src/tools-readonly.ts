@@ -135,6 +135,10 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       }) }
     case 'serve-service-status':
       return { ok: true, action, data: await deps.hub.serveServiceStatus() }
+    case 'serve-reset-identity':
+      if (args.confirm !== true) return fail('invalid-argument', 'serve reset-identity replaces the pairing key and removes every paired device (destructive) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'serve-reset-identity is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.serveResetIdentity() }
     case 'serve':
       if (args.confirm !== true) return fail('invalid-argument', 'serve starts a long-running Orca runtime server on this machine (new listening endpoint) — pass confirm:true to proceed')
       if (args.pairingCode !== undefined || args.environment !== undefined) return fail('invalid-argument', 'serve is local and does not accept remote target selectors')

@@ -133,6 +133,10 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return (await this.adapter.serveServiceStatus()).result
   }
 
+  async serveResetIdentity(): Promise<Record<string, unknown>> {
+    return this.mutating('serve-identity-reset', {}, () => this.adapter.serveResetIdentity())
+  }
+
   async serve(input: OrcaServeInput = {}): Promise<Record<string, unknown>> {
     const ledgerInput = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined))
     return this.mutating('serve-started', ledgerInput, () => this.adapter.serve(input))

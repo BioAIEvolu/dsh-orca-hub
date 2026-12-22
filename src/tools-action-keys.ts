@@ -362,6 +362,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'host-name': ['confirm', 'environment', 'name', 'pairingCode'],
   'serve': ['allowPublic', 'bind', 'confirm', 'dataRoot', 'environment', 'force', 'grantDesktopControl', 'mobilePairing', 'noPairing', 'pairingAddress', 'pairingCode', 'port', 'projectRoot', 'recipeJson', 'reclaimStaleLock', 'refusePublic', 'supervise', 'yes'],
   'serve-service-status': [],
+  'serve-reset-identity': ['confirm', 'confirmDestructive'],
   'environment-list': [],
   'environment-show': ['environment'],
   'environment-add': ['confirm', 'name', 'pairingCode'],

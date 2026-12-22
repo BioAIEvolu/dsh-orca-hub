@@ -284,6 +284,10 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('serve-service-status', ['status'])
   }
 
+  async serveResetIdentity(): Promise<OrcaCall> {
+    return this.call('serve-reset-identity', ['--yes'])
+  }
+
   async serve(input: OrcaServeInput = {}): Promise<OrcaCall> {
     if (input.port !== undefined && (typeof input.port !== 'number' || !Number.isInteger(input.port) || input.port < 1 || input.port > 65535)) {
       throw new OrcaHubError('invalid-argument', 'serve --port must be an integer from 1 to 65535')
