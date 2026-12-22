@@ -153,6 +153,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       return { ok: true, action, data: await deps.hub.environmentRollback({
         environment: requiredString(args, 'environment'),
       }) }
+    case 'environment-stop':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment stop stops a managed Orca server and removes it from this machine (destructive: its terminals end) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'environment-stop is destructive: pass confirmDestructive:true as well (second confirmation)')
+      return { ok: true, action, data: await deps.hub.environmentStop({
+        environment: requiredString(args, 'environment'),
+      }) }
     case 'environment-update':
       if (args.confirm !== true) return fail('invalid-argument', 'environment update updates a managed Orca server version (may restart over running terminals with force) — pass confirm:true to proceed')
       { const environment = requiredString(args, 'environment')
