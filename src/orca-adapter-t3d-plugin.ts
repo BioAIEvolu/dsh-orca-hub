@@ -4,7 +4,7 @@ import { OrcaHubError } from './errors.ts'
 import { resolveOrcaBinary } from './orca-adapter-core.ts'
 import type { OrcaCall } from './orca-adapter-core.ts'
 
-/** W2549 T3D: plugin-family adapter methods (21 actions); split for the 800-line budget. */
+/** W2549 T3D: plugin-family adapter methods (22 actions); split for the 800-line budget. */
 export interface PluginCatalogAddInput {
   source: string
   ref?: string
@@ -43,6 +43,14 @@ export interface PluginInstallInput {
 
 export interface PluginUninstallInput {
   plugin: string
+  pairingCode?: string
+  environment?: string
+}
+
+export interface PluginUpdateInput {
+  plugin?: string
+  all?: boolean
+  approve?: string
   pairingCode?: string
   environment?: string
 }
@@ -178,6 +186,33 @@ export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
     }
     const flags = [input.plugin, ...this.remoteTargetFlags(input)]
     return this.call('plugin-uninstall', flags)
+  }
+
+  async pluginUpdate(input: PluginUpdateInput): Promise<OrcaCall> {
+    if (input.all !== undefined && typeof input.all !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'plugin-update all must be a boolean')
+    }
+    if (input.plugin !== undefined && (typeof input.plugin !== 'string' || input.plugin.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'plugin-update plugin must be a non-empty string')
+    }
+    if (input.plugin !== undefined && input.all !== undefined) {
+      throw new OrcaHubError('invalid-argument', 'plugin-update accepts exactly one of plugin or all:true')
+    }
+    if (input.plugin === undefined && input.all !== true) {
+      throw new OrcaHubError('invalid-argument', 'plugin-update requires exactly one of plugin or all:true')
+    }
+    for (const [key, value] of Object.entries({
+      approve: input.approve, pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `plugin-update ${key} must be a non-empty string`)
+      }
+    }
+
+    const flags: string[] = [input.plugin !== undefined ? input.plugin : '--all']
+    if (input.approve !== undefined) flags.push('--approve', input.approve)
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('plugin-update', flags)
   }
 
   async pluginCatalogAdd(input: PluginCatalogAddInput): Promise<OrcaCall> {

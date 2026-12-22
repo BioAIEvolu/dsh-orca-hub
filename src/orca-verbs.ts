@@ -458,6 +458,7 @@ export const ORCA_VERBS = {
   'plugin-enable': { group: 'plugin', verb: 'enable' },
   'plugin-install': { group: 'plugin', verb: 'install' },
   'plugin-uninstall': { group: 'plugin', verb: 'uninstall' },
+  'plugin-update': { group: 'plugin', verb: 'update' },
   'speech-openai-key-status': { group: 'speech', verb: 'openai-key' },
   'speech-openai-key-set': { group: 'speech', verb: 'openai-key' },
   'speech-openai-key-clear': { group: 'speech', verb: 'openai-key' },
