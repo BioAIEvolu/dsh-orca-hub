@@ -659,15 +659,15 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
   }
 
   async workspaceCleanupPreview(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
-    const flags: string[] = ['preview']
-    flags.push(...this.remoteTargetFlags(input))
-    return this.call('workspace-cleanup-preview', flags)
+    return this.call('workspace-cleanup-preview', ['preview', ...this.remoteTargetFlags(input)])
   }
 
   async workspaceCleanupReport(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
-    const flags: string[] = ['report']
-    flags.push(...this.remoteTargetFlags(input))
-    return this.call('workspace-cleanup-report', flags)
+    return this.call('workspace-cleanup-report', ['report', ...this.remoteTargetFlags(input)])
+  }
+
+  async workspaceCleanupRun(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    return this.call('workspace-cleanup-run', ['run', ...this.remoteTargetFlags(input)])
   }
 
   async referenceFind(input: { query: string; worktree?: string; repo?: string; includeArchived?: boolean; limit?: number; pairingCode?: string; environment?: string }): Promise<OrcaCall> {

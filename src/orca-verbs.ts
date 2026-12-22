@@ -422,6 +422,7 @@ export const ORCA_VERBS = {
   'environment-recover': { group: 'environment', verb: 'recover' },
   'workspace-cleanup-preview': { group: 'workspace', verb: 'cleanup' },
   'workspace-cleanup-report': { group: 'workspace', verb: 'cleanup' },
+  'workspace-cleanup-run': { group: 'workspace', verb: 'cleanup' },
   'reference-find': { group: 'reference', verb: 'find' },
   'reference-list': { group: 'reference', verb: 'list' },
   'reference-add': { group: 'reference', verb: 'add' },

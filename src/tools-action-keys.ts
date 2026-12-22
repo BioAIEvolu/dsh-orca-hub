@@ -395,6 +395,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'environment-status': ['environment'],
   'workspace-cleanup-preview': ['environment', 'pairingCode'],
   'workspace-cleanup-report': ['environment', 'pairingCode'],
+  'workspace-cleanup-run': ['confirm', 'confirmDestructive', 'environment', 'pairingCode'],
   'reference-find': ['environment', 'includeArchived', 'limit', 'pairingCode', 'query', 'repo', 'worktree'],
   'reference-list': ['environment', 'pairingCode', 'worktree'],
   'reference-add': ['confirm', 'environment', 'pairingCode', 'referenceSite', 'urls', 'worktree'],

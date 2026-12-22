@@ -314,6 +314,7 @@ export const HUB_ACTIONS = [  'status',
   'environment-status',
   'workspace-cleanup-preview',
   'workspace-cleanup-report',
+  'workspace-cleanup-run',
   'reference-find',
   'reference-list',
   'reference-add',
@@ -507,6 +508,8 @@ export const DESCRIPTION = [
   'W2524 T3B: profile-state-rollback replaces profile state from exactly one backup, revision, current JSON/SQLite export, latest JSON export, or repair; pass confirm:true and confirmDestructive:true. It accepts optional --profile-id and does not accept remote targeting flags. Ledger kind: profile-state-rolled-back.',
   'Full ledger set addendum: pairing-offer-created.',
   'Full ledger set addendum: pairing-access-revoked.',
+  'W2524 T3B: workspace-cleanup-run removes workspaces matched by cleanup rules; pass confirm:true and confirmDestructive:true. It accepts optional pairingCode/environment remote selectors and has no other action arguments. Pairing codes are omitted from ledger input. Ledger kind: workspaces-cleaned.',
+  'Full ledger set addendum: workspaces-cleaned.',
   'Selector verbs (gate-list/task-list/inbox) resolve the Orca workspace from the working directory when runId is absent; pass runId (see run-bindings) or configure the cwd option / ORCA_CWD when Orca reports selector_ambiguous.',
 ].join(' ')
 export { ORCA_HUB_PARAMETERS, ORCA_HUB_PARAMETER_SCHEMA, ORCA_HUB_OUTPUT_SCHEMA } from './tools-schema.ts'

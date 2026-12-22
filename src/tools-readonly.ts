@@ -313,6 +313,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
     return { ok: true, action, data: await deps.hub.workspaceCleanupPreview(remoteOf(args)) }
   case 'workspace-cleanup-report':
     return { ok: true, action, data: await deps.hub.workspaceCleanupReport(remoteOf(args)) }
+  case 'workspace-cleanup-run':
+    if (args.confirm !== true) return fail('invalid-argument', 'workspace cleanup run removes workspaces matched by the cleanup rules (destructive) — pass confirm:true to proceed')
+    if (args.confirmDestructive !== true) return fail('invalid-argument', 'workspace-cleanup-run is destructive: pass confirmDestructive:true as well (second confirmation)')
+    typedArg<string>(args, 'pairingCode', 'string', action)
+    typedArg<string>(args, 'environment', 'string', action)
+    return { ok: true, action, data: await deps.hub.workspaceCleanupRun({ ...remoteOf(args) }) }
   case 'reference-find':
     return { ok: true, action, data: await deps.hub.referenceFind({
       query: requiredString(args, 'query'),

@@ -450,6 +450,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'environment-status': { environment: 'env1' },
   'workspace-cleanup-preview': {},
   'workspace-cleanup-report': {},
+  'workspace-cleanup-run': { confirm: true, confirmDestructive: true, pairingCode: 'fake-pair-code', environment: 'env1' },
   'reference-find': { query: 'ENG-1' },
   'reference-list': { worktree: 'name:wt' },
   'reference-add': { urls: ['https://example.com', 'ENG-1'], worktree: 'name:wt', referenceSite: 'jira-main', confirm: true },
@@ -1824,7 +1825,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 419, 'HUB_ACTIONS.length must be 419 after W2524 T3B profile-state-rollback, got ' + actions.size)
+  assert.equal(actions.size, 420, 'HUB_ACTIONS.length must be 420 after W2524 T3B workspace-cleanup-run, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3589,7 +3590,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1893, 'total action-key pairs: ' + totalPairs + ' (measured after adding profile-state-rollback)')
+  assert.equal(totalPairs, 1897, 'total action-key pairs: ' + totalPairs + ' (measured after adding workspace-cleanup-run)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -12647,5 +12648,83 @@ test('W2524 T3B: profile-state-rollback records done/planned and failed/planned 
   const failureReceipt = await failureHandler(input) as { ok: boolean }
   assert.equal(failureReceipt.ok, false)
   const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'profile-state-rolled-back' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2524 T3B: workspace-cleanup-run builds exact three-segment argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const local = await adapter.workspaceCleanupRun()
+  assert.deepEqual(local.args, ['workspace', 'cleanup', 'run', '--json'])
+  const remote = await adapter.workspaceCleanupRun({ pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(remote.args, [
+    'workspace', 'cleanup', 'run', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: workspace-cleanup-run requires both confirmations before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const firstMessage = 'workspace cleanup run removes workspaces matched by the cleanup rules (destructive) — pass confirm:true to proceed'
+  const secondMessage = 'workspace-cleanup-run is destructive: pass confirmDestructive:true as well (second confirmation)'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({
+      action: 'workspace-cleanup-run', confirm, confirmDestructive: true, pairingCode: 42,
+    }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, firstMessage)
+  }
+  for (const confirmDestructive of [undefined, false, 'true', 1]) {
+    const receipt = await handler({
+      action: 'workspace-cleanup-run', confirm: true, confirmDestructive, pairingCode: 42,
+    }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, secondMessage)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: workspace-cleanup-run rejects invalid remote selectors before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const selector of [{ pairingCode: 42 }, { environment: '' }, { pairingCode: ' ' }, { environment: 1 }]) {
+    const receipt = await handler({
+      action: 'workspace-cleanup-run', confirm: true, confirmDestructive: true, ...selector,
+    }) as { ok: boolean; error?: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(selector))
+    assert.equal(receipt.error?.code, 'invalid-argument', JSON.stringify(selector))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: workspace-cleanup-run records done/planned and failed/planned ledger rows', async () => {
+  const input = {
+    action: 'workspace-cleanup-run', confirm: true, confirmDestructive: true,
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  }
+  const success = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { cleaned: true } }), stderr: '',
+  }])
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: success.spawn, statePath: null }) })
+  const successReceipt = await successHandler(input) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'workspaces-cleaned' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(!JSON.stringify(successLedger.data).includes('fake-pair-code'))
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'workspace_cleanup_failed', message: 'cleanup failed' } }), stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler(input) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'workspaces-cleaned' }) as {
+    data: Array<{ phase: string }>
+  }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
 })

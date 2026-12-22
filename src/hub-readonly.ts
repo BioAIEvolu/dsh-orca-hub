@@ -269,6 +269,9 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
   async workspaceCleanupReport(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.workspaceCleanupReport(input)).result
   }
+  async workspaceCleanupRun(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return this.mutating('workspaces-cleaned', {}, () => this.adapter.workspaceCleanupRun(input))
+  }
   async referenceFind(input: { query: string; worktree?: string; repo?: string; includeArchived?: boolean; limit?: number; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     return (await this.adapter.referenceFind(input)).result
   }
