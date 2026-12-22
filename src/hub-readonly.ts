@@ -199,6 +199,10 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
   async pairDevices(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.pairDevices(input)).result
   }
+  async pair(input: { mobile?: boolean; relay?: boolean; address?: string; grantDesktopControl?: boolean; rotate?: boolean; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const { pairingCode: _pairingCode, ...ledgerInput } = input
+    return this.mutating('pairing-offer-created', ledgerInput, () => this.adapter.pair(input))
+  }
   async search(input: { query: string; scope?: string; fresh?: boolean; limit?: number; cursor?: string; agent?: string; path?: string; since?: string; sort?: string; debug?: boolean; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     return (await this.adapter.search(input)).result
   }

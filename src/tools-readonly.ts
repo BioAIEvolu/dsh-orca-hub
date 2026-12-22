@@ -207,6 +207,17 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
     }) }
   case 'pair-devices':
     return { ok: true, action, data: await deps.hub.pairDevices(remoteOf(args)) }
+  case 'pair':
+    if (args.confirm !== true) return fail('invalid-argument', 'pair issues a pairing offer/link for this Orca host (may grant desktop control or rotate the offer) — pass confirm:true to proceed')
+    { const mobile = typedArg<boolean>(args, 'mobile', 'boolean', action)
+      const relay = typedArg<boolean>(args, 'relay', 'boolean', action)
+      const address = typedArg<string>(args, 'address', 'string', action)
+      const grantDesktopControl = typedArg<boolean>(args, 'grantDesktopControl', 'boolean', action)
+      const rotate = typedArg<boolean>(args, 'rotate', 'boolean', action)
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      if (relay === true && mobile !== true) return fail('invalid-argument', '--relay is part of --mobile')
+      return { ok: true, action, data: await deps.hub.pair({ mobile, relay, address, grantDesktopControl, rotate, ...remoteOf(args) }) } }
   case 'search':
     return { ok: true, action, data: await deps.hub.search({
       query: requiredString(args, 'query'),

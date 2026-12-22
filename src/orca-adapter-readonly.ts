@@ -455,6 +455,35 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('pair-devices', this.remoteTargetFlags(input))
   }
 
+  async pair(input: { mobile?: boolean; relay?: boolean; address?: string; grantDesktopControl?: boolean; rotate?: boolean; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    for (const [name, value] of Object.entries({
+      mobile: input.mobile, relay: input.relay, grantDesktopControl: input.grantDesktopControl, rotate: input.rotate,
+    })) {
+      if (value !== undefined && typeof value !== 'boolean') {
+        throw new OrcaHubError('invalid-argument', `pair ${name} must be a boolean`)
+      }
+    }
+    if (input.relay === true && input.mobile !== true) {
+      throw new OrcaHubError('invalid-argument', '--relay is part of --mobile')
+    }
+    if (input.address !== undefined && (typeof input.address !== 'string' || input.address.trim() === '')) {
+      throw new OrcaHubError('invalid-argument', 'pair address must be a non-empty string')
+    }
+    for (const [name, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `pair ${name} must be a non-empty string`)
+      }
+    }
+    const flags: string[] = []
+    if (input.mobile === true) flags.push('--mobile')
+    if (input.relay === true) flags.push('--relay')
+    if (input.address !== undefined) flags.push('--address', input.address)
+    if (input.grantDesktopControl === true) flags.push('--grant-desktop-control')
+    if (input.rotate === true) flags.push('--rotate')
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('pair', flags)
+  }
+
   async search(input: { query: string; scope?: string; fresh?: boolean; limit?: number; cursor?: string; agent?: string; path?: string; since?: string; sort?: string; debug?: boolean; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
     const flags: string[] = [input.query]
     if (input.scope) flags.push('--scope', input.scope)

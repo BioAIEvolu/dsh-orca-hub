@@ -429,6 +429,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'tab-profile-list': {},
   'tab-profile-show': { page: 'page-1' },
   'pair-devices': {},
+  'pair': { mobile: true, relay: true, address: 'host.example', grantDesktopControl: true, rotate: true, pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'search': { query: 'test', fresh: true, sort: 'relevance', debug: true },
   'environment-status': { environment: 'env1' },
   'workspace-cleanup-preview': {},
@@ -1807,7 +1808,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 408, 'HUB_ACTIONS.length must be 408 after W2524 T3B host-rm, got ' + actions.size)
+  assert.equal(actions.size, 409, 'HUB_ACTIONS.length must be 409 after W2524 T3B pair, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -1826,6 +1827,7 @@ test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动
     assert.ok(desc.includes(a), 'T2 action listed in the description: ' + a)
   }
   assert.ok(desc.includes('bot-import-done'), 'bot-import-done listed in the description')
+  assert.ok(desc.includes('W2524 T3B: pair creates a pairing offer for this Orca host'), 'pair and its confirmation requirement are documented')
   assert.ok(desc.includes('bot-google-setup-set'), 'bot-google-setup-set is documented')
   // 六条动作的 confirm 要求写明
   assert.ok(desc.includes('6 new confirmed writes') && desc.includes('requires confirm:true'), 'the six T2 writes must state their confirm requirement')
@@ -2684,6 +2686,7 @@ function universalSpawn() {
 /** W2151 建议1：改过类型的键与互斥形态在 MIN_ARGS 里放不下的，用额外合规样本补覆盖
  * （每个样本本身也要过 schema 校验并走通 handler）。 */
 const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
+  { action: 'pair', mobile: true, confirm: true },
   { action: 'sheets-append', sheet: 'sheet-123', valuesFile: '-', confirm: true },
   { action: 'docs-append', doc: 'doc-123', bodyFile: '-', confirm: true },
   { action: 'docs-create', title: 'Launch notes', bodyFile: '-', confirm: true },
@@ -2871,10 +2874,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 374/374（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 374。
+test('W2169 建议2：参数键覆盖 378/378（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 378。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 374, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 378, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2891,8 +2894,8 @@ test('W2169 建议2：参数键覆盖 374/374（除 action；算法=运行时样
   }
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
-  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 374 → 本测试红。
-  assert.equal(covered.size, 374, 'covered ' + covered.size + '/374 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 378 → 本测试红。
+  assert.equal(covered.size, 378, 'covered ' + covered.size + '/378 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3554,7 +3557,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1828, 'total read pairs: ' + totalPairs + ' (measured after adding host-rm)')
+  assert.equal(totalPairs, 1836, 'total action-key pairs: ' + totalPairs + ' (measured after adding pair)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -11704,4 +11707,94 @@ test('W2524 T3B: host-rm records failed and planned ledger rows on failure', asy
     data: Array<{ phase: string }>
   }
   assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2524 T3B: pair builds exact direct argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.pair({
+    mobile: true, relay: true, address: 'host.example', grantDesktopControl: true, rotate: true,
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'pair', '--mobile', '--relay', '--address', 'host.example', '--grant-desktop-control', '--rotate',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: pair requires confirmation before validating or spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const expectedMessage = 'pair issues a pairing offer/link for this Orca host (may grant desktop control or rotate the offer) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'pair', address: '', confirm }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, expectedMessage)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: pair rejects invalid flags and remote selectors before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    { relay: true },
+    { mobile: 'true' },
+    { mobile: true, relay: 1 },
+    { address: '' },
+    { address: '  ' },
+    { grantDesktopControl: 'yes' },
+    { rotate: 1 },
+    { pairingCode: 7 },
+    { environment: false },
+  ]
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'pair', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  const adapter = createOrcaAdapter({ spawn })
+  await assert.rejects(() => adapter.pair({ relay: true }), { code: 'invalid-argument' })
+  await assert.rejects(() => adapter.pair({ address: ' ' }), { code: 'invalid-argument' })
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: pair records done/planned and failed/planned ledger rows', async () => {
+  const pairingCode = 'fake-pair-code'
+  const input = {
+    mobile: true, relay: true, address: 'host.example', grantDesktopControl: true, rotate: true,
+    pairingCode, environment: 'env1', confirm: true,
+  }
+  const ledgerInput = {
+    mobile: true, relay: true, address: 'host.example', grantDesktopControl: true, rotate: true, environment: 'env1',
+  }
+  const success = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { offered: true } }), stderr: '',
+  }])
+  const successLedgerEvents: unknown[] = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null, onLedger: (event) => successLedgerEvents.push(event),
+  }) })
+  const successReceipt = await successHandler({ action: 'pair', ...input }) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'pairing-offer-created' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successLedgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [ledgerInput, ledgerInput])
+  assert.ok(!JSON.stringify(successLedgerEvents).includes(pairingCode))
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'pair_failed', message: 'pair request failed' } }), stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler({ action: 'pair', ...input }) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'pairing-offer-created' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
 })

@@ -380,6 +380,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'tab-profile-set-default': ['confirm', 'profile'],
   'tab-profile-use-default': ['confirm', 'page', 'worktree'],
   'pair-devices': ['environment', 'pairingCode'],
+  'pair': ['address', 'confirm', 'environment', 'grantDesktopControl', 'mobile', 'pairingCode', 'relay', 'rotate'],
   'search': ['agent', 'cursor', 'debug', 'environment', 'fresh', 'limit', 'pairingCode', 'path', 'query', 'scope', 'since', 'sort'],
   'environment-status': ['environment'],
   'workspace-cleanup-preview': ['environment', 'pairingCode'],
