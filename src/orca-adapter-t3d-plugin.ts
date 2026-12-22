@@ -4,7 +4,7 @@ import { OrcaHubError } from './errors.ts'
 import { resolveOrcaBinary } from './orca-adapter-core.ts'
 import type { OrcaCall } from './orca-adapter-core.ts'
 
-/** W2549 T3D: plugin-family adapter methods (20 actions); split for the 800-line budget. */
+/** W2549 T3D: plugin-family adapter methods (21 actions); split for the 800-line budget. */
 export interface PluginCatalogAddInput {
   source: string
   ref?: string
@@ -37,6 +37,12 @@ export interface PluginInstallInput {
   ref?: string
   catalog?: string
   approve?: string
+  pairingCode?: string
+  environment?: string
+}
+
+export interface PluginUninstallInput {
+  plugin: string
   pairingCode?: string
   environment?: string
 }
@@ -159,6 +165,19 @@ export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
     }
     const flags = [input.plugin, ...this.remoteTargetFlags(input)]
     return this.call('plugin-disable', flags)
+  }
+
+  async pluginUninstall(input: PluginUninstallInput): Promise<OrcaCall> {
+    if (typeof input.plugin !== 'string' || input.plugin.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'plugin-uninstall plugin must be a non-empty string')
+    }
+    for (const [key, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `plugin-uninstall ${key} must be a non-empty string`)
+      }
+    }
+    const flags = [input.plugin, ...this.remoteTargetFlags(input)]
+    return this.call('plugin-uninstall', flags)
   }
 
   async pluginCatalogAdd(input: PluginCatalogAddInput): Promise<OrcaCall> {

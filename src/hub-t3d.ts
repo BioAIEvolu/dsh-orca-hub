@@ -1,8 +1,8 @@
 import { OrcaHubComputer } from './hub-computer.ts'
 import type { AutomationsCancelRunInput, AutomationsCreateInput, AutomationsEditInput, AutomationsRemoveInput, AutomationsRunInput, BotSetInput, BotToolsAddInput, BotToolsRmInput, ClaudeTeamsInput, EvalPageInput, ExecBrowserInput, OrcaAdapterT3d } from './orca-adapter-t3d.ts'
-import type { PluginCatalogAddInput, PluginCatalogRmInput, PluginCheckInput, PluginDevEmitInput, PluginDevHookInput, PluginDevLoadInput, PluginDevReloadInput, PluginDevRequestInput, PluginDevUnloadInput, PluginDevWatchInput, PluginDisableInput, PluginEnableInput, PluginInstallInput, PluginTestInput } from './orca-adapter-t3d-plugin.ts'
+import type { PluginCatalogAddInput, PluginCatalogRmInput, PluginCheckInput, PluginDevEmitInput, PluginDevHookInput, PluginDevLoadInput, PluginDevReloadInput, PluginDevRequestInput, PluginDevUnloadInput, PluginDevWatchInput, PluginDisableInput, PluginEnableInput, PluginInstallInput, PluginTestInput, PluginUninstallInput } from './orca-adapter-t3d-plugin.ts'
 
-/** W2549 T3D: hub methods for the 38 T3D actions. */
+/** W2549 T3D: hub methods for the 39 T3D actions. */
 export class OrcaHubT3d extends OrcaHubComputer {
   async automationsCreate(input: AutomationsCreateInput): Promise<Record<string, unknown>> {
     const ledgerInput = Object.fromEntries(Object.entries(input).filter(([key, value]) => key !== 'pairingCode' && value !== undefined))
@@ -72,6 +72,11 @@ export class OrcaHubT3d extends OrcaHubComputer {
   async pluginInstall(input: PluginInstallInput): Promise<Record<string, unknown>> {
     const ledgerInput = Object.fromEntries(Object.entries(input).filter(([key, value]) => key !== 'pairingCode' && value !== undefined))
     return this.mutating('plugin-installed', ledgerInput, () => (this.adapter as OrcaAdapterT3d).pluginInstall(input))
+  }
+
+  async pluginUninstall(input: PluginUninstallInput): Promise<Record<string, unknown>> {
+    const ledgerInput = Object.fromEntries(Object.entries(input).filter(([key, value]) => key !== 'pairingCode' && value !== undefined))
+    return this.mutating('plugin-uninstalled', ledgerInput, () => (this.adapter as OrcaAdapterT3d).pluginUninstall(input))
   }
 
   async pluginCatalogAdd(input: PluginCatalogAddInput): Promise<Record<string, unknown>> {
