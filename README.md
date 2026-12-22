@@ -4,8 +4,6 @@
 
 **DS Bot ⇄ Orca 多 Agent 编排中枢 · DeepSeek Harness 插件**
 
-一个 `dsh_orca_hub` 工具，399 个动作：把 Orca 的 Run / Task / Worker / Worktree / 决策闸 / 终端 / 浏览器 / 桌面自动化接进 DS Bot。
-
 [![GitHub stars](https://img.shields.io/github/stars/BioAIEvolu/dsh-orca-hub?style=social)](https://github.com/BioAIEvolu/dsh-orca-hub/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/BioAIEvolu/dsh-orca-hub?style=social)](https://github.com/BioAIEvolu/dsh-orca-hub/network/members)
 [![Issues](https://img.shields.io/github/issues/BioAIEvolu/dsh-orca-hub?style=flat-square)](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
@@ -13,62 +11,51 @@
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5-blue)](https://github.com/deepseek-ai/deepseek-harness)
 [![English](https://img.shields.io/badge/docs-English-green)](README.en.md)
 
-![dsh-orca-hub](docs/images/banner.svg)
+![dsh-orca-hub](docs/images/zh/banner.png)
 
 <p align="center">
   <a href="https://github.com/BioAIEvolu/dsh-orca-hub/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/BioAIEvolu/dsh-orca-hub?style=for-the-badge&logo=github&label=Star&color=4B67B4&labelColor=2B3245"></a>&emsp;<a href="https://github.com/BioAIEvolu/dsh-orca-hub/fork"><img alt="Fork the repo" src="https://img.shields.io/badge/Fork-建个分支-4B67B4?style=for-the-badge&logo=github&labelColor=2B3245"></a>&emsp;<a href="https://github.com/BioAIEvolu/dsh-orca-hub/issues"><img alt="Open an issue" src="https://img.shields.io/badge/Issues-提个问题-4B67B4?style=for-the-badge&logo=github&labelColor=2B3245"></a>&emsp;<a href="https://github.com/BioAIEvolu/dsh-orca-hub/pulls"><img alt="Open a pull request" src="https://img.shields.io/badge/PRs-欢迎提交-4B67B4?style=for-the-badge&logo=github&labelColor=2B3245"></a>
 </p>
 
+<sub>DS Bot 负责想，Orca 负责跑。</sub>
+
 </div>
-
----
-
-## 目录
-
-- [它能帮你做什么](#它能帮你做什么)
-- [三分钟跑起来](#三分钟跑起来)
-- [一个工具，399 个动作](#一个工具399-个动作)
-- [它是怎么工作的](#它是怎么工作的)
-- [配置](#配置)
-- [安全模型](#安全模型)
-- [兼容性](#兼容性)
-- [从源码构建与测试](#从源码构建与测试)
-- [参与贡献](#参与贡献)
-- [社区与反馈](#社区与反馈)
-- [友情链接](#友情链接)
-- [风险提示与免责声明](#风险提示与免责声明)
-- [致谢](#致谢)
-- [License](#license)
 
 ---
 
 ## 它能帮你做什么
 
-你在用 DS Bot 编排工作，worker 的执行、隔离、状态、闸门却散在各处。dsh-orca-hub 把这些收进一个工具：**DS Bot 负责想，Orca 负责跑。**
+用 DS Bot 编排多 Agent 干活，麻烦往往不在「想」，而在执行层：worker 跑在哪、分支怎么隔离、跑到哪一步、关键节点谁来拍板。dsh-orca-hub 把 [Orca](https://github.com/stablyai/orca) 的执行能力收进一个工具 `dsh_orca_hub`（421 个动作），让 DS Bot 直接调度。
 
 ### 把任务拆给多个 agent，各自在干净的 worktree 里跑
 
-创建一个 Run，拆成 Task，在独立 Worktree 上启动 Codex / Claude Code / Kimi Code / DSH Worker。每个 worker 在自己的 worktree 里干活，主工作区不被污染。你可以随时查看它们的状态和输出，也可以停掉或释放。
+建一个 Run、拆成 Task，给 Codex / Claude Code / Kimi Code / DSH 各自开独立 worktree。主工作区干干净净，谁卡住了、谁写完了，随时查；不行的就停掉或释放。
 
-![架构](docs/images/architecture.svg)
+![架构与隔离执行](docs/images/zh/architecture.png)
 
 ### 关键节点让人拍板，而不是让 agent 自己决定
 
-决策闸（decision gate）让你在关键节点介入：worker 做完了，要不要合并？这个 PR 要不要开？`gate-create` 创建闸门，`gate-resolve` 处置它。PR 必须经人批准——插件不做 GitHub 写操作，不 push、不创建或合并 PR。
+合并代码、开 PR 这种事，不该由 agent 自己拍板。用 `gate-create` 在关键节点挂上决策闸，你审完 diff 和输出，再用 `gate-resolve` 放行或退回。插件本身也不碰 GitHub 写操作——不 push、不开 PR、不合并 PR。
+
+![人工决策闸](docs/images/zh/decision-gate.png)
 
 ### 一个入口，用遍 Orca 的所有能力
 
-除了编排，还能通过同一个 `dsh_orca_hub` 工具用 Orca 的终端、Agent 会话、仓库与项目，以及 Linear、Jira、Google（Gmail / Calendar / Drive / Docs / Sheets / Contacts）、Slack、Android Emulator、内嵌浏览器和桌面自动化。399 个动作，一个入口。
+除了多 Agent 编排，终端、Agent 会话、仓库与项目，以及 Linear、Jira、Google（Gmail / Calendar / Drive / Docs / Sheets / Contacts）、Slack、Android Emulator、内嵌浏览器、桌面自动化，都走同一个 `dsh_orca_hub` 调用，不用为每类能力再装一套桥。
 
-![能力地图](docs/images/capabilities.svg)
+![能力地图](docs/images/zh/capabilities.png)
 
-### 出错时它选择停下，而不是假装成功
+### 出错时停下，而不是假装成功
 
-只复制 Orca `--json` 返回的 id，不发明 id。非零退出、空 stdout、非 JSON、`ok:false` 一律抛结构化错误。破坏性动作要求 `confirm:true`，写动作记 ledger，可审计。默认不启用消息回流，关闭时不产生子进程、不写账本文件。
+只复制 Orca `--json` 真正返回的 id，不发明 id。非零退出、空输出、非 JSON、`ok:false` 一律转成结构化错误抛回给调用方。破坏性动作必须显式传 `confirm:true`，写动作记进账本，事后查得到。
+
+![fail-closed 分支](docs/images/zh/fail-closed.png)
+
+---
 
 ## 三分钟跑起来
 
-**前置条件**：已安装并运行 [Orca](https://github.com/BioAIEvolu/orca)（`orca` CLI 在 PATH 中，或用 `ORCA_CLI_PATH` 指定）；DSH `0.2.2-rc.5+`。
+**前置条件**：已安装并运行 [Orca](https://github.com/stablyai/orca)（`orca` CLI 在 PATH 里，或用 `ORCA_CLI_PATH` 指定）；DSH `0.2.2-rc.5+`。
 
 **安装**（三选一）：
 
@@ -78,108 +65,120 @@
 | GitHub | `dsh plugin --profile desktop add github:BioAIEvolu/dsh-orca-hub` |
 | npm | `dsh plugin --profile desktop add dsh-orca-hub` |
 
-安装后重启 DSH Desktop，会话里即可看到 `dsh_orca_hub` 工具。
+装完重启 DSH Desktop，会话里就能调用 `dsh_orca_hub`。
 
-**第一次调用**：
+**第一次调用**：给它一个目标，拿到 runId 后拆任务、起 worker：
 
 ```json
 { "action": "run-create", "objective": "把登录页的回归测试补全" }
 ```
 
-返回 `{ "ok": true, "action": "run-create", "data": { … } }`，拿到 runId 后拆 task、起 worker：
-
 ```json
-{ "action": "task-create", "runId": "<runId>", "title": "补测试", "spec": "…" }
+{ "action": "task-create", "runId": "<runId>", "title": "补测试", "spec": "覆盖登录失败与重试分支" }
 ```
 
 ```json
 { "action": "worker-start", "taskId": "<taskId>", "agent": "codex", "worktree": "new-top-level" }
 ```
 
-![典型闭环](docs/images/workflow.svg)
+返回形如 `{ "ok": true, "action": "run-create", "data": { … } }`；失败则是 `{ "ok": false, "error": { … } }`。
 
-## 一个工具，399 个动作
+![典型闭环](docs/images/zh/workflow.png)
 
-所有能力都通过 `dsh_orca_hub` 调用，参数用 `action` 选择。返回统一为 `{ "ok": true, … }` 或 `{ "ok": false, "error": { … } }`。
+---
+
+## 一个工具，421 个动作
+
+`dsh_orca_hub` 用 `action` 选动作，其余字段是参数。421 个动作按能力分 14 组：
 
 | 组 | 数量 | 代表 action |
 |---|---:|---|
-| 编排核心 | 35 | `status` · `run-create` · `task-create` · `worker-start` · `worker-show` · `worker-wait` · `gate-create` · `gate-resolve` · `send` · `check` · `dispatch` · `approve` |
-| Worktree | 8 | `worktree-list` · `worktree-create` · `worktree-show` · `worktree-rm` · `worktree-activate` · `worktree-current` · `worktree-set` |
-| Terminal | 12 | `terminal-list` · `terminal-create` · `terminal-read` · `terminal-send` · `terminal-wait` · `terminal-close` · `terminal-split` · `terminal-rename` |
-| Agent 会话 | 13 | `agent-installed` · `agent-models` · `agent-launch` · `agent-list` · `agent-show` · `agent-read` · `agent-send` · `agent-wait` · `agent-hooks-*` |
-| 仓库 / 项目 / 文件 | 18 | `repo-list` · `repo-show` · `repo-add` · `project-list` · `project-setup-*` · `file-diff` · `file-open` |
-| 平台 / 系统工具 | 99 | `bot-*` · `automations-*` · `artifacts-*` · `account-*` · `auth-*` · `skills-*` · `plugin-*` · `cookie-*` · `storage-*` |
-| Linear | 34 | `linear-issue` · `linear-list` · `linear-search` · `linear-create` · `linear-save-issue` · `linear-comment-*` · `linear-relation-*` |
-| Jira | 21 | `jira-issue` · `jira-list` · `jira-search` · `jira-create` · `jira-status-set` · `jira-comment-*` |
-| Google 系 | 39 | `gmail-*` · `google-*` · `calendar-*` · `contacts-find` · `drive-*` · `docs-*` · `sheets-*` |
-| Slack | 12 | `slack-post` · `slack-read` · `slack-find` · `slack-list` · `slack-edit` · `slack-react` · `slack-scheduled` |
-| Android Emulator | 16 | `emulator-devices` · `emulator-launch` · `emulator-ax` · `emulator-tap` · `emulator-type` · `emulator-logcat` |
-| 内嵌浏览器自动化 | 63 | `browser-get` · `browser-snapshot` · `browser-screenshot` · `browser-click` · `browser-type` · `browser-tab-*` |
-| 桌面自动化 | 15 | `computer-get` · `computer-click` · `computer-type` · `computer-key` · `computer-wait` |
-| 其它 | 14 | `return-pending` · `window-list` · `diagnostics-memory` · `mcp-list` · `ports` · `host-list` · `cookie-sources` |
+| 平台 / 系统工具 | 118 | `environment-add` · `environment-update` · `serve` · `serve-service-install` · `pair` · `plugin-restart` · `bot-*` · `skills-*` |
+| 内嵌浏览器自动化 | 63 | `browser-snapshot` · `browser-click` · `browser-type` · `browser-screenshot` · `browser-tab-*` |
+| Google 系 | 39 | `gmail-*` · `calendar-*` · `drive-*` · `docs-*` · `sheets-*` · `contacts-find` |
+| 编排核心 | 35 | `run-create` · `task-create` · `worker-start` · `worker-wait` · `gate-create` · `gate-resolve` · `approve` |
+| Linear | 34 | `linear-issue` · `linear-search` · `linear-create` · `linear-save-issue` · `linear-comment-*` |
+| Jira | 21 | `jira-issue` · `jira-search` · `jira-create` · `jira-status-set` · `jira-comment-*` |
+| 仓库 / 项目 / 文件 | 19 | `repo-list` · `repo-add` · `project-list` · `file-diff` · `workspace-cleanup-run` |
+| Agent 会话 | 13 | `agent-installed` · `agent-models` · `agent-launch` · `agent-list` · `agent-send` · `agent-wait` |
+| Terminal | 13 | `terminal-list` · `terminal-create` · `terminal-send` · `terminal-wait` · `terminal-daemon-restart` |
+| Android Emulator | 16 | `emulator-launch` · `emulator-ax` · `emulator-tap` · `emulator-type` · `emulator-logcat` |
+| 桌面自动化 | 16 | `computer-click` · `computer-type` · `computer-key` · `computer-wait` · `computer-permissions` |
+| 其它 | 14 | `return-pending` · `window-list` · `diagnostics-memory` · `mcp-list` · `ports` |
+| Slack | 12 | `slack-post` · `slack-read` · `slack-find` · `slack-edit` · `slack-react` |
+| Worktree | 8 | `worktree-list` · `worktree-create` · `worktree-rm` · `worktree-activate` · `worktree-current` |
 
-> 完整参数表由 `src/tools-action-keys.ts` 与工具描述定义；未知参数会被显式拒绝（`<action> does not read: …`），不会静默丢弃。
+> 每组数量来自 `HUB_ACTIONS` 实际清单，合计 421。每个动作允许读取哪些参数键定义在 `src/tools-action-keys.ts`；传了它不读的键会直接报 `<action> does not read: …`，不会悄悄忽略。
 
-**常见动作**
+几个日常用得上的提醒：
 
-- 编排：`status` · `run-create` · `run-show` · `run-list` · `run-use` · `run-bindings` · `task-create` · `task-list` · `task-update`
-- Worker：`worker-start` · `worker-show` · `worker-read` · `worker-wait` · `worker-stop` · `worker-release`
-- 决策：`gate-create` · `gate-resolve` · `gate-list` · `inbox` · `approve`
-- 协作：`send` · `reply` · `ask` · `check` · `deny` · `dispatch` · `dispatch-show` · `brief`
-- 终端：`terminal-list` · `terminal-create` · `terminal-read` · `terminal-send` · `terminal-wait`
-- 账本：`run-bindings` · `ledger-list` · `return-pending`
-- 探测：`status` · `agent-context` · `search`
+- **协作动词**：`send` / `reply` / `ask` / `check` / `deny` / `dispatch` 这类协作动词会带上显式的协调者身份 `--from`；本机没指定协调终端时，`autoSender`（默认开）会自动建一个名为 `DS Bot Orca Hub` 的协调终端。
+- **选择器解析**：`gate-list`、`task-list`、`inbox` 不带 `runId` 时靠 `cwd`（或 `ORCA_CWD`）定位工作区；解析出多个候选会返回 `selector_ambiguous` 提示你指定，不会乱选。
+- **等待上限**：`ask` / `check` / `terminal-wait` 最长等约 10 分钟，`worker-wait` 上限 300 秒；想短一点传 `timeoutMs` 就行。
 
-**等待类动作**（`ask` / `check` / `terminal-wait`）最长可阻塞约 10.5 分钟；用 `timeoutMs` 可以调小。
-**选择器动作**（`gate-list` / `task-list` / `inbox` 等）缺 `runId` 时依赖 `cwd` / `ORCA_CWD` 解析工作区；`selector_ambiguous` 会返回可操作提示。
+---
 
 ## 它是怎么工作的
 
-- **DS Bot（单一协调者）**：只发起 `dsh_orca_hub` 调用，不直接碰 Orca CLI。
-- **dsh-orca-hub**：动作路由、参数校验、`confirm:true` 闸、ledger、单一 `OrcaAdapter`（唯一 spawn 出口）。
-- **Orca 执行面**：Run / Task / Dispatch / Gate / Worktree / Terminal / Agent 会话 / Event Log，以及 Linear、Jira、Google、Slack、内嵌浏览器、桌面自动化等扩展能力。
-- **Worker**：在隔离 Worktree 中运行的 Codex / Claude Code / Kimi Code / DSH 等 agent。
+分四层，各管一段：
 
-**单一中枢**：DS Bot 负责编排，Orca 只负责执行 / 隔离 / 状态 / 闸门。插件不会创建第二套 Bot、记忆或调度中枢，也不会启用 Orca 原生 Bots 的自动分派。
+1. **DS Bot**：只做编排决策，向 `dsh_orca_hub` 发结构化调用，不直接拼 Orca 命令行。
+2. **dsh-orca-hub（本插件）**：负责动作分发、参数键白名单校验、`confirm:true` 检查、账本记录，并通过唯一的 `OrcaAdapter`（`shell:false`）调用 `orca --json`。
+3. **Orca**：真正干活的一层——Run / Task / Dispatch / Gate / Worktree / Terminal / Agent 会话，以及浏览器、桌面、Linear、Slack 等外部连接。
+4. **Worker**：跑在各自隔离 worktree 里的 Codex、Claude Code、Kimi Code、DSH 等 agent。
+
+**为什么强调「单一中枢」**：插件不会再造一套 Bot、记忆或任务调度器，也不打开 Orca 自带 Bots 的自动分派。想清楚怎么做的是 DS Bot，把活干完的是 Orca 和它的 worker。
+
+---
 
 ## 配置
 
-插件的 `apply(ctx, config)` 配置（也可用同名环境变量）：
+多数场景装完即用。需要定制时，通过插件的 `apply(ctx, config)`（或同名环境变量）调整：
+
+<details>
+<summary><b>展开查看完整配置项（含环境变量与默认值）</b></summary>
 
 | 配置项 | 环境变量 | 默认 | 说明 |
 |---|---|---|---|
-| `binary` | `ORCA_CLI_PATH` | 自动解析 | Orca CLI 路径（源码目录 / PATH / Windows 默认安装） |
-| `from` | `ORCA_TERMINAL_HANDLE` | 自动 | 协调者终端 handle；发送类动作的 `--from` |
-| `autoSender` | — | `true` | 缺 `from` 时，首次发送动作自动复用/创建标题为 `DS Bot Orca Hub` 的协调者终端；`false` 时缺失即 `no-sender` 拒绝 |
-| `cwd` | `ORCA_CWD` | 进程 cwd | 传给 Orca CLI 的工作目录；无 `runId` 的选择器动作靠它解析工作区 |
-| `agent` | — | — | `worker-start` 缺省 agent id |
-| `setup` | — | — | `run \| skip \| inherit` |
-| `timeoutMs` | — | `120000` | 单次 Orca CLI 调用超时 |
-| `dryRun` | — | `false` | 只记录 argv，不 spawn |
-| `statePath` | `ORCA_HUB_STATE_PATH` | `~/.dsh/orca-hub/state.json` | Run 绑定持久化路径；`null` 表示仅内存 |
-| `journalMax` | — | `200` | 账本环形缓冲条数 |
+| `binary` | `ORCA_CLI_PATH` | 自动解析 | Orca CLI 路径（源码目录 / PATH / Windows 默认安装目录） |
+| `from` | `ORCA_TERMINAL_HANDLE` | 自动 | 协调者终端 handle，作为发送类动作的 `--from` |
+| `autoSender` | — | `true` | 缺 `from` 时自动复用/创建标题为 `DS Bot Orca Hub` 的协调终端；设为 `false` 时缺失即报 `no-sender` |
+| `cwd` | `ORCA_CWD` | 进程 cwd | 传给 Orca CLI 的工作目录；无 `runId` 的选择器动作靠它定位工作区 |
+| `agent` | — | — | `worker-start` 未指定时的默认 agent id |
+| `setup` | — | — | `run` / `skip` / `inherit` |
+| `timeoutMs` | — | `120000` | 单次 Orca CLI 调用超时（毫秒） |
+| `dryRun` | — | `false` | 只记录 argv 不真正 spawn，调试用 |
+| `statePath` | `ORCA_HUB_STATE_PATH` | `~/.dsh/orca-hub/state.json` | Run 绑定持久化文件；设为 `null` 则只存内存 |
+| `journalMax` | — | `200` | 账本环形缓冲保留条数 |
 | `onEvent` / `onLedger` | — | — | Orca 调用成功后的回调（事件 / 账本） |
-| `messageReturn.enabled` | — | `false` | 消息回流 watcher 总开关（默认关闭、不产生子进程） |
+| `messageReturn.enabled` | — | `false` | 消息回流 watcher 总开关；默认关闭，不产生子进程 |
 
-`messageReturn` 还支持 `runs`、`onDelivery`、`onReturnState`、`ledgerFilePath`、`watcher` 等子项，详见 `src/index.ts`。
+`messageReturn` 的 `runs`、`onDelivery`、`onReturnState`、`ledgerFilePath`、`watcher` 等子项见 `src/index.ts`。
+
+</details>
+
+---
 
 ## 安全模型
 
-- **不发明 id**：只复制 Orca `--json` 返回的 id；非零退出、空 stdout、非 JSON、`ok:false` 一律抛结构化错误。
-- **单一出口**：所有 `orca` 调用只经过一个适配器，`shell:false`，发送者 `--from` 只加在需要身份的动词上。
-- **破坏性动作要确认**：`reset`、`worktree-rm --force`、`terminal-close --all`、`project-setup-delete --force`、`slack-check --join` 等要求 `confirm:true`；写动作记 ledger。
-- **等待类动作有上限**：`worker-wait` 上限 300000ms；`ask` / `check` / `terminal-wait` 上限 600000ms（spawn 另加 30s 宽限）。
-- **不做 GitHub 写操作**：插件不 push、不创建/更新/合并 PR；PR 必须经人工批准（human PR gate）。
-- **对话框动作的风险**：`browser-dialog-accept` / `computer` 对话框应答类动作会替调用方确认当前弹窗，`confirm:true` 只防未授权出手，不能判断弹窗内容是否该确认——使用前请先读对话框内容。
-- **默认不启用消息回流**：`messageReturn` 关闭时不产生子进程、不写账本文件。
+写代码和跑自动化，最怕「悄悄帮你做了」。这个插件的边界定得很死：
+
+- **不发明 id**：只透传 Orca `--json` 返回的标识；非零退出、空 stdout、非 JSON、`ok:false` 一律走结构化错误。
+- **单一出口**：所有 Orca 调用只经过 `OrcaAdapter`，`shell:false`，避免 shell 拼接注入；发送者 `--from` 只加在确实需要身份的动词上。
+- **破坏性动作要确认**：`reset`、`worktree-rm --force`、`terminal-close --all`、`project-setup-delete --force`、`environment-rm` 等必须传 `confirm:true`；写动作进账本。
+- **不碰 GitHub 写操作**：不 push、不创建/更新/合并 PR。PR 必须人来拍板。
+- **对话框动作想清楚再点**：`browser-dialog-accept` 或桌面弹窗应答类动作会替你确认当前弹窗。`confirm:true` 只表示「允许执行」，不代表弹窗内容安全——先看清弹窗写了什么。
+
+---
 
 ## 兼容性
 
 - **DSH**：`0.2.2-rc.5` 及以上（`engines.dsh`：`>=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.2 <0.4.0-0`）。
 - **Node.js**：`>=22.19.0`。
-- **Orca**：需要可用的 `orca` CLI（`--json` 输出）；能力随 Orca CLI 版本变化。
-- **平台**：Windows / macOS / Linux；Windows 下自动探测 `%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe` 与 `%USERPROFILE%\AppData\Local\Programs\orca\resources\bin\orca.exe`。
+- **Orca**：需可用的 `orca` CLI（支持 `--json`）；具体动作可用性随本机 Orca CLI 版本变化。
+- **系统**：Windows / macOS / Linux。Windows 下会自动查找 `%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe` 等默认安装位置。
+
+---
 
 ## 从源码构建与测试
 
@@ -191,42 +190,55 @@ npm test
 npm run lint
 ```
 
-- `typecheck`：TypeScript strict。
-- `build`：打包 `lib/index.mjs`。
-- `test`：适配器、JSON 信封解析、发送者/动词规则、fail-closed、Hub 事件、DSH apply、状态机、打包产物冒烟；`test/live-*.test.ts` 默认跳过，设置 `ORCA_LIVE_TEST=1` 等变量指向**隔离的** Orca headless runtime 才运行。
-- `lint`：换行/制表/尾随空格/行数预算/未知动词/禁止外部写模式。
+- `typecheck`：TypeScript strict 检查。
+- `build`：产出打包文件 `lib/index.mjs`。
+- `test`：覆盖适配器、JSON 信封解析、发送者规则、fail-closed、事件与账本、状态机、打包冒烟等；`test/live-*.test.ts` 默认跳过，只有设置 `ORCA_LIVE_TEST=1` 指向**隔离的** Orca headless 环境才会执行。
+- `lint`：检查换行、制表符、尾随空格、行数预算、未知动词与禁止的外部写模式。
+
+---
 
 ## 参与贡献
 
-如果这个插件帮到了你，欢迎点一个 Star ⭐；想改哪里就 Fork 一份动手，Bug 和功能建议直接开 [Issue](https://github.com/BioAIEvolu/dsh-orca-hub/issues)，改好欢迎提 [PR](https://github.com/BioAIEvolu/dsh-orca-hub/pulls)。提交前请：
+用着顺手就点个 Star ⭐，也欢迎 Fork 回去改。碰到 bug 或有想法，直接开 [Issue](https://github.com/BioAIEvolu/dsh-orca-hub/issues)；改好了提 [PR](https://github.com/BioAIEvolu/dsh-orca-hub/pulls)。提交前麻烦过一遍：
 
-1. 跑一遍 `npm run typecheck && npm test && npm run lint`；
-2. 说明改动目的与影响面；新增 action 请同步参数表与测试；
-3. 不要提交 token、密钥、个人路径或私人会话内容。
+1. `npm run typecheck && npm test && npm run lint` 全绿；
+2. PR 里写清改动目的和影响面；新增 action 同步更新参数键表与测试；
+3. 别提交 token、密钥、本机私人路径或私人会话内容。
+
+---
 
 ## 社区与反馈
 
 - **Bug 与功能建议**：[GitHub Issues](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
-- **介绍与讨论**：[Orca 主仓 Show & Tell](https://github.com/stablyai/orca/discussions/75211)
+- **项目介绍与讨论**：[Orca 主仓 Show & Tell 帖](https://github.com/stablyai/orca/discussions/75211)
+
+---
 
 ## 友情链接
 
-- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
-- [dsh-md-studio](https://github.com/BioAIEvolu/dsh-md-studio) · [dsh-pane-find](https://github.com/BioAIEvolu/dsh-pane-find) · [dsh-superagent-ptc](https://github.com/BioAIEvolu/dsh-superagent-ptc)
-- [awesome-dsh-plugin](https://github.com/BioAIEvolu/awesome-dsh-plugin)
+- 上游与宿主：[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) · [DS Bot](https://github.com/Fei-Craft/DS-Bot) · [Orca](https://github.com/stablyai/orca)
+- 社区目录：[awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
+- 同系列插件：[dsh-md-studio](https://github.com/BioAIEvolu/dsh-md-studio) · [dsh-pane-find](https://github.com/BioAIEvolu/dsh-pane-find) · [dsh-superagent-ptc](https://github.com/BioAIEvolu/dsh-superagent-ptc)
+
+---
 
 ## 风险提示与免责声明
 
-- 本插件是 Orca CLI 的封装：它执行的 Worker、终端命令、浏览器/桌面/模拟器操作与第三方服务（Linear、Jira、Google、Slack 等）调用的**副作用由调用方负责**。
-- 破坏性动作即使要求 `confirm:true`，也不代表它一定安全；请在理解参数含义后再确认。
-- 使用第三方服务前请自行确认其授权范围、计费与数据合规要求。
-- 本项目按 MIT 许可「按现状」提供，不附带任何明示或暗示的担保。
+- 本插件封装 Orca CLI：它启动的 Worker、执行的终端命令、浏览器/桌面/模拟器操作，以及发往 Linear、Jira、Google、Slack 等第三方服务的请求，**其后果由调用方自行承担**。
+- 标了 `confirm:true` 的动作只是「需要显式确认」，不代表绝对安全；确认前请看清参数。
+- 接入第三方服务前，请自行确认授权范围、计费与数据合规要求。
+- 本项目按 MIT 许可「按现状」提供，不附带任何明示或暗示担保。
+
+---
 
 ## 致谢
 
-- 感谢 [Orca](https://github.com/BioAIEvolu/orca) 提供多 Agent 编排与隔离执行能力。
-- 感谢 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 提供插件运行时与工具注册机制。
-- 感谢所有提 Issue、PR 与反馈的使用者。
+- 感谢 [DS Bot](https://github.com/Fei-Craft/DS-Bot) 提供多 Bot 协作的团队环境与本插件服务的编排宿主场景，让「人管目标、Bot 分工」真正跑起来。
+- 感谢 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 提供插件运行时、工具注册机制与开放生态。
+- 感谢 [Orca](https://github.com/stablyai/orca) 提供多 Agent 编排、worktree 隔离与执行基础设施——本插件的能力底座来自 Orca。
+- 感谢每一位提 Issue、发 PR、点 Star 或留下使用反馈的朋友。
+
+---
 
 ## License
 

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 400" width="880" height="400" font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+  <title>fail-closed 错误处理分支</title>
+  <defs>
+    <marker id="arr-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="880" height="400" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="28" y="42" font-size="21" font-weight="700" fill="#0F172A">出错时停下，而不是假装成功</text>
+  <text x="28" y="67" font-size="13" fill="#475569">只复制 Orca --json 返回的 id；任何异常都变成结构化错误并可审计。</text>
+  <rect x="28" y="79" width="12" height="12" rx="3" fill="#B5D4F4" stroke="#85B7EB"/>
+  <text x="46" y="90" font-size="12" fill="#334155">输入</text>
+  <rect x="99" y="79" width="12" height="12" rx="3" fill="#CECBF6" stroke="#AFA9EC"/>
+  <text x="117" y="90" font-size="12" fill="#334155">校验</text>
+  <rect x="170" y="79" width="12" height="12" rx="3" fill="#9FE1CB" stroke="#5DCAA5"/>
+  <text x="188" y="90" font-size="12" fill="#334155">正常返回</text>
+  <rect x="266" y="79" width="12" height="12" rx="3" fill="#FAC775" stroke="#EF9F27"/>
+  <text x="284" y="90" font-size="12" fill="#334155">异常即停</text>
+  <rect x="28" y="138" width="200" height="88" rx="9" fill="#B5D4F4" stroke="#85B7EB" stroke-width="1.2"/>
+  <text x="128" y="178.5" font-size="14" font-weight="700" text-anchor="middle" fill="#0C447C">Orca CLI --json</text>
+  <text x="128" y="198.5" font-size="12" text-anchor="middle" fill="#0C447C">stdout + 退出码</text>
+  <rect x="300" y="138" width="220" height="88" rx="9" fill="#CECBF6" stroke="#AFA9EC" stroke-width="1.2"/>
+  <text x="410" y="178.5" font-size="14" font-weight="700" text-anchor="middle" fill="#3C3489">统一信封校验</text>
+  <text x="410" y="198.5" font-size="12" text-anchor="middle" fill="#3C3489">退出码 · JSON · ok 字段</text>
+  <line x1="228" y1="182" x2="294" y2="182" stroke="#475569" stroke-width="2" marker-end="url(#arr-end)"/>
+  <polyline points="520,182 548,182 548,137 576,137" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arr-end)"/>
+  <polyline points="520,182 548,182 548,231 576,231" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arr-end)"/>
+  <rect x="580" y="100" width="272" height="74" rx="9" fill="#9FE1CB" stroke="#5DCAA5" stroke-width="1.2"/>
+  <text x="716" y="133.5" font-size="13" font-weight="700" text-anchor="middle" fill="#085041">ok:true 且退出码 0</text>
+  <text x="716" y="153.5" font-size="12" text-anchor="middle" fill="#085041">复制 id → 继续下一步</text>
+  <rect x="580" y="194" width="272" height="74" rx="9" fill="#FAC775" stroke="#EF9F27" stroke-width="1.2"/>
+  <text x="716" y="227.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#633806">异常 → 抛结构化错误</text>
+  <text x="716" y="247.5" font-size="11" text-anchor="middle" fill="#633806">非零退出 / 空 / 非 JSON / ok:false</text>
+  <rect x="28" y="300" width="824" height="42" rx="8" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="44" y="325.5" font-size="12.5" fill="#334155">破坏性动作要求 confirm:true；写动作记 ledger，可审计回放。</text>
+  <rect x="28" y="350" width="824" height="42" rx="8" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="44" y="375.5" font-size="12.5" fill="#334155">消息回流（messageReturn）默认关闭：关闭时不产生子进程、不写账本文件。</text>
+
+</svg>

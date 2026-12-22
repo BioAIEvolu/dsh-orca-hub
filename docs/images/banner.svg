@@ -1,37 +1,24 @@
-<svg width="1280" height="320" viewBox="0 0 1280 320" xmlns="http://www.w3.org/2000/svg" font-family="'Noto Sans CJK SC','Segoe UI',system-ui,sans-serif">
-  <rect width="1280" height="320" fill="#0d1117"/>
-  <defs>
-    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#21262d"/></pattern>
-    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4d6bfe" stop-opacity="0.28"/><stop offset="1" stop-color="#4d6bfe" stop-opacity="0"/></linearGradient>
-  </defs>
-  <rect width="1280" height="320" fill="url(#dots)"/>
-  <rect x="0" y="0" width="640" height="320" fill="url(#fade)"/>
-  <rect x="0" y="316" width="1280" height="4" fill="#4d6bfe"/>
-  <text x="64" y="110" font-size="60" font-weight="700" fill="#f0f6fc" letter-spacing="1">dsh-orca-hub</text>
-  <rect x="66" y="124" width="58" height="5" rx="2.5" fill="#4d6bfe"/>
-  <text x="64" y="166" font-size="22" fill="#e6edf3" font-weight="600">DS Bot ⇄ Orca · 多 Agent 编排中枢插件</text>
-  <text x="64" y="195" font-size="15.5" fill="#8b949e">DeepSeek Harness plugin · 399 actions · 1 tool · fail-closed</text>
-  <g font-size="14" font-weight="600">
-    <rect x="64" y="226" width="126" height="30" rx="15" fill="#161b22" stroke="#30363d"/><text x="127" y="246" fill="#79c0ff" text-anchor="middle">399 actions</text>
-    <rect x="200" y="226" width="132" height="30" rx="15" fill="#161b22" stroke="#30363d"/><text x="266" y="246" fill="#79c0ff" text-anchor="middle">1 tool call</text>
-    <rect x="342" y="226" width="168" height="30" rx="15" fill="#161b22" stroke="#30363d"/><text x="426" y="246" fill="#3fb950" text-anchor="middle">isolated worktrees</text>
-    <rect x="520" y="226" width="150" height="30" rx="15" fill="#161b22" stroke="#30363d"/><text x="595" y="246" fill="#d29922" text-anchor="middle">human PR gate</text>
-  </g>
-  <g transform="translate(860,60)">
-    <rect x="0" y="0" width="150" height="200" rx="14" fill="#161b22" stroke="#30363d"/>
-    <text x="75" y="34" font-size="15" font-weight="700" fill="#f0f6fc" text-anchor="middle">DS Bot</text>
-    <text x="75" y="54" font-size="11.5" fill="#8b949e" text-anchor="middle">single orchestrator</text>
-    <rect x="18" y="72" width="114" height="26" rx="6" fill="#0d1117" stroke="#4d6bfe"/><text x="75" y="90" font-size="12" fill="#79c0ff" text-anchor="middle">dsh_orca_hub</text>
-    <rect x="18" y="108" width="114" height="26" rx="6" fill="#0d1117" stroke="#30363d"/><text x="75" y="126" font-size="12" fill="#c9d1d9" text-anchor="middle">run · task · gate</text>
-    <rect x="18" y="144" width="114" height="26" rx="6" fill="#0d1117" stroke="#30363d"/><text x="75" y="162" font-size="12" fill="#c9d1d9" text-anchor="middle">worker · terminal</text>
-  </g>
-  <g stroke="#4d6bfe" stroke-width="2" fill="none"><path d="M 1016 160 L 1064 160"/><path d="M 1056 152 L 1066 160 L 1056 168"/></g>
-  <g transform="translate(1076,60)">
-    <rect x="0" y="0" width="150" height="200" rx="14" fill="#161b22" stroke="#4d6bfe"/>
-    <text x="75" y="34" font-size="15" font-weight="700" fill="#f0f6fc" text-anchor="middle">Orca</text>
-    <text x="75" y="54" font-size="11.5" fill="#8b949e" text-anchor="middle">execution hub</text>
-    <rect x="18" y="72" width="114" height="26" rx="6" fill="#0d1117" stroke="#30363d"/><text x="75" y="90" font-size="12" fill="#c9d1d9" text-anchor="middle">worktrees</text>
-    <rect x="18" y="108" width="114" height="26" rx="6" fill="#0d1117" stroke="#30363d"/><text x="75" y="126" font-size="12" fill="#c9d1d9" text-anchor="middle">codex · claude</text>
-    <rect x="18" y="144" width="114" height="26" rx="6" fill="#0d1117" stroke="#30363d"/><text x="75" y="162" font-size="12" fill="#c9d1d9" text-anchor="middle">kimi · dsh</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 292" width="880" height="292" font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+  <title>dsh-orca-hub banner</title>
+  <rect x="0" y="0" width="880" height="292" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="36" y="72" font-size="34" font-weight="800" fill="#0F172A">dsh-orca-hub</text>
+  <rect x="38" y="86" width="56" height="4" rx="2" fill="#4D6BFE"/>
+  <text x="36" y="120" font-size="17" font-weight="700" fill="#0C447C">DS Bot ⇄ Orca · Multi-Agent Orchestration Hub</text>
+  <text x="36" y="145" font-size="12.5" fill="#475569">DeepSeek Harness plugin · one tool · fail-closed · human gates</text>
+  <rect x="36" y="166" width="136" height="32" rx="16" fill="#B5D4F4" stroke="#85B7EB"/>
+  <text x="104" y="187" font-size="12.5" font-weight="600" text-anchor="middle" fill="#0C447C">421 actions</text>
+  <rect x="188" y="166" width="136" height="32" rx="16" fill="#CECBF6" stroke="#AFA9EC"/>
+  <text x="256" y="187" font-size="12.5" font-weight="600" text-anchor="middle" fill="#3C3489">1 tool call</text>
+  <rect x="36" y="208" width="146" height="32" rx="16" fill="#9FE1CB" stroke="#5DCAA5"/>
+  <text x="109" y="229" font-size="12.5" font-weight="600" text-anchor="middle" fill="#085041">Isolated worktrees</text>
+  <rect x="188" y="208" width="136" height="32" rx="16" fill="#FAC775" stroke="#EF9F27"/>
+  <text x="256" y="229" font-size="12.5" font-weight="600" text-anchor="middle" fill="#633806">Human PR gate</text>
+  <rect x="512" y="32" width="332" height="82" rx="9" fill="#B5D4F4" stroke="#85B7EB" stroke-width="1.2"/>
+  <text x="678" y="63" font-size="14.5" font-weight="700" text-anchor="middle" fill="#0C447C">DS Bot · Single orchestrator</text>
+  <text x="678" y="84" font-size="12" text-anchor="middle" fill="#0C447C">Only calls dsh_orca_hub</text>
+  <text x="678" y="140" font-size="16" text-anchor="middle" fill="#475569">⇅</text>
+  <text x="700" y="140" font-size="12" fill="#475569">orchestrate ≠ execute</text>
+  <rect x="512" y="162" width="332" height="82" rx="9" fill="#CECBF6" stroke="#AFA9EC" stroke-width="1.2"/>
+  <text x="678" y="193" font-size="14.5" font-weight="700" text-anchor="middle" fill="#3C3489">Orca · Execution hub</text>
+  <text x="678" y="214" font-size="12" text-anchor="middle" fill="#3C3489">Worktrees · terminals · browser · desktop</text>
 </svg>

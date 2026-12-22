@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 400" width="880" height="400" font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+  <title>Fail-closed error handling branches</title>
+  <defs>
+    <marker id="arr-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="880" height="400" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="28" y="42" font-size="21" font-weight="700" fill="#0F172A">Fail closed: stop on errors, never fake success</text>
+  <text x="28" y="67" font-size="13" fill="#475569">Only ids returned by Orca --json are used; every anomaly becomes an auditable error.</text>
+  <rect x="28" y="79" width="12" height="12" rx="3" fill="#B5D4F4" stroke="#85B7EB"/>
+  <text x="46" y="90" font-size="12" fill="#334155">Input</text>
+  <rect x="136.5" y="79" width="12" height="12" rx="3" fill="#CECBF6" stroke="#AFA9EC"/>
+  <text x="154.5" y="90" font-size="12" fill="#334155">Check</text>
+  <rect x="245" y="79" width="12" height="12" rx="3" fill="#9FE1CB" stroke="#5DCAA5"/>
+  <text x="263" y="90" font-size="12" fill="#334155">Success</text>
+  <rect x="378.5" y="79" width="12" height="12" rx="3" fill="#FAC775" stroke="#EF9F27"/>
+  <text x="396.5" y="90" font-size="12" fill="#334155">Fail closed</text>
+  <rect x="28" y="138" width="200" height="88" rx="9" fill="#B5D4F4" stroke="#85B7EB" stroke-width="1.2"/>
+  <text x="128" y="178.5" font-size="14" font-weight="700" text-anchor="middle" fill="#0C447C">Orca CLI --json</text>
+  <text x="128" y="198.5" font-size="12" text-anchor="middle" fill="#0C447C">stdout + exit code</text>
+  <rect x="300" y="138" width="220" height="88" rx="9" fill="#CECBF6" stroke="#AFA9EC" stroke-width="1.2"/>
+  <text x="410" y="178.5" font-size="14" font-weight="700" text-anchor="middle" fill="#3C3489">Envelope check</text>
+  <text x="410" y="198.5" font-size="12" text-anchor="middle" fill="#3C3489">exit · JSON · ok field</text>
+  <line x1="228" y1="182" x2="294" y2="182" stroke="#475569" stroke-width="2" marker-end="url(#arr-end)"/>
+  <polyline points="520,182 548,182 548,137 576,137" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arr-end)"/>
+  <polyline points="520,182 548,182 548,231 576,231" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arr-end)"/>
+  <rect x="580" y="100" width="272" height="74" rx="9" fill="#9FE1CB" stroke="#5DCAA5" stroke-width="1.2"/>
+  <text x="716" y="133.5" font-size="13" font-weight="700" text-anchor="middle" fill="#085041">ok:true &amp; exit code 0</text>
+  <text x="716" y="153.5" font-size="12" text-anchor="middle" fill="#085041">Copy id → next step</text>
+  <rect x="580" y="194" width="272" height="74" rx="9" fill="#FAC775" stroke="#EF9F27" stroke-width="1.2"/>
+  <text x="716" y="227.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#633806">Anomaly → error</text>
+  <text x="716" y="247.5" font-size="11" text-anchor="middle" fill="#633806">non-zero / empty / non-JSON / ok:false</text>
+  <rect x="28" y="300" width="824" height="42" rx="8" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="44" y="325.5" font-size="12.5" fill="#334155">Destructive actions require confirm:true; write actions are recorded in an auditable ledger.</text>
+  <rect x="28" y="350" width="824" height="42" rx="8" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="44" y="375.5" font-size="12.5" fill="#334155">messageReturn is off by default: no child process and no ledger file when disabled.</text>
+
+</svg>
