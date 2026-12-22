@@ -41,6 +41,7 @@ export type HubExternalEvent = {
     | 'serve-restore-resumed'
     | 'serve-service-installed'
     | 'serve-service-uninstalled'
+    | 'terminal-daemon-restarted'
     | 'worktree-activated' | 'worktree-metadata-set' | 'agent-hooks-enabled' | 'agent-hooks-disabled'
     | 'file-opened' | 'file-changed-opened'
     | 'project-setup-cloned' | 'project-setup-created' | 'project-setup-deleted' | 'project-setup-updated'

@@ -111,6 +111,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
         pairingCode: typeof args.pairingCode === 'string' ? args.pairingCode : undefined,
         environment: typeof args.environment === 'string' ? args.environment : undefined,
       }) }
+    case 'terminal-daemon-restart':
+      if (args.confirm !== true) return fail('invalid-argument', 'terminal-daemon restart restarts the terminal daemon (destructive: ENDS every process running in its terminals) — pass confirm:true to proceed')
+      if (args.confirmDestructive !== true) return fail('invalid-argument', 'terminal-daemon-restart is destructive: pass confirmDestructive:true as well (second confirmation)')
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.terminalDaemonRestart({ ...remoteOf(args) }) }
     case 'cookie-sources':
       return { ok: true, action, data: await deps.hub.cookieSources({
         pairingCode: typeof args.pairingCode === 'string' ? args.pairingCode : undefined,

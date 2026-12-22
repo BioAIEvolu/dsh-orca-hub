@@ -365,6 +365,7 @@ export const ORCA_VERBS = {
   'mcp-list': { group: 'mcp', verb: 'list' },
   'vm-recipe-doctor': { group: 'vm', verb: 'recipe' },
   'terminal-daemon-status': { group: 'terminal-daemon', verb: 'status' },
+  'terminal-daemon-restart': { group: 'terminal-daemon', verb: 'restart' },
   'cookie-sources': { group: 'cookie', verb: 'sources' },
   'cookie-get': { group: 'cookie', verb: 'get' },
   'cookie-set': { group: 'cookie', verb: 'set' },

@@ -113,6 +113,10 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return (await this.adapter.terminalDaemonStatus(input)).result
   }
 
+  async terminalDaemonRestart(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
+    return this.mutating('terminal-daemon-restarted', {}, () => this.adapter.terminalDaemonRestart(input))
+  }
+
   async cookieSources(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.cookieSources(input)).result
   }

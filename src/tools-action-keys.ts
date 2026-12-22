@@ -344,6 +344,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'mcp-list': ['environment', 'pairingCode'],
   'vm-recipe-doctor': ['recipeId', 'repoPath'],
   'terminal-daemon-status': ['environment', 'pairingCode'],
+  'terminal-daemon-restart': ['confirm', 'confirmDestructive', 'environment', 'pairingCode'],
   'cookie-sources': ['environment', 'pairingCode'],
   'cookie-get': ['confirm', 'environment', 'pairingCode', 'url', 'worktree'],
   'storage-local-get': ['confirm', 'environment', 'key', 'pairingCode', 'worktree'],

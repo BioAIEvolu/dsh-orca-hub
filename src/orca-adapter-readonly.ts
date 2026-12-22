@@ -252,6 +252,10 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('terminal-daemon-status', this.remoteTargetFlags(input))
   }
 
+  async terminalDaemonRestart(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
+    return this.call('terminal-daemon-restart', ['--yes', ...this.remoteTargetFlags(input)])
+  }
+
   async cookieSources(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
     // 只列浏览器/profile 来源，不读 cookie 值（help: "List installed browsers and
     // profiles available for cookie import"）——cookie 值读取属未接的安全敏感面。

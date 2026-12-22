@@ -403,6 +403,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'mcp-list': {},
   'vm-recipe-doctor': { recipeId: 'r1' },
   'terminal-daemon-status': {},
+  'terminal-daemon-restart': { confirm: true, confirmDestructive: true, pairingCode: 'fake-pair-code', environment: 'env1' },
   'cookie-sources': {},
   'cookie-get': { url: 'https://example.com', worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'storage-local-get': { key: 'storage-token-entry', worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
@@ -1821,7 +1822,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 416, 'HUB_ACTIONS.length must be 416 after W2524 T3B serve-service-uninstall, got ' + actions.size)
+  assert.equal(actions.size, 417, 'HUB_ACTIONS.length must be 417 after W2524 T3B terminal-daemon-restart, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3579,7 +3580,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1876, 'total action-key pairs: ' + totalPairs + ' (measured after adding serve-service-uninstall)')
+  assert.equal(totalPairs, 1880, 'total action-key pairs: ' + totalPairs + ' (measured after adding terminal-daemon-restart)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -12394,6 +12395,87 @@ test('W2524 T3B: serve-service-uninstall records done/planned and failed/planned
   const failureReceipt = await failureHandler(input) as { ok: boolean }
   assert.equal(failureReceipt.ok, false)
   const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'serve-service-uninstalled' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2524 T3B: terminal-daemon-restart builds exact argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.terminalDaemonRestart({ pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(result.args, [
+    'terminal-daemon', 'restart', '--yes', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: terminal-daemon-restart requires both confirmations before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const firstMessage = 'terminal-daemon restart restarts the terminal daemon (destructive: ENDS every process running in its terminals) — pass confirm:true to proceed'
+  const secondMessage = 'terminal-daemon-restart is destructive: pass confirmDestructive:true as well (second confirmation)'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({
+      action: 'terminal-daemon-restart', confirm, confirmDestructive: true, pairingCode: 1,
+    }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, firstMessage)
+  }
+  for (const confirmDestructive of [undefined, false, 'true', 1]) {
+    const receipt = await handler({
+      action: 'terminal-daemon-restart', confirm: true, confirmDestructive, pairingCode: 1,
+    }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, secondMessage)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: terminal-daemon-restart rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of [
+    { pairingCode: 42 }, { environment: '' }, { yes: true }, { worktree: 'name:wt' },
+  ]) {
+    const receipt = await handler({
+      action: 'terminal-daemon-restart', confirm: true, confirmDestructive: true, ...input,
+    }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: terminal-daemon-restart records done/planned and failed/planned ledger rows', async () => {
+  const input = {
+    action: 'terminal-daemon-restart', confirm: true, confirmDestructive: true,
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  }
+  const success = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { restarted: true } }), stderr: '',
+  }])
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: success.spawn, statePath: null }) })
+  const successReceipt = await successHandler(input) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(success.calls[0]!.args.slice(1), [
+    'terminal-daemon', 'restart', '--yes', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'terminal-daemon-restarted' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'terminal_daemon_restart_failed', message: 'restart failed' } }), stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler(input) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'terminal-daemon-restarted' }) as {
     data: Array<{ phase: string }>
   }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
