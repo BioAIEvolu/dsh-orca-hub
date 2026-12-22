@@ -315,6 +315,15 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
     baseBranch: 'main', setup: 'run', enable: true, disable: true, reuseSession: true, freshSession: true,
     missedRunGraceMinutes: 5, pairingCode: 'fake-pair-code', environment: 'env1', confirm: true,
   },
+  'automations-edit': {
+    automationId: '2f9e0000-0000-4000-8000-000000000001', name: 'Daily review', prompt: 'Review open changes',
+    trigger: 'daily', schedule: 'daily', time: '08:30', day: 1, timezone: 'UTC', events: ['slack.mentioned in=C0123ABCD'],
+    once: true, by: '2026-12-23T09:00:00+08:00', provider: 'codex', extraAgentArgs: '--model opus', agent: 'codex',
+    model: 'gpt-6.1-terra', effort: 'high', runsIn: 'new', resultsTo: 'chat', item: 1, precheck: 'echo ok', precheckTimeout: 60,
+    repo: 'name:repo', workspace: 'name:wt', project: 'proj', host: 'local', projectHostSetup: 'setup-1',
+    sourceContext: '{"host":"local"}', workspaceMode: 'existing', baseBranch: 'main', setup: 'run', enable: true, disable: true,
+    reuseSession: true, freshSession: true, missedRunGraceMinutes: 5, pairingCode: 'fake-pair-code', environment: 'env1', confirm: true,
+  },
   'bot-asks': {},
   'bot-chats': {},
   'bot-connectors': {},
@@ -1838,7 +1847,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 422, 'HUB_ACTIONS.length must be 422 after W2549 T3D automations-create, got ' + actions.size)
+  assert.equal(actions.size, 423, 'HUB_ACTIONS.length must be 423 after W2549 T3D automations-edit, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2920,8 +2929,8 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 397/397（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 397。
+test('W2169 建议2：参数键覆盖 415/415（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 415。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
   assert.equal(params.length, 415, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
@@ -3487,6 +3496,9 @@ test('W2171 建议1（W2177 建议2 重写）：删键→命令行变 ＋ 改值
     delete fullArgs.dryRun
     const keys = Object.keys(fullArgs).filter((k) => !skip.has(k) && !(k === 'kind' && e.label.endsWith(':ledger-list')))
     for (const key of keys) {
+      // The installed `automations edit` CLI has no --item option; W2549 validates
+      // and records item in the ledger while preserving the supported argv shape.
+      if (key === 'item' && e.label === 'MIN_ARGS:automations-edit') continue
       if (key === 'key' && (e.label.endsWith('MIN_ARGS:linear-connect') || e.label.endsWith('MIN_ARGS:speech-openai-key-set'))) continue
       // W2110 设计：check 的 terminal 是发件身份参数（映射 --from 身份而非 --terminal
       // 命令行 flag；W2111/W2112 已单独钉住）——对 check 跳过 terminal 的删键比较。
@@ -3666,7 +3678,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1935, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D automations-create)')
+  assert.equal(totalPairs, 1973, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D automations-edit)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -3720,6 +3732,7 @@ test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必�
     // W2372 阻断修正：本批 23 对「adapter-local CLI flag」豁免已全部撤出——这些键真实
     // 改变命令行，按 W2185 建议2 归「命令行不同」类；逐动作命令行断言见 W2372 专测。
 
+    'automations-edit/item': 'the installed automations edit CLI exposes no --item option; validate and keep the value in ledger input without inventing an unsupported CLI flag',
     'return-pending/runId': 'handler-local ledger run filter（W2333 方案 A；数据级过滤——consume-on-read 幂等由 message-return.test.ts 专测钉住）——非命令行键'
   }
   const { spawn, detachedSpawn } = universalSpawn()
@@ -13016,5 +13029,108 @@ test('W2549 T3D: automations-create records done/planned and failed/planned ledg
   const failureReceipt = await failureHandler(input) as { ok: boolean }
   assert.equal(failureReceipt.ok, false)
   const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'automation-created' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2549 T3D: automations-edit builds exact local and remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const input = {
+    automationId: '2f9e0000-0000-4000-8000-000000000001', name: 'Daily review', prompt: 'Review open changes',
+    provider: 'codex', extraAgentArgs: '', events: ['slack.mentioned in=C0123ABCD', 'github.ci_failed in=owner/repo'],
+    agent: 'bot', model: 'gpt-6.1-terra', effort: 'high', runsIn: 'new', resultsTo: 'chat', once: true,
+    by: '2026-12-23T09:00:00+08:00', precheck: 'echo ok', precheckTimeout: 60, repo: 'name:repo', workspace: 'name:wt',
+    project: 'proj', host: 'local', projectHostSetup: 'setup-1', sourceContext: '{"host":"local"}',
+    workspaceMode: 'existing', baseBranch: 'main', setup: 'run', trigger: 'daily', schedule: 'daily', time: '08:30',
+    day: 1, timezone: 'UTC', enable: true, disable: true, reuseSession: true, freshSession: true, missedRunGraceMinutes: 5,
+  }
+  const expected = [
+    'automations', 'edit', input.automationId, '--name', 'Daily review', '--prompt', 'Review open changes', '--provider', 'codex',
+    '--extra-agent-args=', '--on', 'slack.mentioned in=C0123ABCD', '--on', 'github.ci_failed in=owner/repo',
+    '--agent', 'bot', '--model', 'gpt-6.1-terra', '--effort', 'high', '--runs-in', 'new', '--results-to', 'chat',
+    '--once', '--by', '2026-12-23T09:00:00+08:00', '--precheck', 'echo ok', '--precheck-timeout', '60',
+    '--repo', 'name:repo', '--workspace', 'name:wt', '--project', 'proj', '--host', 'local', '--project-host-setup', 'setup-1',
+    '--source-context', '{"host":"local"}', '--workspace-mode', 'existing', '--base-branch', 'main', '--setup', 'run',
+    '--trigger', 'daily', '--schedule', 'daily', '--time', '08:30', '--day', '1', '--timezone', 'UTC', '--enabled', '--disabled',
+    '--reuse-session', '--fresh-session', '--missed-run-grace-minutes', '5', '--json',
+  ]
+  const local = await adapter.automationsEdit(input)
+  assert.deepEqual(local.args, expected)
+  const remote = await adapter.automationsEdit({ ...input, pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(remote.args, [...expected.slice(0, -1), '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json'])
+  const clear = await adapter.automationsEdit({ automationId: input.automationId, trigger: 'none', events: 'none', extraAgentArgs: '' })
+  assert.deepEqual(clear.args, ['automations', 'edit', input.automationId, '--extra-agent-args=', '--on', 'none', '--trigger', 'none', '--json'])
+  assert.deepEqual(local.result, { dryRun: true })
+  assert.deepEqual(remote.result, { dryRun: true })
+  assert.deepEqual(clear.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: automations-edit requires confirm before argument validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'automations-edit', automationId: '', confirm: false }) as {
+    ok: boolean; error: { code: string; message: string }
+  }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'automations edit changes an existing Orca automation (persistent behavior change) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: automations-edit rejects invalid arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const base = { action: 'automations-edit', confirm: true, automationId: 'automation-1' }
+  const invalid: Array<Record<string, unknown>> = [
+    { automationId: '' }, { automationId: 42 }, { name: '' }, { name: false }, { prompt: '   ' }, { prompt: 1 },
+    { trigger: '' }, { trigger: 42 }, { provider: '' }, { provider: 42 }, { agent: false }, { by: 42 },
+    { events: 42 }, { events: ['slack.mentioned', ' '] }, { extraAgentArgs: 1 },
+    { day: 7 }, { day: 1.5 }, { day: '1' }, { item: 0 }, { item: 1.2 }, { item: '1' },
+    { precheckTimeout: 0 }, { precheckTimeout: '60' }, { missedRunGraceMinutes: -1 }, { missedRunGraceMinutes: 1.5 },
+    { once: 'true' }, { enable: 1 }, { disable: 'false' }, { reuseSession: 0 }, { freshSession: 'true' },
+    { workspaceMode: 'other' }, { setup: 'unknown' }, { pairingCode: 42 }, { environment: '' },
+  ]
+  for (const patch of invalid) {
+    const receipt = await handler({ ...base, ...patch }) as { ok: boolean; error?: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(patch))
+    assert.equal(receipt.error?.code, 'invalid-argument', JSON.stringify(patch))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: automations-edit records done/planned and failed/planned ledger rows without pairingCode', async () => {
+  const input = {
+    action: 'automations-edit', confirm: true, automationId: 'automation-1', item: 1,
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  }
+  const success = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { automationId: 'automation-1' } }), stderr: '',
+  }])
+  const capturedLedger: Array<Record<string, unknown>> = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: success.spawn, statePath: null, onLedger: (entry) => capturedLedger.push(entry) }) })
+  const successReceipt = await successHandler(input) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(success.calls[0]!.args.slice(1), [
+    'automations', 'edit', 'automation-1', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'automation-edited' }) as {
+    data: Array<{ phase: string; input?: Record<string, unknown> }>
+  }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(!JSON.stringify(successLedger.data).includes('fake-pair-code'))
+  assert.equal(capturedLedger.length, 2)
+  const ledgerInputs = capturedLedger.map((entry) => entry.input as Record<string, unknown>)
+  assert.ok(ledgerInputs.every((ledgerInput) => !('pairingCode' in ledgerInput)))
+  assert.ok(ledgerInputs.every((ledgerInput) => ledgerInput.environment === 'env1' && ledgerInput.item === 1))
+  assert.ok(ledgerInputs.every((ledgerInput) => ledgerInput.automationId === 'automation-1'))
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'automation_edit_failed', message: 'automation edit failed' } }), stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler(input) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'automation-edited' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
 })

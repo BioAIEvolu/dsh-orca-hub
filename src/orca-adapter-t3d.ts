@@ -42,6 +42,13 @@ export interface AutomationsCreateInput {
   environment?: string
 }
 
+export interface AutomationsEditInput extends Omit<AutomationsCreateInput, 'name' | 'prompt' | 'bot'> {
+  automationId: string
+  name?: string
+  prompt?: string
+  item?: number
+}
+
 /** W2549 T3D: non-plugin T3D adapter methods (14 actions). */
 export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
   async automationsCreate(input: AutomationsCreateInput): Promise<OrcaCall> {
@@ -133,5 +140,90 @@ export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
     if (input.missedRunGraceMinutes !== undefined) flags.push('--missed-run-grace-minutes', String(input.missedRunGraceMinutes))
     flags.push(...this.remoteTargetFlags(input))
     return this.call('automations-create', flags)
+  }
+
+  async automationsEdit(input: AutomationsEditInput): Promise<OrcaCall> {
+    if (typeof input.automationId !== 'string' || input.automationId.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'automations-edit automationId must be a non-empty string')
+    }
+    const strings = {
+      name: input.name, prompt: input.prompt, trigger: input.trigger, schedule: input.schedule, time: input.time,
+      timezone: input.timezone, by: input.by, provider: input.provider, agent: input.agent, model: input.model,
+      effort: input.effort, runsIn: input.runsIn, resultsTo: input.resultsTo, precheck: input.precheck,
+      repo: input.repo, workspace: input.workspace, project: input.project, host: input.host,
+      projectHostSetup: input.projectHostSetup, sourceContext: input.sourceContext, workspaceMode: input.workspaceMode,
+      baseBranch: input.baseBranch, setup: input.setup, pairingCode: input.pairingCode, environment: input.environment,
+    }
+    for (const [key, value] of Object.entries(strings)) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `automations-edit ${key} must be a non-empty string`)
+      }
+    }
+    if (input.extraAgentArgs !== undefined && typeof input.extraAgentArgs !== 'string') {
+      throw new OrcaHubError('invalid-argument', 'automations-edit extraAgentArgs must be a string')
+    }
+    if (input.trigger !== undefined && input.trigger !== 'none' && input.trigger.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'automations-edit trigger must be a non-empty string or none')
+    }
+    const eventValues = input.events === undefined ? [] : (typeof input.events === 'string' ? [input.events] : input.events)
+    if (input.events !== undefined && (!Array.isArray(eventValues) || eventValues.some((event) => typeof event !== 'string' || event.trim() === ''))) {
+      throw new OrcaHubError('invalid-argument', 'automations-edit events must be a string or an array of non-empty strings')
+    }
+    const numbers = { day: input.day, item: input.item, precheckTimeout: input.precheckTimeout, missedRunGraceMinutes: input.missedRunGraceMinutes }
+    for (const [key, value] of Object.entries(numbers)) {
+      if (value !== undefined && (typeof value !== 'number' || !Number.isInteger(value))) {
+        throw new OrcaHubError('invalid-argument', `automations-edit ${key} must be an integer`)
+      }
+    }
+    if (input.day !== undefined && (input.day < 0 || input.day > 6)) throw new OrcaHubError('invalid-argument', 'automations-edit day must be an integer from 0 to 6')
+    if (input.item !== undefined && input.item < 1) throw new OrcaHubError('invalid-argument', 'automations-edit item must be an integer >= 1')
+    if (input.precheckTimeout !== undefined && input.precheckTimeout < 1) throw new OrcaHubError('invalid-argument', 'automations-edit precheckTimeout must be an integer >= 1')
+    if (input.missedRunGraceMinutes !== undefined && input.missedRunGraceMinutes < 0) throw new OrcaHubError('invalid-argument', 'automations-edit missedRunGraceMinutes must be an integer >= 0')
+    for (const [key, value] of Object.entries({ once: input.once, enable: input.enable, disable: input.disable, reuseSession: input.reuseSession, freshSession: input.freshSession })) {
+      if (value !== undefined && typeof value !== 'boolean') throw new OrcaHubError('invalid-argument', `automations-edit ${key} must be a boolean`)
+    }
+    if (input.workspaceMode !== undefined && input.workspaceMode !== 'existing' && input.workspaceMode !== 'new-per-run') {
+      throw new OrcaHubError('invalid-argument', 'automations-edit workspaceMode must be existing or new-per-run')
+    }
+    if (input.setup !== undefined && input.setup !== 'run' && input.setup !== 'skip' && input.setup !== 'inherit') {
+      throw new OrcaHubError('invalid-argument', 'automations-edit setup must be run, skip, or inherit')
+    }
+
+    const flags: string[] = [input.automationId]
+    if (input.name !== undefined) flags.push('--name', input.name)
+    if (input.prompt !== undefined) flags.push('--prompt', input.prompt)
+    if (input.provider !== undefined) flags.push('--provider', input.provider)
+    if (input.extraAgentArgs !== undefined) flags.push('--extra-agent-args=' + input.extraAgentArgs)
+    for (const event of eventValues) flags.push('--on', event)
+    if (input.agent !== undefined) flags.push('--agent', input.agent)
+    if (input.model !== undefined) flags.push('--model', input.model)
+    if (input.effort !== undefined) flags.push('--effort', input.effort)
+    if (input.runsIn !== undefined) flags.push('--runs-in', input.runsIn)
+    if (input.resultsTo !== undefined) flags.push('--results-to', input.resultsTo)
+    if (input.once === true) flags.push('--once')
+    if (input.by !== undefined) flags.push('--by', input.by)
+    if (input.precheck !== undefined) flags.push('--precheck', input.precheck)
+    if (input.precheckTimeout !== undefined) flags.push('--precheck-timeout', String(input.precheckTimeout))
+    if (input.repo !== undefined) flags.push('--repo', input.repo)
+    if (input.workspace !== undefined) flags.push('--workspace', input.workspace)
+    if (input.project !== undefined) flags.push('--project', input.project)
+    if (input.host !== undefined) flags.push('--host', input.host)
+    if (input.projectHostSetup !== undefined) flags.push('--project-host-setup', input.projectHostSetup)
+    if (input.sourceContext !== undefined) flags.push('--source-context', input.sourceContext)
+    if (input.workspaceMode !== undefined) flags.push('--workspace-mode', input.workspaceMode)
+    if (input.baseBranch !== undefined) flags.push('--base-branch', input.baseBranch)
+    if (input.setup !== undefined) flags.push('--setup', input.setup)
+    if (input.trigger !== undefined) flags.push('--trigger', input.trigger)
+    if (input.schedule !== undefined) flags.push('--schedule', input.schedule)
+    if (input.time !== undefined) flags.push('--time', input.time)
+    if (input.day !== undefined) flags.push('--day', String(input.day))
+    if (input.timezone !== undefined) flags.push('--timezone', input.timezone)
+    if (input.enable === true) flags.push('--enabled')
+    if (input.disable === true) flags.push('--disabled')
+    if (input.reuseSession === true) flags.push('--reuse-session')
+    if (input.freshSession === true) flags.push('--fresh-session')
+    if (input.missedRunGraceMinutes !== undefined) flags.push('--missed-run-grace-minutes', String(input.missedRunGraceMinutes))
+    flags.push(...this.remoteTargetFlags(input))
+    return this.call('automations-edit', flags)
   }
 }
