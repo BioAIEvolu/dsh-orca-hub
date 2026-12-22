@@ -501,6 +501,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'plugin-dev-load': { dir: './plugin', approve: 'fp-123', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'plugin-dev-reload': { dir: './plugin', approve: 'fp-123', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'plugin-dev-request': { target: './plugin', name: 'get-state', data: '{"key":"x"}', panel: 'panel-1', timeoutMs: 30000, pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
+  'plugin-dev-unload': { target: './plugin', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'plugin-release-entry': { dir: './plugin' },
   'plugin-types': { dir: './plugin', confirm: true },
   'plugin-dev-inspect': { plugin: 'example-plugin', confirm: true },
@@ -1873,7 +1874,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 441, 'HUB_ACTIONS.length must be 441 after W2549 T3D plugin-dev-request, got ' + actions.size)
+  assert.equal(actions.size, 442, 'HUB_ACTIONS.length must be 442 after W2549 T3D plugin-dev-unload, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3704,7 +3705,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 2070, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D plugin-dev-request)')
+  assert.equal(totalPairs, 2074, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D plugin-dev-unload)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -14952,4 +14953,127 @@ test('W2549 T3D: plugin-dev-load records done/planned and failed/planned without
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
   assert.deepEqual(failureEntries.map((entry) => entry.input), [expectedLedgerInput])
   assert.ok(!JSON.stringify(failureLedger.data).includes('fake-pair-code'))
+})
+
+test('W2549 T3D: plugin-dev-unload builds exact local and remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const local = await adapter.pluginDevUnload({ target: './plugin with spaces' })
+  const remote = await adapter.pluginDevUnload({
+    target: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(local.args, ['plugin', 'dev', 'unload', './plugin with spaces', '--json'])
+  assert.deepEqual(remote.args, [
+    'plugin', 'dev', 'unload', 'example-plugin',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(local.result, { dryRun: true })
+  assert.deepEqual(remote.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: plugin-dev-unload requires literal confirm before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const hub = createOrcaHub({ spawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  for (const confirm of [undefined, false, 'true', 1, null, {}, []]) {
+    const receipt = await handler({ action: 'plugin-dev-unload', target: 42, pairingCode: false, confirm }) as {
+      ok: boolean; error: { code: string; message: string }
+    }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, 'plugin dev unload removes a development folder from Orca (runtime state change) — pass confirm:true to proceed')
+  }
+  assert.deepEqual(hub.ledger({ kind: 'plugin-dev-unloaded' }), [])
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: plugin-dev-unload rejects invalid handler and adapter arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const adapter = createOrcaAdapter({ spawn })
+  const invalid: Array<Record<string, unknown>> = []
+  for (const target of [undefined, '', '  ', null, 42, false, [], {}]) invalid.push({ target })
+  for (const key of ['pairingCode', 'environment']) {
+    for (const value of ['', '  ', null, 42, false, [], {}]) invalid.push({ [key]: value })
+  }
+  for (const patch of invalid) {
+    const input = { target: './plugin', ...patch }
+    const receipt = await handler({ action: 'plugin-dev-unload', confirm: true, ...input }) as {
+      ok: boolean; error?: { code: string }
+    }
+    assert.equal(receipt.ok, false, JSON.stringify(patch))
+    assert.equal(receipt.error?.code, 'invalid-argument', JSON.stringify(patch))
+    await assert.rejects(
+      () => adapter.pluginDevUnload(input as Parameters<typeof adapter.pluginDevUnload>[0]),
+      (error: unknown) => (error as { code?: string }).code === 'invalid-argument',
+      JSON.stringify(patch),
+    )
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: plugin-dev-unload records done/planned and failed/planned without pairingCode', async () => {
+  const input = {
+    action: 'plugin-dev-unload', confirm: true, target: './plugin',
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  }
+  const expectedLedgerInput = { target: './plugin', environment: 'env1' }
+  const success = recordingSpawn([ok({ unloaded: input.target })])
+  const successEntries: Array<Record<string, unknown>> = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: success.spawn, statePath: null, onLedger: (entry) => successEntries.push(entry),
+  }) })
+  const successReceipt = await successHandler(input) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  assert.equal(success.calls.length, 1)
+  assert.deepEqual(success.calls[0]!.args.slice(1), [
+    'plugin', 'dev', 'unload', './plugin',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'plugin-dev-unloaded' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successEntries.map((entry) => entry.input), [expectedLedgerInput, expectedLedgerInput])
+  assert.ok(!JSON.stringify(successLedger.data).includes('fake-pair-code'))
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'plugin_dev_unload_failed', message: 'plugin could not be unloaded' } }), stderr: '',
+  }])
+  const failureEntries: Array<Record<string, unknown>> = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn: failure.spawn, statePath: null, onLedger: (entry) => failureEntries.push(entry),
+  }) })
+  const failureReceipt = await failureHandler(input) as { ok: boolean; error: { code: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error.code, 'runtime-error')
+  assert.equal(failure.calls.length, 1)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'plugin-dev-unloaded' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureEntries.map((entry) => entry.input), [expectedLedgerInput])
+  assert.ok(!JSON.stringify(failureLedger.data).includes('fake-pair-code'))
+})
+
+test('W2549 T3D: plugin-dev-unload accepts plugin keys and independent remote selectors', async () => {
+  for (const remote of [{}, { pairingCode: 'fake-pair-code' }, { environment: 'env1' }]) {
+    const { spawn, calls } = recordingSpawn()
+    const entries: Array<Record<string, unknown>> = []
+    const hub = createOrcaHub({ spawn, statePath: null, onLedger: (entry) => entries.push(entry) })
+    const handler = createOrcaHubHandler({ hub })
+    const receipt = await handler({ action: 'plugin-dev-unload', target: 'example-plugin', confirm: true, ...remote }) as { ok: boolean }
+    assert.equal(receipt.ok, true)
+    assert.equal(calls.length, 1)
+    assert.deepEqual(calls[0]!.args.slice(1), [
+      'plugin', 'dev', 'unload', 'example-plugin',
+      ...('pairingCode' in remote ? ['--pairing-code', remote.pairingCode] : []),
+      ...('environment' in remote ? ['--environment', remote.environment] : []),
+      '--json',
+    ])
+    const expectedLedgerInput = { target: 'example-plugin', ...('environment' in remote ? { environment: remote.environment } : {}) }
+    assert.deepEqual(entries.map((entry) => entry.input), [expectedLedgerInput, expectedLedgerInput])
+    assert.deepEqual(hub.ledger({ kind: 'plugin-dev-unloaded' }).map((row) => row.phase), ['done', 'planned'])
+  }
 })

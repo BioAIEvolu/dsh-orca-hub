@@ -69,6 +69,12 @@ export interface PluginDevRequestInput {
   environment?: string
 }
 
+export interface PluginDevUnloadInput {
+  target: string
+  pairingCode?: string
+  environment?: string
+}
+
 export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
   async pluginCatalogAdd(input: PluginCatalogAddInput): Promise<OrcaCall> {
     if (typeof input.source !== 'string' || input.source.trim() === '') {
@@ -249,5 +255,19 @@ export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
     if (input.timeoutMs !== undefined) flags.push('--timeout-ms', String(input.timeoutMs))
     flags.push(...this.remoteTargetFlags(input))
     return this.call('plugin-dev-request', flags)
+  }
+
+  async pluginDevUnload(input: PluginDevUnloadInput): Promise<OrcaCall> {
+    if (typeof input.target !== 'string' || input.target.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'plugin-dev-unload target must be a non-empty string')
+    }
+    for (const [key, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `plugin-dev-unload ${key} must be a non-empty string`)
+      }
+    }
+
+    const flags = ['unload', input.target, ...this.remoteTargetFlags(input)]
+    return this.call('plugin-dev-unload', flags)
   }
 }

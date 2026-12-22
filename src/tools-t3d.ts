@@ -206,6 +206,15 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.pluginDevRequest(input) }
     }
+    case 'plugin-dev-unload': {
+      if (args.confirm !== true) return fail('invalid-argument', 'plugin dev unload removes a development folder from Orca (runtime state change) — pass confirm:true to proceed')
+      const input = {
+        target: requiredString(args, 'target'),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.pluginDevUnload(input) }
+    }
     default:
       return undefined
   }
