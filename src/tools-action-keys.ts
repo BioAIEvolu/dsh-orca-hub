@@ -362,6 +362,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'serve-service-status': [],
   'environment-list': [],
   'environment-show': ['environment'],
+  'environment-add': ['confirm', 'name', 'pairingCode'],
   'profile-state-exports': ['profileId'],
   'vm-env-doctor': ['path'],
   'tab-profile-list': ['environment', 'pairingCode'],

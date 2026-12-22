@@ -136,6 +136,10 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return (await this.adapter.environmentShow(input)).result
   }
 
+  async environmentAdd(input: { name: string; pairingCode: string }): Promise<Record<string, unknown>> {
+    return this.mutating('environment-added', { name: input.name }, () => this.adapter.environmentAdd(input))
+  }
+
   async profileStateExports(input: { profileId?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.profileStateExports(input)).result
   }

@@ -30,6 +30,18 @@ function redactAccountAddOutput(value: unknown, answers: readonly string[]): unk
   return value
 }
 
+function redactPairingCodeOutput(value: unknown, pairingCode: string): unknown {
+  if (typeof value === 'string') return value.split(pairingCode).join('[REDACTED:pairing-code]')
+  if (Array.isArray(value)) return value.map((item) => redactPairingCodeOutput(item, pairingCode))
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+      key.split(pairingCode).join('[REDACTED:pairing-code]'),
+      redactPairingCodeOutput(item, pairingCode),
+    ]))
+  }
+  return value
+}
+
 export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
   async accountAdd(input: { agent?: string; label?: string; integration?: string; method?: string; answer?: string | string[] }): Promise<OrcaCall> {
     const flags: string[] = []
@@ -271,6 +283,26 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
   async environmentShow(input: { environment: string }): Promise<OrcaCall> {
     if (!input.environment) throw new OrcaHubError('invalid-argument', 'environment-show requires --environment <selector>')
     return this.call('environment-show', ['--environment', input.environment])
+  }
+
+  async environmentAdd(input: { name: string; pairingCode: string }): Promise<OrcaCall> {
+    if (typeof input.name !== 'string' || input.name.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-add --name must be a non-empty string')
+    }
+    if (typeof input.pairingCode !== 'string' || input.pairingCode.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-add --pairing-code must be a non-empty string')
+    }
+    try {
+      const call = await this.call('environment-add', ['--name', input.name, '--pairing-code', input.pairingCode])
+      return {
+        verb: call.verb,
+        args: call.args,
+        result: redactPairingCodeOutput(redactDeep(call.result), input.pairingCode) as Record<string, unknown>,
+      }
+    } catch (error) {
+      const code = error instanceof OrcaHubError ? error.code : 'runtime-error'
+      throw new OrcaHubError(code, 'Orca environment add failed; pairing code omitted from command details')
+    }
   }
 
   async profileStateExports(input: { profileId?: string } = {}): Promise<OrcaCall> {

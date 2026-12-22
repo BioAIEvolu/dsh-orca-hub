@@ -400,6 +400,7 @@ export const ORCA_VERBS = {
   'pair-devices': { group: 'pair', verb: 'devices' },
   'search': { group: null, direct: true },
   'environment-status': { group: 'environment', verb: 'status' },
+  'environment-add': { group: 'environment', verb: 'add' },
   'workspace-cleanup-preview': { group: 'workspace', verb: 'cleanup' },
   'workspace-cleanup-report': { group: 'workspace', verb: 'cleanup' },
   'reference-find': { group: 'reference', verb: 'find' },

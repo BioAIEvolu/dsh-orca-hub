@@ -3,7 +3,7 @@ import { remoteOf } from './tools-shared.ts'
 
 /**
  * W2145 B3: read-only branch table (15 actions). Pure reads — no confirm, no ledger.
- * W2511 T3C: account-add, account-rm, and account-select are confirmed-write exceptions in this family module.
+ * W2511 T3C / W2524 T3B: confirmed-write exceptions in this family module include account-add, account-rm, account-select, and environment-add.
  */
 export async function readonlySwitch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
@@ -134,6 +134,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
     case 'environment-show':
       return { ok: true, action, data: await deps.hub.environmentShow({
         environment: requiredString(args, 'environment'),
+      }) }
+    case 'environment-add':
+      if (args.confirm !== true) return fail('invalid-argument', 'environment add saves a remote Orca runtime environment from a pairing code (credential-adjacent write) — pass confirm:true to proceed')
+      return { ok: true, action, data: await deps.hub.environmentAdd({
+        name: requiredString(args, 'name'),
+        pairingCode: requiredString(args, 'pairingCode'),
       }) }
     case 'profile-state-exports':
       return { ok: true, action, data: await deps.hub.profileStateExports({

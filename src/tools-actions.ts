@@ -299,7 +299,7 @@ export const HUB_ACTIONS = [  'status',
   'window-focus',
   'diagnostics-memory', 'mcp-list', 'vm-recipe-doctor', 'terminal-daemon-status',
   'cookie-sources', 'cookie-get', 'storage-local-get', 'storage-session-get', 'storage-session-set', 'storage-local-set', 'storage-local-clear', 'storage-session-clear', 'cookie-set', 'cookie-delete', 'cookie-import', 'cookie-refresh', 'ports', 'host-list', 'host-name', 'serve-service-status', 'environment-list',
-  'environment-show', 'profile-state-exports',
+  'environment-show', 'environment-add', 'profile-state-exports',
   'vm-env-doctor',
   'tab-profile-list',
   'tab-profile-show',
@@ -477,6 +477,7 @@ export const DESCRIPTION = [
   'W2511 T3C-2: intercept-disable releases paused browser requests and may trigger held side effects; pass confirm:true and confirmDestructive:true with optional worktree and remote targeting flags. Ledger kind: intercept-disabled. Full ledger set addendum: intercept-disabled.',
   'W2511 T3C-2: network reads captured browser network requests (sensitive read; may contain auth headers); pass confirm:true with optional positive integer limit, worktree, and remote targeting selectors. Returned data is redacted, and ledger inputs contain only non-secret selectors. Ledger kind: network-read. Full ledger set addendum: network-read.',
   'W2511 T3C-2: clipboard-read reads the local clipboard (sensitive read); pass confirm:true with optional worktree and remote targeting. Clipboard contents are returned to the confirmed caller, while ledger and event data retain only worktree/environment selectors. Ledger kind: clipboard-read.',
+  'W2524 T3B: environment-add saves a named remote Orca runtime environment from a pairing code; pass confirm:true with required name and pairingCode. pairingCode is the payload, not a remote target selector, and is omitted from ledger inputs, returned data, and command-error details. Ledger kind: environment-added. Full ledger set addendum: environment-added.',
   'Selector verbs (gate-list/task-list/inbox) resolve the Orca workspace from the working directory when runId is absent; pass runId (see run-bindings) or configure the cwd option / ORCA_CWD when Orca reports selector_ambiguous.',
 ].join(' ')
 export { ORCA_HUB_PARAMETERS, ORCA_HUB_PARAMETER_SCHEMA, ORCA_HUB_OUTPUT_SCHEMA } from './tools-schema.ts'

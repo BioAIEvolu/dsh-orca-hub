@@ -414,6 +414,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'serve-service-status': {},
   'environment-list': {},
   'environment-show': { environment: 'env1' },
+  'environment-add': { name: 'runtime-east', pairingCode: 'fake-pairing-code', confirm: true },
   'profile-state-exports': {},
   'return-pending': { runId: 'run_1' },
   'vm-env-doctor': {},
@@ -1798,7 +1799,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 399, 'HUB_ACTIONS.length must be 399 after W2511 T3C-2 clipboard-read, intercept-enable, intercept-disable, intercept-list, network, set-headers, and plugin-logs, got ' + actions.size)
+  assert.equal(actions.size, 400, 'HUB_ACTIONS.length must be 400 after W2524 T3B environment-add, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3545,7 +3546,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1800, 'total read pairs: ' + totalPairs + ' (measured after adding plugin-logs)')
+  assert.equal(totalPairs, 1803, 'total read pairs: ' + totalPairs + ' (measured after adding environment-add)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -10890,4 +10891,106 @@ test('W2511 T3C-2: clipboard-read records safe done/planned and failed/planned l
   const safeFailureData = JSON.stringify({ failureReceipt, failureLedger, failureLedgerEvents, failureEvents })
   assert.ok(!safeFailureData.includes(clipboardText))
   assert.ok(!safeFailureData.includes(pairingCode))
+})
+
+test('W2524 T3B: environment-add builds exact payload argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const result = await adapter.environmentAdd({ name: 'runtime-east', pairingCode: 'fake-pairing-code' })
+  assert.deepEqual(result.args, [
+    'environment', 'add', '--name', 'runtime-east', '--pairing-code', 'fake-pairing-code', '--json',
+  ])
+  assert.deepEqual(result.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: environment-add refuses to spawn without explicit confirmation', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({
+    action: 'environment-add', name: 'runtime-east', pairingCode: 'fake-pairing-code',
+  }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.match(receipt.error.message, /credential-adjacent write.*confirm:true/)
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: environment-add rejects missing or invalid arguments before spawning', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const samples: Array<Record<string, unknown>> = [
+    { action: 'environment-add', pairingCode: 'fake-pairing-code', confirm: true },
+    { action: 'environment-add', name: ' ', pairingCode: 'fake-pairing-code', confirm: true },
+    { action: 'environment-add', name: 42, pairingCode: 'fake-pairing-code', confirm: true },
+    { action: 'environment-add', name: 'runtime-east', confirm: true },
+    { action: 'environment-add', name: 'runtime-east', pairingCode: ' ', confirm: true },
+    { action: 'environment-add', name: 'runtime-east', pairingCode: 42, confirm: true },
+    { action: 'environment-add', name: 'runtime-east', pairingCode: 'fake-pairing-code', environment: 'env1', confirm: true },
+  ]
+  for (const sample of samples) {
+    const receipt = await handler(sample) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: environment-add keeps pairing code out of ledger inputs and returned results', async () => {
+  const pairingCode = 'fake-pairing-code'
+  const { spawn } = recordingSpawn([{
+    exitCode: 0,
+    stdout: JSON.stringify({ ok: true, result: { name: 'runtime-east', pairingCode, message: 'saved ' + pairingCode } }),
+    stderr: '',
+  }])
+  const events: unknown[] = []
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn, statePath: null,
+    onEvent: (event) => events.push(event),
+    onLedger: (event) => ledgerEvents.push(event),
+  }) })
+  const receipt = await handler({ action: 'environment-add', name: 'runtime-east', pairingCode, confirm: true }) as {
+    ok: boolean; data?: Record<string, unknown>
+  }
+  assert.equal(receipt.ok, true)
+  assert.deepEqual(receipt.data, {
+    name: 'runtime-east', pairingCode: '[REDACTED:pairing-code]', message: 'saved [REDACTED:pairing-code]',
+  })
+  const ledger = await handler({ action: 'ledger-list', kind: 'environment-added' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [
+    { name: 'runtime-east' }, { name: 'runtime-east' },
+  ])
+  const safeData = JSON.stringify({ receipt, ledger, events, ledgerEvents })
+  assert.ok(!safeData.includes(pairingCode))
+})
+
+test('W2524 T3B: failed environment-add hides command details and records failed then planned', async () => {
+  const pairingCode = 'fake-pairing-code'
+  const { spawn } = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'environment_add_failed', message: 'rejected ' + pairingCode } }),
+    stderr: pairingCode,
+  }])
+  const ledgerEvents: unknown[] = []
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({
+    spawn, statePath: null,
+    onLedger: (event) => ledgerEvents.push(event),
+  }) })
+  const receipt = await handler({ action: 'environment-add', name: 'runtime-east', pairingCode, confirm: true }) as {
+    ok: boolean; error?: { message?: string }
+  }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error?.message, 'Orca environment add failed; pairing code omitted from command details')
+  const ledger = await handler({ action: 'ledger-list', kind: 'environment-added' }) as {
+    data: Array<{ phase: string; error?: string }>
+  }
+  assert.deepEqual(ledger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(ledgerEvents.map((event) => (event as { input?: Record<string, unknown> }).input), [
+    { name: 'runtime-east' },
+  ])
+  assert.ok(!JSON.stringify({ receipt, ledger, ledgerEvents }).includes(pairingCode))
 })
