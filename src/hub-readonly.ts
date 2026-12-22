@@ -140,6 +140,10 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
     return this.mutating('environment-added', { name: input.name }, () => this.adapter.environmentAdd(input))
   }
 
+  async environmentRm(input: { environment: string }): Promise<Record<string, unknown>> {
+    return this.mutating('environment-removed', { environment: input.environment }, () => this.adapter.environmentRm(input))
+  }
+
   async profileStateExports(input: { profileId?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.profileStateExports(input)).result
   }

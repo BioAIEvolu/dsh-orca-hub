@@ -305,6 +305,13 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     }
   }
 
+  async environmentRm(input: { environment: string }): Promise<OrcaCall> {
+    if (typeof input.environment !== 'string' || input.environment.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'environment-rm --environment must be a non-empty string')
+    }
+    return this.call('environment-rm', ['--environment', input.environment])
+  }
+
   async profileStateExports(input: { profileId?: string } = {}): Promise<OrcaCall> {
     const flags: string[] = ['exports']
     if (input.profileId) flags.push('--profile-id', input.profileId)

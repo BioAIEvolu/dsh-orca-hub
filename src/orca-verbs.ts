@@ -401,6 +401,7 @@ export const ORCA_VERBS = {
   'search': { group: null, direct: true },
   'environment-status': { group: 'environment', verb: 'status' },
   'environment-add': { group: 'environment', verb: 'add' },
+  'environment-rm': { group: 'environment', verb: 'rm' },
   'workspace-cleanup-preview': { group: 'workspace', verb: 'cleanup' },
   'workspace-cleanup-report': { group: 'workspace', verb: 'cleanup' },
   'reference-find': { group: 'reference', verb: 'find' },
