@@ -583,11 +583,9 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
   }
 
   async pairDevices(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
-    // W2372: 'pair devices' is a two-segment command — call() already emits
-    // [pair, devices] from the verb table, so the flags carry nothing extra.
+    // W2372: 'pair devices' is a two-segment command — call() already emits [pair, devices] from the verb table, so the flags carry nothing extra.
     return this.call('pair-devices', this.remoteTargetFlags(input))
   }
-
   async pairMobile(input: { targetHost?: string; pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
     if (input.targetHost !== undefined && (typeof input.targetHost !== 'string' || input.targetHost.trim() === '')) {
       throw new OrcaHubError('invalid-argument', 'pair-mobile targetHost must be a non-empty string')
