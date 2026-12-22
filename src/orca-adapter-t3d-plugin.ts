@@ -1,5 +1,7 @@
+import { spawn as nodeSpawn } from 'node:child_process'
 import { OrcaAdapterComputer } from './orca-adapter-computer.ts'
 import { OrcaHubError } from './errors.ts'
+import { resolveOrcaBinary } from './orca-adapter-core.ts'
 import type { OrcaCall } from './orca-adapter-core.ts'
 
 /** W2549 T3D: plugin-family adapter methods (20 actions); split for the 800-line budget. */
@@ -71,6 +73,16 @@ export interface PluginDevRequestInput {
 
 export interface PluginDevUnloadInput {
   target: string
+  pairingCode?: string
+  environment?: string
+}
+
+export interface PluginDevWatchInput {
+  dir: string
+  approve?: string
+  check?: boolean
+  shot?: string
+  shotPanel?: string
   pairingCode?: string
   environment?: string
 }
@@ -269,5 +281,56 @@ export class OrcaAdapterT3dPlugin extends OrcaAdapterComputer {
 
     const flags = ['unload', input.target, ...this.remoteTargetFlags(input)]
     return this.call('plugin-dev-unload', flags)
+  }
+
+  async pluginDevWatch(input: PluginDevWatchInput): Promise<OrcaCall> {
+    if (typeof input.dir !== 'string' || input.dir.trim() === '') {
+      throw new OrcaHubError('invalid-argument', 'plugin-dev-watch dir must be a non-empty string')
+    }
+    for (const [key, value] of Object.entries({
+      approve: input.approve, shot: input.shot, shotPanel: input.shotPanel,
+      pairingCode: input.pairingCode, environment: input.environment,
+    })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', 'plugin-dev-watch ' + key + ' must be a non-empty string')
+      }
+    }
+    if (input.check !== undefined && typeof input.check !== 'boolean') {
+      throw new OrcaHubError('invalid-argument', 'plugin-dev-watch check must be a boolean')
+    }
+
+    const flags: string[] = ['watch', input.dir]
+    if (input.approve !== undefined) flags.push('--approve', input.approve)
+    if (input.check === true) flags.push('--check')
+    if (input.shot !== undefined) flags.push('--shot', input.shot)
+    if (input.shotPanel !== undefined) flags.push('--shot-panel', input.shotPanel)
+    flags.push(...this.remoteTargetFlags(input))
+    const args = this.buildArgs('plugin-dev-watch', flags)
+    if (this.options.dryRun === true) return { verb: 'plugin-dev-watch', args, result: { dryRun: true } }
+
+    const binary = resolveOrcaBinary(this.options)
+    const env = { ...process.env, ...this.options.env }
+    const cwd = this.options.cwd ?? (this.options.env?.ORCA_CWD?.trim() || process.cwd())
+    const runner = this.options.detachedSpawn ?? nodeSpawn
+    return new Promise<OrcaCall>((resolve, reject) => {
+      let child: ReturnType<typeof nodeSpawn>
+      try {
+        child = runner(binary, args.slice(1), { detached: true, stdio: 'ignore', windowsHide: true, cwd, env })
+      } catch (error) {
+        reject(new OrcaHubError('spawn-failed', 'Orca plugin dev watch failed to start: ' + (error instanceof Error ? error.message : String(error))))
+        return
+      }
+      child.once('error', (error) => {
+        reject(new OrcaHubError('spawn-failed', 'Orca plugin dev watch failed to start: ' + error.message))
+      })
+      child.once('spawn', () => {
+        try {
+          child.unref()
+          resolve({ verb: 'plugin-dev-watch', args, result: { started: true, pid: child.pid ?? null } })
+        } catch (error) {
+          reject(new OrcaHubError('spawn-failed', 'Orca plugin dev watch failed to detach: ' + (error instanceof Error ? error.message : String(error))))
+        }
+      })
+    })
   }
 }

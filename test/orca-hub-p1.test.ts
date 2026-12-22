@@ -502,6 +502,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'plugin-dev-reload': { dir: './plugin', approve: 'fp-123', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'plugin-dev-request': { target: './plugin', name: 'get-state', data: '{"key":"x"}', panel: 'panel-1', timeoutMs: 30000, pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'plugin-dev-unload': { target: './plugin', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
+  'plugin-dev-watch': { dir: './plugin', approve: 'fp-123', check: true, shot: 'C:/tmp/shots', shotPanel: 'panel-1', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'plugin-release-entry': { dir: './plugin' },
   'plugin-types': { dir: './plugin', confirm: true },
   'plugin-dev-inspect': { plugin: 'example-plugin', confirm: true },
@@ -1874,7 +1875,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 442, 'HUB_ACTIONS.length must be 442 after W2549 T3D plugin-dev-unload, got ' + actions.size)
+  assert.equal(actions.size, 443, 'HUB_ACTIONS.length must be 443 after W2549 T3D plugin-dev-watch, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2956,10 +2957,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 422/422（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 422。
+test('W2169 建议2：参数键覆盖 424/424（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 424。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 422, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 424, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2976,8 +2977,8 @@ test('W2169 建议2：参数键覆盖 422/422（除 action；算法=运行时样
   }
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
-  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 422 → 本测试红。
-  assert.equal(covered.size, 422, 'covered ' + covered.size + '/422 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 424 → 本测试红。
+  assert.equal(covered.size, 424, 'covered ' + covered.size + '/424 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3705,7 +3706,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 2074, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D plugin-dev-unload)')
+  assert.equal(totalPairs, 2082, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D plugin-dev-watch)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -15076,4 +15077,137 @@ test('W2549 T3D: plugin-dev-unload accepts plugin keys and independent remote se
     assert.deepEqual(entries.map((entry) => entry.input), [expectedLedgerInput, expectedLedgerInput])
     assert.deepEqual(hub.ledger({ kind: 'plugin-dev-unloaded' }).map((row) => row.phase), ['done', 'planned'])
   }
+})
+
+test('W2549 T3D: plugin-dev-watch builds exact local and remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const input = { dir: './plugin with spaces', approve: 'fp-123', check: true, shot: 'C:/tmp/shots', shotPanel: 'panel-1' }
+  const local = await adapter.pluginDevWatch(input)
+  assert.deepEqual(local.args, [
+    'plugin', 'dev', 'watch', './plugin with spaces', '--approve', 'fp-123', '--check',
+    '--shot', 'C:/tmp/shots', '--shot-panel', 'panel-1', '--json',
+  ])
+  const remote = await adapter.pluginDevWatch({ ...input, dir: './plugin', pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(remote.args, [
+    'plugin', 'dev', 'watch', './plugin', '--approve', 'fp-123', '--check',
+    '--shot', 'C:/tmp/shots', '--shot-panel', 'panel-1',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(local.result, { dryRun: true })
+  assert.deepEqual(remote.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: plugin-dev-watch requires literal confirm before validation or spawn', async () => {
+  const detached = recordingDetachedSpawn()
+  const hub = createOrcaHub({ binary: 'orca', detachedSpawn: detached.detachedSpawn, statePath: null })
+  const handler = createOrcaHubHandler({ hub })
+  const message = 'plugin dev watch loads a plugin folder and streams logs/reloads until stopped (long-running execution) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1, null, {}, []]) {
+    const receipt = await handler({ action: 'plugin-dev-watch', dir: 42, pairingCode: false, confirm }) as {
+      ok: boolean; error: { code: string; message: string }
+    }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, message)
+  }
+  assert.deepEqual(hub.ledger({ kind: 'plugin-dev-watch-started' }), [])
+  assert.equal(detached.calls.length, 0)
+})
+
+test('W2549 T3D: plugin-dev-watch rejects invalid arguments before detached spawn', async () => {
+  const detached = recordingDetachedSpawn()
+  const adapter = createOrcaAdapter({ binary: 'orca', detachedSpawn: detached.detachedSpawn })
+  const invalidInputs: Array<Record<string, unknown>> = []
+  for (const dir of [undefined, '', '  ', null, 42, false, [], {}]) invalidInputs.push({ dir })
+  for (const key of ['approve', 'shot', 'shotPanel', 'pairingCode', 'environment']) {
+    for (const value of ['', '  ', null, 42, false, [], {}]) invalidInputs.push({ [key]: value })
+  }
+  for (const check of ['', 'true', 1, null, [], {}]) invalidInputs.push({ check })
+  for (const patch of invalidInputs) {
+    const input = { dir: './plugin', ...patch }
+    await assert.rejects(
+      () => adapter.pluginDevWatch(input as Parameters<typeof adapter.pluginDevWatch>[0]),
+      (error: unknown) => (error as { code?: string }).code === 'invalid-argument',
+      JSON.stringify(patch),
+    )
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ binary: 'orca', detachedSpawn: detached.detachedSpawn, statePath: null }) })
+  for (const patch of invalidInputs) {
+    const receipt = await handler({ action: 'plugin-dev-watch', confirm: true, dir: './plugin', ...patch }) as {
+      ok: boolean; error?: { code: string }
+    }
+    assert.equal(receipt.ok, false, JSON.stringify(patch))
+    assert.equal(receipt.error?.code, 'invalid-argument', JSON.stringify(patch))
+  }
+  assert.equal(detached.calls.length, 0)
+})
+
+test('W2549 T3D: plugin-dev-watch detaches after spawn and returns without waiting for exit', async () => {
+  const detached = recordingDetachedSpawn()
+  const adapter = createOrcaAdapter({
+    binary: 'orca', cwd: 'C:/projects/app', env: { ORCA_CLI_PATH: 'ignored', WATCH_TEST: 'yes' },
+    detachedSpawn: detached.detachedSpawn,
+  })
+  const result = await adapter.pluginDevWatch({
+    dir: './plugin', approve: 'fp-123', check: true, shot: 'C:/tmp/shots', shotPanel: 'panel-1',
+    pairingCode: 'fake-pair-code', environment: 'env1',
+  })
+  assert.deepEqual(result.args, [
+    'plugin', 'dev', 'watch', './plugin', '--approve', 'fp-123', '--check',
+    '--shot', 'C:/tmp/shots', '--shot-panel', 'panel-1',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(result.result, { started: true, pid: 4321 })
+  assert.equal(detached.calls.length, 1)
+  assert.equal(detached.calls[0]!.binary, 'orca')
+  assert.deepEqual(detached.calls[0]!.args, [
+    'dev', 'watch', './plugin', '--approve', 'fp-123', '--check',
+    '--shot', 'C:/tmp/shots', '--shot-panel', 'panel-1',
+    '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.equal(detached.calls[0]!.options.detached, true)
+  assert.equal(detached.calls[0]!.options.stdio, 'ignore')
+  assert.equal(detached.calls[0]!.options.windowsHide, true)
+  assert.equal(detached.calls[0]!.options.cwd, 'C:/projects/app')
+  assert.equal(detached.calls[0]!.options.env?.WATCH_TEST, 'yes')
+  assert.equal(detached.state.unrefCalls, 1)
+})
+
+test('W2549 T3D: plugin-dev-watch records done/planned and failed/planned ledger rows without pairingCode', async () => {
+  const input = {
+    action: 'plugin-dev-watch', confirm: true, dir: './plugin', approve: 'fp-123', check: true,
+    shot: 'C:/tmp/shots', shotPanel: 'panel-1', pairingCode: 'fake-pair-code', environment: 'env1',
+  }
+  const expectedLedgerInput = {
+    dir: './plugin', approve: 'fp-123', check: true, shot: 'C:/tmp/shots', shotPanel: 'panel-1', environment: 'env1',
+  }
+  const successDetached = recordingDetachedSpawn()
+  const successEntries: Array<Record<string, unknown>> = []
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    binary: 'orca', detachedSpawn: successDetached.detachedSpawn, statePath: null,
+    onLedger: (entry) => successEntries.push(entry),
+  }) })
+  const successReceipt = await successHandler(input) as { ok: boolean; data: Record<string, unknown> }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(successReceipt.data, { started: true, pid: 4321 })
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'plugin-dev-watch-started' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.deepEqual(successEntries.map((entry) => entry.input), [expectedLedgerInput, expectedLedgerInput])
+  assert.ok(!JSON.stringify(successLedger.data).includes('fake-pair-code'))
+
+  const failureDetached = recordingDetachedSpawn('simulated detached spawn failure')
+  const failureEntries: Array<Record<string, unknown>> = []
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({
+    binary: 'orca', detachedSpawn: failureDetached.detachedSpawn, statePath: null,
+    onLedger: (entry) => failureEntries.push(entry),
+  }) })
+  const failureReceipt = await failureHandler(input) as { ok: boolean; error: { code: string } }
+  assert.equal(failureReceipt.ok, false)
+  assert.equal(failureReceipt.error.code, 'spawn-failed')
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'plugin-dev-watch-started' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+  assert.deepEqual(failureEntries.map((entry) => entry.input), [expectedLedgerInput])
+  assert.ok(!JSON.stringify(failureLedger.data).includes('fake-pair-code'))
 })

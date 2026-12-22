@@ -215,6 +215,22 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.pluginDevUnload(input) }
     }
+    case 'plugin-dev-watch': {
+      if (args.confirm !== true) return fail('invalid-argument', 'plugin dev watch loads a plugin folder and streams logs/reloads until stopped (long-running execution) — pass confirm:true to proceed')
+      if (args.check !== undefined && typeof args.check !== 'boolean') {
+        return fail('invalid-argument', 'plugin-dev-watch check must be a boolean')
+      }
+      const input = {
+        dir: requiredString(args, 'dir'),
+        approve: typedArg<string>(args, 'approve', 'string', action),
+        check: args.check as boolean | undefined,
+        shot: typedArg<string>(args, 'shot', 'string', action),
+        shotPanel: typedArg<string>(args, 'shotPanel', 'string', action),
+        pairingCode: typedArg<string>(args, 'pairingCode', 'string', action),
+        environment: typedArg<string>(args, 'environment', 'string', action),
+      }
+      return { ok: true, action, data: await deps.hub.pluginDevWatch(input) }
+    }
     default:
       return undefined
   }

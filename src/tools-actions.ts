@@ -370,6 +370,7 @@ export const HUB_ACTIONS = [  'status',
   'plugin-dev-reload',
   'plugin-dev-request',
   'plugin-dev-unload',
+  'plugin-dev-watch',
   // W2335 B2 T1 余量
 ] as const
 
@@ -562,6 +563,8 @@ export const DESCRIPTION = [
   'Full ledger set addendum: plugin-dev-request-handled.',
   'W2549 T3D: plugin-dev-unload removes a development folder from Orca (runtime state change); pass confirm:true with required non-empty target (plugin directory or plugin key) and optional pairingCode/environment remote targeting. Pairing codes are omitted from ledger inputs. Ledger kind: plugin-dev-unloaded.',
   'Full ledger set addendum: plugin-dev-unloaded.',
+  'W2549 T3D: plugin-dev-watch loads a plugin folder and streams logs/reloads until stopped (long-running execution); pass confirm:true with required dir, optional --approve fingerprint, --check, --shot output directory, --shot-panel ID, and pairingCode/environment remote targeting. Pairing codes are omitted from ledger inputs. Ledger kind: plugin-dev-watch-started.',
+  'Full ledger set addendum: plugin-dev-watch-started.',
   'Full ledger set addendum: browser-command-executed.',
   'Selector verbs (gate-list/task-list/inbox) resolve the Orca workspace from the working directory when runId is absent; pass runId (see run-bindings) or configure the cwd option / ORCA_CWD when Orca reports selector_ambiguous.',
   'Deprecated aliases (still accepted; use the canonical action): browser-tab-profile-list -> tab-profile-list; browser-tab-profile-show -> tab-profile-show; browser-tab-profile-create -> tab-profile-create; browser-tab-profile-set -> tab-profile-set; browser-tab-profile-use-default -> tab-profile-use-default.',
