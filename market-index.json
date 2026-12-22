@@ -60,7 +60,7 @@
       "versions": [
         {
           "version": "0.2.0",
-          "publishTimestamp": 0,
+          "publishTimestamp": 1797909942,
           "source": {
             "type": "npm",
             "registry": "https://registry.npmjs.org/"
