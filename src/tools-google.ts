@@ -95,28 +95,20 @@ export async function googleSwitch(action: string, args: Record<string, unknown>
         case 'google-connect':
           if (args.confirm !== true) return fail('invalid-argument', 'google connect signs a Google account in on this computer (external auth write) — pass confirm:true to proceed')
           { const services = typedArg<string>(args, 'services', 'string', action), account = typedArg<string>(args, 'account', 'string', action)
-            typedArg<string>(args, 'pairingCode', 'string', action)
-            typedArg<string>(args, 'environment', 'string', action)
-            return { ok: true, action, data: await deps.hub.googleConnect({ services, account, ...remoteOf(args) }) } }
+            return { ok: true, action, data: await deps.hub.googleConnect({ services, account }) } }
         case 'google-disconnect':
           if (args.confirm !== true) return fail('invalid-argument', 'google disconnect removes a Google sign-in from this computer (destructive auth write) — pass confirm:true to proceed')
           if (args.confirmDestructive !== true) return fail('invalid-argument', 'google-disconnect is destructive: pass confirmDestructive:true as well (second confirmation)')
           { const account = typedArg<string>(args, 'account', 'string', action), revoke = typedArg<boolean>(args, 'revoke', 'boolean', action)
-            typedArg<string>(args, 'pairingCode', 'string', action)
-            typedArg<string>(args, 'environment', 'string', action)
-            return { ok: true, action, data: await deps.hub.googleDisconnect({ account, revoke, ...remoteOf(args) }) } }
+            return { ok: true, action, data: await deps.hub.googleDisconnect({ account, revoke }) } }
         case 'google-client-export':
           if (args.confirm !== true) return fail('invalid-argument', 'google client export writes the Google OAuth client config to a file (credential-adjacent write) — pass confirm:true to proceed')
           const out = requiredString(args, 'out')
-          typedArg<string>(args, 'pairingCode', 'string', action)
-          typedArg<string>(args, 'environment', 'string', action)
-          return { ok: true, action, data: await deps.hub.googleClientExport({ out, ...remoteOf(args) }) }
+          return { ok: true, action, data: await deps.hub.googleClientExport({ out }) }
         case 'google-client-import':
           if (args.confirm !== true) return fail('invalid-argument', 'google client import loads a Google OAuth client config file (credential write) — pass confirm:true to proceed')
           const file = requiredString(args, 'file')
-          typedArg<string>(args, 'pairingCode', 'string', action)
-          typedArg<string>(args, 'environment', 'string', action)
-          return { ok: true, action, data: await deps.hub.googleClientImport({ file, ...remoteOf(args) }) }
+          return { ok: true, action, data: await deps.hub.googleClientImport({ file }) }
         case 'calendar-list':
           return { ok: true, action, data: await deps.hub.calendarList({
             from: typeof args.from === 'string' ? args.from : undefined,

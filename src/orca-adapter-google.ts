@@ -103,8 +103,8 @@ export class OrcaAdapterGoogle extends OrcaAdapterJira {
     return this.call('google-status', flags)
   }
 
-  async googleConnect(input: { services?: string; account?: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
-    for (const [key, value] of Object.entries({ services: input.services, account: input.account, pairingCode: input.pairingCode, environment: input.environment })) {
+  async googleConnect(input: { services?: string; account?: string }): Promise<OrcaCall> {
+    for (const [key, value] of Object.entries({ services: input.services, account: input.account })) {
       if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
         throw new OrcaHubError('invalid-argument', `google-connect ${key} must be a non-empty string`)
       }
@@ -112,13 +112,12 @@ export class OrcaAdapterGoogle extends OrcaAdapterJira {
     const flags = [
       ...(input.services !== undefined ? ['--services', input.services] : []),
       ...(input.account !== undefined ? ['--account', input.account] : []),
-      ...this.remoteTargetFlags(input),
     ]
     return this.call('google-connect', flags)
   }
 
-  async googleDisconnect(input: { account?: string; revoke?: boolean; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
-    for (const [key, value] of Object.entries({ account: input.account, revoke: input.revoke, pairingCode: input.pairingCode, environment: input.environment })) {
+  async googleDisconnect(input: { account?: string; revoke?: boolean }): Promise<OrcaCall> {
+    for (const [key, value] of Object.entries({ account: input.account, revoke: input.revoke })) {
       if (key === 'revoke') {
         if (value !== undefined && typeof value !== 'boolean') {
           throw new OrcaHubError('invalid-argument', 'google-disconnect revoke must be a boolean')
@@ -130,16 +129,16 @@ export class OrcaAdapterGoogle extends OrcaAdapterJira {
     const flags = [
       ...(input.account !== undefined ? ['--account', input.account] : []),
       ...(input.revoke === true ? ['--revoke'] : []),
-      ...this.remoteTargetFlags(input),
+
     ]
     return this.call('google-disconnect', flags)
   }
 
-  async googleClientExport(input: { out: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+  async googleClientExport(input: { out: string }): Promise<OrcaCall> {
     if (typeof input.out !== 'string' || input.out.trim() === '') throw new OrcaHubError('invalid-argument', 'google client export requires a non-empty out path')
-    const remoteFlags = this.remoteTargetFlags(input)
+
     try {
-      const call = await this.call('google-client-export', ['export', '--out', input.out, ...remoteFlags])
+      const call = await this.call('google-client-export', ['export', '--out', input.out])
       return { ...call, result: { exported: true } }
     } catch (error) {
       const code = error instanceof OrcaHubError && error.code === 'invalid-argument' ? 'invalid-argument' : 'runtime-error'
@@ -150,11 +149,11 @@ export class OrcaAdapterGoogle extends OrcaAdapterJira {
     }
   }
 
-  async googleClientImport(input: { file: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+  async googleClientImport(input: { file: string }): Promise<OrcaCall> {
     if (typeof input.file !== 'string' || input.file.trim() === '') throw new OrcaHubError('invalid-argument', 'google client import requires a non-empty file path')
-    const remoteFlags = this.remoteTargetFlags(input)
+
     try {
-      const call = await this.call('google-client-import', ['import', input.file, ...remoteFlags])
+      const call = await this.call('google-client-import', ['import', input.file])
       return { ...call, result: { imported: true } }
     } catch (error) {
       const code = error instanceof OrcaHubError && error.code === 'invalid-argument' ? 'invalid-argument' : 'runtime-error'

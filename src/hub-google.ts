@@ -49,23 +49,23 @@ export class OrcaHubGoogle extends OrcaHubJira {
     return (await this.adapter.googleStatus(input)).result
   }
 
-  async googleConnect(input: { services?: string; account?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
-    const { pairingCode: _pairingCode, ...ledgerInput } = input
+  async googleConnect(input: { services?: string; account?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = { ...input }
     return this.mutating('google-connected', ledgerInput, () => this.adapter.googleConnect(input))
   }
 
-  async googleDisconnect(input: { account?: string; revoke?: boolean; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
-    const { pairingCode: _pairingCode, ...ledgerInput } = input
+  async googleDisconnect(input: { account?: string; revoke?: boolean }): Promise<Record<string, unknown>> {
+    const ledgerInput = { ...input }
     return this.mutating('google-disconnected', ledgerInput, () => this.adapter.googleDisconnect(input))
   }
 
-  async googleClientExport(input: { out: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
-    const ledgerInput = input.environment === undefined ? {} : { environment: input.environment }
+  async googleClientExport(input: { out: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {}
     return this.mutating('google-client-exported', ledgerInput, () => this.adapter.googleClientExport(input))
   }
 
-  async googleClientImport(input: { file: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
-    const ledgerInput = input.environment === undefined ? {} : { environment: input.environment }
+  async googleClientImport(input: { file: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {}
     return this.mutating('google-client-imported', ledgerInput, () => this.adapter.googleClientImport(input))
   }
 
