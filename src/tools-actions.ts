@@ -285,11 +285,10 @@ export const HUB_ACTIONS = [  'status',
   'network',
   // W2511 T3C-2: confirm-gated credential-adjacent browser header write.
   'set-headers',
-  // W2154 B4-3: computer automation (15 of 16 — permissions is a user-config
-  // action, single-listed unwired; --allow-system-shortcut trimmed, see adapter).
+  // W2154 B4-3: computer automation (16 actions; --allow-system-shortcut trimmed, see adapter).
   'computer-capabilities', 'computer-list-apps', 'computer-list-windows', 'computer-get-app-state', 'computer-wait',
   'computer-launch-app', 'computer-click', 'computer-type-text', 'computer-paste-text', 'computer-hotkey',
-  'computer-press-key', 'computer-set-value', 'computer-perform-secondary-action', 'computer-drag', 'computer-scroll',
+  'computer-press-key', 'computer-set-value', 'computer-perform-secondary-action', 'computer-drag', 'computer-scroll', 'computer-permissions',
   // W2260 B1：本地纯读第一批（12 条；W2253 分档方案 §3/B1 表，全部无 confirm、不读秘密）。
   // vm-recipe-doctor 禁 --provision/--connect（不声明键，守卫显式拒绝）；cookie-sources 只列
   // 浏览器/profile 来源；environment-list 的 CLI 自身拒 --environment/--pairing-code（无其他
@@ -470,6 +469,7 @@ export const DESCRIPTION = [
   'W2436 T2 batch 2: tab-profile-use-default switches a browser tab back to the default profile (reversible); pass confirm:true with required --page and optional --worktree.',
   'Full ledger set addendum: tab-profile-created.', 'Full ledger set addendum: tab-profile-set.',
   'Full ledger set addendum: tab-profile-default-set.', 'Full ledger set addendum: tab-profile-default.',
+  'W2524 T3B: computer-permissions opens computer-use permission setup (system permission state change); pass confirm:true with optional id accessibility|screenshots and remote targeting flags. Pairing codes are omitted from ledger inputs. Ledger kind: computer-permission-set. Full ledger set addendum: computer-permission-set.',
   'reference-add and reference-remove accept pairingCode and environment to target a remote Orca server.',
   'Full ledger set addendum: reference-added.',
   'Full ledger set addendum: reference-removed.',

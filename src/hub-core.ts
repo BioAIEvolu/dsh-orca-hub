@@ -71,6 +71,7 @@ export type HubExternalEvent = {
     | 'browser-mouse-released' | 'browser-mouse-wheeled' | 'browser-found-and-acted' | 'browser-dialog-accepted' | 'browser-dialog-dismissed' | 'browser-geolocation-set' | 'browser-extension-reloaded' | 'browser-identity-set'
     | 'computer-app-launched' | 'computer-clicked' | 'computer-text-typed' | 'computer-hotkey-sent' | 'computer-dragged'
     | 'computer-scrolled' | 'computer-text-pasted' | 'computer-key-pressed' | 'computer-value-set' | 'computer-secondary-action-performed'
+    | 'computer-permission-set'
   op: string
   input: Record<string, unknown>
   result: Record<string, unknown>

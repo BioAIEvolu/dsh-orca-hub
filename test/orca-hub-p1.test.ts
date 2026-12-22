@@ -392,6 +392,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'computer-perform-secondary-action': { app: 'Finder', elementIndex: 3, findAction: 'press', confirm: true },
   'computer-drag': { app: 'Finder', fromElementIndex: 1, toElementIndex: 2, confirm: true },
   'computer-scroll': { app: 'Finder', elementIndex: 2, direction: 'down', pages: 2, confirm: true },
+  'computer-permissions': { confirm: true, id: 'accessibility' },
   // W2260 B1: local pure reads (12)
   'window-list': {},
   'window-focus': { window: 'main', confirm: true },
@@ -1822,7 +1823,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 417, 'HUB_ACTIONS.length must be 417 after W2524 T3B terminal-daemon-restart, got ' + actions.size)
+  assert.equal(actions.size, 418, 'HUB_ACTIONS.length must be 418 after W2524 T3B computer-permissions, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2840,6 +2841,8 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   // W2185 建议2：computer-click/scroll 的坐标形态样本（x/y 在底——行为对照的 y 对可改值比较）
   { action: 'computer-click', app: 'Finder', x: 1, y: 2, confirm: true },
   { action: 'computer-scroll', app: 'Finder', x: 1, y: 2, direction: 'down', confirm: true },
+  // W2187: exercise the second permission id and remote flags on exact argv.
+  { action: 'computer-permissions', id: 'screenshots', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   // W2187 建议1：file-open-changed 的 mode 形态样本（此前只有探针被拒，无 argv 级断言）
   { action: 'file-open-changed', mode: 'diff' },
   // W2187 建议2：互斥二选一动作的第二形态样本（index/path 与 extensionId/path）
@@ -3137,10 +3140,10 @@ test('W2152 A4：白名单放行大写协议（HTTP://EXAMPLE.COM/ 原样透传�
 
 // ---------- W2154（A 建议 1-5 ＋ B4-3 computer 15 条） ----------
 
-test('W2154 B4-3：15 个 computer action smoke 全走通', async () => {
+test('W2154 B4-3：16 个 computer action smoke 全走通', async () => {
   const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: recordingSpawn().spawn, statePath: null }) })
   const batch3 = HUB_ACTIONS.filter((a) => a.startsWith('computer-'))
-  assert.equal(batch3.length, 15, '15 computer actions expected, got ' + batch3.length)
+  assert.equal(batch3.length, 16, '16 computer actions expected, got ' + batch3.length)
   for (const action of batch3) {
     const receipt = await handler({ action, ...(MIN_ARGS[action] ?? {}) }) as { ok: boolean; error?: { code: string; message: string } }
     assert.equal(receipt.ok, true, action + ' failed: ' + JSON.stringify(receipt.error ?? receipt))
@@ -3580,7 +3583,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1880, 'total action-key pairs: ' + totalPairs + ' (measured after adding terminal-daemon-restart)')
+  assert.equal(totalPairs, 1884, 'total action-key pairs: ' + totalPairs + ' (measured after adding computer-permissions)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -12476,6 +12479,76 @@ test('W2524 T3B: terminal-daemon-restart records done/planned and failed/planned
   const failureReceipt = await failureHandler(input) as { ok: boolean }
   assert.equal(failureReceipt.ok, false)
   const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'terminal-daemon-restarted' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2524 T3B: computer-permissions forwards exact local and remote argv', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  await handler({ action: 'computer-permissions', id: 'accessibility', confirm: true })
+  assert.deepEqual(calls[0]!.args.slice(1), [
+    'computer', 'permissions', '--id', 'accessibility', '--json',
+  ])
+  await handler({
+    action: 'computer-permissions', id: 'screenshots', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true,
+  })
+  assert.deepEqual(calls[1]!.args.slice(1), [
+    'computer', 'permissions', '--id', 'screenshots', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+})
+
+test('W2524 T3B: computer-permissions requires confirm before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'computer-permissions', id: 'accessibility' }) as {
+    ok: boolean
+    error: { code: string; message: string }
+  }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'computer permissions opens computer-use permission setup (system permission state change) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: computer-permissions rejects invalid ids before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const id of ['camera', 7, '   ']) {
+    const receipt = await handler({ action: 'computer-permissions', id, confirm: true }) as {
+      ok: boolean
+      error: { code: string }
+    }
+    assert.equal(receipt.ok, false, JSON.stringify(id))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(id))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: computer-permissions records done/planned and failed/planned ledger rows', async () => {
+  const input = {
+    action: 'computer-permissions', id: 'screenshots', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true,
+  }
+  const success = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { configured: true } }), stderr: '',
+  }])
+  const successHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: success.spawn, statePath: null }) })
+  const successReceipt = await successHandler(input) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  const successLedger = await successHandler({ action: 'ledger-list', kind: 'computer-permission-set' }) as {
+    data: Array<{ phase: string }>
+  }
+  assert.deepEqual(successLedger.data.map((row) => row.phase), ['done', 'planned'])
+  assert.ok(!JSON.stringify(successLedger.data).includes('fake-pair-code'), 'pairing code must stay out of ledger input')
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'computer_permissions_failed', message: 'permission setup failed' } }), stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler(input) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'computer-permission-set' }) as {
     data: Array<{ phase: string }>
   }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])

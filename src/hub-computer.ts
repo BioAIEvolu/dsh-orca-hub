@@ -1,8 +1,8 @@
 import { OrcaHubBrowser } from './hub-browser.ts'
 
 /**
- * W2154 B4-3: computer surface (15 actions). Reads plain; the 10 writes drive
- * the real GUI — ledgered here, confirm-gated in tools-computer.ts.
+ * W2154 B4-3: computer surface (16 actions). Reads plain; writes are ledgered
+ * here and confirm-gated in tools-computer.ts.
  */
 export class OrcaHubComputer extends OrcaHubBrowser {
   async computerCapabilities(): Promise<Record<string, unknown>> {
@@ -63,5 +63,13 @@ export class OrcaHubComputer extends OrcaHubBrowser {
 
   async computerScroll(input: { app: string; elementIndex?: number; x?: number; y?: number; direction: string; pages?: number; fullTree?: boolean; windowId?: string; windowIndex?: number; session?: string; worktreeSel?: string; restoreWindow?: boolean; noScreenshot?: boolean; screenshotFormat?: string; screenshotScale?: number; screenshotMaxEdge?: number }): Promise<Record<string, unknown>> {
     return this.mutating('computer-scrolled', { ...input }, () => this.adapter.computerScroll(input))
+  }
+
+  async computerPermissions(input: { id?: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      ...(input.id === undefined ? {} : { id: input.id }),
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('computer-permission-set', ledgerInput, () => this.adapter.computerPermissions(input))
   }
 }

@@ -332,6 +332,7 @@ export const ORCA_VERBS = {
   'computer-perform-secondary-action': { group: 'computer', verb: 'perform-secondary-action' },
   'computer-drag': { group: 'computer', verb: 'drag' },
   'computer-scroll': { group: 'computer', verb: 'scroll' },
+  'computer-permissions': { group: 'computer', verb: 'permissions' },
   'task-create': { group: 'orchestration', sender: true },
   'task-list': { group: 'orchestration', sender: true, senderWhen: (args: string[]) => !args.includes('--run') },
   'task-update': { group: 'orchestration', sender: true },

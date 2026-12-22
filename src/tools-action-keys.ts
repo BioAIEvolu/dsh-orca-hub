@@ -338,6 +338,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'computer-perform-secondary-action': ['app', 'confirm', 'elementIndex', 'findAction', 'fullTree', 'noScreenshot', 'restoreWindow', 'screenshotFormat', 'screenshotMaxEdge', 'screenshotScale', 'sessionId', 'windowId', 'windowIndex', 'worktreeSel'],
   'computer-drag': ['app', 'confirm', 'fromElementIndex', 'fromX', 'fromY', 'fullTree', 'noScreenshot', 'restoreWindow', 'screenshotFormat', 'screenshotMaxEdge', 'screenshotScale', 'sessionId', 'toElementIndex', 'toX', 'toY', 'windowId', 'windowIndex', 'worktreeSel'],
   'computer-scroll': ['app', 'confirm', 'direction', 'elementIndex', 'fullTree', 'noScreenshot', 'pages', 'restoreWindow', 'screenshotFormat', 'screenshotMaxEdge', 'screenshotScale', 'sessionId', 'windowId', 'windowIndex', 'worktreeSel', 'x', 'y'],
+  'computer-permissions': ['confirm', 'environment', 'id', 'pairingCode'],
   'window-list': [],
   'window-focus': ['confirm', 'window'],
   'diagnostics-memory': ['environment', 'pairingCode'],
