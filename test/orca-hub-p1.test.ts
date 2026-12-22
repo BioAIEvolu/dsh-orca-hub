@@ -457,6 +457,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'reference-remove': { urls: ['https://example.com/spec'], keys: ['ENG-1'], worktree: 'name:wt', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'plugin-list': {},
   'plugin-logs': { plugin: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
+  'plugin-restart': { plugin: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'plugin-inspect': { path: './plugin' },
   'plugin-validate': { path: './plugin' },
   'plugin-catalog-list': {},
@@ -1825,7 +1826,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 420, 'HUB_ACTIONS.length must be 420 after W2524 T3B workspace-cleanup-run, got ' + actions.size)
+  assert.equal(actions.size, 421, 'HUB_ACTIONS.length must be 421 after W2524 T3B plugin-restart, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -3590,7 +3591,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 1897, 'total action-key pairs: ' + totalPairs + ' (measured after adding workspace-cleanup-run)')
+  assert.equal(totalPairs, 1901, 'total action-key pairs: ' + totalPairs + ' (measured after adding plugin-restart)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -5401,6 +5402,86 @@ test('W2511 T3C-2: plugin-logs records safe success and failure ledger rows', as
   const failureReceipt = await failureHandler({ action: 'plugin-logs', plugin: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true }) as { ok: boolean }
   assert.equal(failureReceipt.ok, false)
   const failureRows = await failureHandler({ action: 'ledger-list', kind: 'plugin-logs-read' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(failureRows.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2524 T3B: plugin-restart builds exact local and remote argv in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const local = await adapter.pluginRestart({ plugin: 'example-plugin' })
+  assert.deepEqual(local.args, ['plugin', 'restart', 'example-plugin', '--json'])
+  const remote = await adapter.pluginRestart({ plugin: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(remote.args, [
+    'plugin', 'restart', 'example-plugin', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  assert.deepEqual(remote.result, { dryRun: true })
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: plugin-restart requires confirmation before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const message = 'plugin restart restarts a plugin worker (runtime state change) — pass confirm:true to proceed'
+  for (const confirm of [undefined, false, 'true', 1]) {
+    const receipt = await handler({ action: 'plugin-restart', confirm, plugin: 7 }) as { ok: boolean; error: { code: string; message: string } }
+    assert.equal(receipt.ok, false)
+    assert.equal(receipt.error.code, 'invalid-argument')
+    assert.equal(receipt.error.message, message)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: plugin-restart rejects invalid plugin and remote arguments before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn })
+  const invalidInputs: Array<Record<string, unknown>> = [
+    {},
+    { plugin: 7 },
+    { plugin: ' ' },
+    { plugin: 'example-plugin', pairingCode: 7 },
+    { plugin: 'example-plugin', pairingCode: ' ' },
+    { plugin: 'example-plugin', environment: '' },
+  ]
+  for (const input of invalidInputs) {
+    await assert.rejects(() => adapter.pluginRestart(input as Parameters<typeof adapter.pluginRestart>[0]), { code: 'invalid-argument' }, JSON.stringify(input))
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const input of invalidInputs) {
+    const receipt = await handler({ action: 'plugin-restart', ...input, confirm: true }) as { ok: boolean; error: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(input))
+    assert.equal(receipt.error.code, 'invalid-argument', JSON.stringify(input))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2524 T3B: plugin-restart records done/planned and failed/planned ledger rows', async () => {
+  const input = {
+    action: 'plugin-restart', plugin: 'example-plugin', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true,
+  }
+  const success = recordingSpawn()
+  const successLedgerEvents: Array<Record<string, unknown>> = []
+  const successHandler = createOrcaHubHandler({
+    hub: createOrcaHub({ spawn: success.spawn, statePath: null, onLedger: (entry) => successLedgerEvents.push(entry) }),
+  })
+  const successReceipt = await successHandler(input) as { ok: boolean }
+  assert.equal(successReceipt.ok, true)
+  assert.deepEqual(success.calls[0]!.args.slice(1), [
+    'plugin', 'restart', 'example-plugin', '--pairing-code', 'fake-pair-code', '--environment', 'env1', '--json',
+  ])
+  const successRows = await successHandler({ action: 'ledger-list', kind: 'plugin-restarted' }) as { data: Array<{ phase: string }> }
+  assert.deepEqual(successRows.data.map((row) => row.phase), ['done', 'planned'])
+  assert.equal(JSON.stringify(successLedgerEvents).includes('fake-pair-code'), false)
+  assert.deepEqual(successLedgerEvents.find((entry) => entry.phase === 'done')?.input, { plugin: 'example-plugin', environment: 'env1' })
+
+  const failure = recordingSpawn([{
+    exitCode: 1,
+    stdout: JSON.stringify({ ok: false, error: { code: 'plugin_restart_failed', message: 'plugin restart failed' } }),
+    stderr: '',
+  }])
+  const failureHandler = createOrcaHubHandler({ hub: createOrcaHub({ spawn: failure.spawn, statePath: null }) })
+  const failureReceipt = await failureHandler(input) as { ok: boolean }
+  assert.equal(failureReceipt.ok, false)
+  const failureRows = await failureHandler({ action: 'ledger-list', kind: 'plugin-restarted' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(failureRows.data.map((row) => row.phase), ['failed', 'planned'])
 })
 

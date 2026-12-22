@@ -404,6 +404,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'clipboard-read': ['confirm', 'environment', 'pairingCode', 'worktree'],
   'plugin-list': ['environment', 'pairingCode'],
   'plugin-logs': ['confirm', 'environment', 'pairingCode', 'plugin'],
+  'plugin-restart': ['confirm', 'environment', 'pairingCode', 'plugin'],
   'plugin-inspect': ['path'],
   'plugin-validate': ['path'],
   'plugin-catalog-list': ['environment', 'pairingCode'],

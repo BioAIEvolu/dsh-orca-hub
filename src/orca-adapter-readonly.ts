@@ -694,34 +694,34 @@ export class OrcaAdapterReadonly extends OrcaAdapterEmulator {
     return this.call('reference-list', flags)
   }
 
+  private pluginArgs(action: 'plugin-logs' | 'plugin-restart', input: { plugin: string; pairingCode?: string; environment?: string }): string[] {
+    if (typeof input.plugin !== 'string' || input.plugin.trim() === '') throw new OrcaHubError('invalid-argument', action + ' requires <plugin-key>')
+    for (const [name, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value === undefined || (typeof value === 'string' && value.trim() !== '')) continue
+      throw new OrcaHubError('invalid-argument', action + ' ' + name + ' must be a non-empty string')
+    }
+    return [input.plugin, ...this.remoteTargetFlags(input)]
+  }
+
   async pluginList(input: { pairingCode?: string; environment?: string } = {}): Promise<OrcaCall> {
     // W2372: 'plugin list' is two segments — no duplicated verb word.
     return this.call('plugin-list', this.remoteTargetFlags(input))
   }
 
   async pluginLogs(input: { plugin: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
-    if (typeof input.plugin !== 'string' || input.plugin.trim() === '') {
-      throw new OrcaHubError('invalid-argument', 'plugin-logs requires <plugin-key>')
-    }
-    for (const [name, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
-      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
-        throw new OrcaHubError('invalid-argument', 'plugin-logs ' + name + ' must be a non-empty string')
-      }
-    }
-    try {
-      return await this.call('plugin-logs', [input.plugin, ...this.remoteTargetFlags(input)])
-    } catch {
-      throw new OrcaHubError('runtime-error', 'plugin-logs failed')
-    }
+    const flags = this.pluginArgs('plugin-logs', input)
+    try { return await this.call('plugin-logs', flags) } catch { throw new OrcaHubError('runtime-error', 'plugin-logs failed') }
+  }
+
+  async pluginRestart(input: { plugin: string; pairingCode?: string; environment?: string }): Promise<OrcaCall> {
+    return this.call('plugin-restart', this.pluginArgs('plugin-restart', input))
   }
 
   async pluginInspect(input: { path: string }): Promise<OrcaCall> {
-    // W2372: 'plugin inspect <dir>' is two segments — no duplicated verb word.
     return this.call('plugin-inspect', [input.path])
   }
 
   async pluginValidate(input: { path: string }): Promise<OrcaCall> {
-    // W2372: 'plugin validate <dir>' is two segments — no duplicated verb word.
     return this.call('plugin-validate', [input.path])
   }
 

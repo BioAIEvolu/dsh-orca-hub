@@ -3,7 +3,7 @@ import { remoteOf } from './tools-shared.ts'
 
 /**
  * W2145 B3: read-only branch table (15 actions). Pure reads — no confirm, no ledger.
- * W2511 T3C / W2524 T3B: confirmed-write exceptions in this family module include account-add, account-rm, account-select, environment-add, environment-rm, and environment-rollback.
+ * W2511 T3C / W2524 T3B: confirmed-write exceptions in this family module include account-add, account-rm, account-select, environment-add, environment-rm, environment-rollback, and plugin-restart.
  */
 export async function readonlySwitch(action: string, args: Record<string, unknown>, deps: HubToolDeps): Promise<Record<string, unknown> | undefined> {
   switch (action) {
@@ -341,6 +341,12 @@ export async function readonlySwitch(action: string, args: Record<string, unknow
       typedArg<string>(args, 'pairingCode', 'string', action)
       typedArg<string>(args, 'environment', 'string', action)
       return { ok: true, action, data: await deps.hub.pluginLogs({ plugin, ...remoteOf(args) }) } }
+  case 'plugin-restart':
+    if (args.confirm !== true) return fail('invalid-argument', 'plugin restart restarts a plugin worker (runtime state change) — pass confirm:true to proceed')
+    { const plugin = requiredString(args, 'plugin')
+      typedArg<string>(args, 'pairingCode', 'string', action)
+      typedArg<string>(args, 'environment', 'string', action)
+      return { ok: true, action, data: await deps.hub.pluginRestart({ plugin, ...remoteOf(args) }) } }
   case 'plugin-inspect':
     return { ok: true, action, data: await deps.hub.pluginInspect({ path: requiredString(args, 'path') }) }
   case 'plugin-validate':

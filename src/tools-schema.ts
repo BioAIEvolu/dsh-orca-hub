@@ -406,7 +406,7 @@ export const ORCA_HUB_PARAMETERS = {
   id: { type: 'string', description: 'plugin-create: optional --id <id>; artifacts-delete: shared artifact id (positional, required); pair-revoke: device or access-link ID from pair-devices (positional, required).' },
   publisher: { type: 'string', description: 'plugin-create: optional --publisher <name>.' },
   template: { type: 'string', description: 'plugin-create: required template from its supported list; bot-create: optional template id.' },
-  plugin: { type: 'string', description: 'plugin-shot: <plugin-key|dir> positional (required); plugin-dev-inspect/plugin-open: <plugin-key> positional (required).' },
+  plugin: { type: 'string', description: 'plugin-restart/plugin-logs: <plugin-key> positional (required); plugin-shot: <plugin-key|dir> positional (required); plugin-dev-inspect/plugin-open: <plugin-key> positional (required).' },
   panel: { type: 'string', description: 'plugin-shot: --panel <id> selector (exclusive with editor, statusBar, and window); plugin-open: optional --panel <id> selector (exclusive with editor).' },
   editor: { type: 'string', description: 'plugin-shot: --editor <file> selector (exclusive with panel, statusBar, and window); plugin-open: optional --editor <file> selector (exclusive with panel).' },
   statusBar: { type: 'boolean', description: 'plugin-shot: --status-bar selector (exclusive with panel, editor, and window).' },

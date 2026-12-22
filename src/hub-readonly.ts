@@ -281,6 +281,13 @@ export class OrcaHubReadonly extends OrcaHubEmulator {
   async pluginList(input: { pairingCode?: string; environment?: string } = {}): Promise<Record<string, unknown>> {
     return (await this.adapter.pluginList(input)).result
   }
+  async pluginRestart(input: { plugin: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
+    const ledgerInput = {
+      plugin: input.plugin,
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    }
+    return this.mutating('plugin-restarted', ledgerInput, () => this.adapter.pluginRestart(input))
+  }
   async pluginLogs(input: { plugin: string; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {
     const kind = 'plugin-logs-read'
     const ledgerInput = {
