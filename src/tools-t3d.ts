@@ -75,6 +75,17 @@ export async function t3dSwitch(action: string, args: Record<string, unknown>, d
       }
       return { ok: true, action, data: await deps.hub.botToolsRm(input) }
     }
+    case 'claude-teams': {
+      if (args.confirm !== true) return fail('invalid-argument', 'claude-teams starts Claude Code Agent Teams in the current Orca terminal (spawns agents and native splits) — pass confirm:true to proceed')
+      const claudeArgs = args.claudeArgs
+      if (claudeArgs !== undefined && typeof claudeArgs !== 'string' && !Array.isArray(claudeArgs)) {
+        return fail('invalid-argument', 'claude-teams claudeArgs must be a string or an array of non-empty strings')
+      }
+      if ((typeof claudeArgs === 'string' && claudeArgs.trim() === '') || (Array.isArray(claudeArgs) && ![...claudeArgs].every((value) => typeof value === 'string' && value.trim() !== ''))) {
+        return fail('invalid-argument', 'claude-teams claudeArgs must be a non-empty string or an array of non-empty strings')
+      }
+      return { ok: true, action, data: await deps.hub.claudeTeams({ claudeArgs: claudeArgs as string | string[] | undefined }) }
+    }
     default:
       return undefined
   }

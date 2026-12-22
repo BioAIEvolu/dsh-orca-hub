@@ -466,6 +466,7 @@ export const ORCA_VERBS = {
   'bot-create': { group: 'bot', verb: 'create' },
   'bot-post': { group: 'bot', verb: 'post' },
   'bot-reply': { group: 'bot', verb: 'reply' },
+  'claude-teams': { group: null, direct: true, noJson: true },
 } as const
 
 export type OrcaVerb = keyof typeof ORCA_VERBS

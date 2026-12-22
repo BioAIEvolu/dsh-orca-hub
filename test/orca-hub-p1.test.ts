@@ -528,6 +528,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'bot-tools-connect': { name: 'slack', finish: 'http://localhost/callback', bot: 'research', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-tools-add': { source: 'npx -y @notionhq/notion-mcp-server', name: 'notion', bot: 'assistant', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true },
   'bot-tools-rm': { name: 'notion', bot: 'assistant', pairingCode: 'fake-pair-code', environment: 'env1', confirm: true, confirmDestructive: true },
+  'claude-teams': { claudeArgs: ['--help'], confirm: true },
   'bot-create': { name: 'Triage helper', purpose: 'Routes incoming support requests.', on: 'production', template: 'custom-template', agent: 'codex', model: 'gpt-5.6', effort: 'high', watches: 'new support requests', does: 'routes each request', reports: 'daily queue summary', worktree: ['current', 'name:isolated'] },
   'bot-post': { text: 'Owner update', bot: 'assistant', pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
   'bot-reply': { text: 'Thread update', note: ['src/a.ts:1:first note', 'src/b.ts:2:second note'], file: ['C:/a.pdf', 'C:/b.pdf'], choice: ['Approve', 'Reject'], react: '👍', cardFile: 'C:/card.json', leaveThread: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
@@ -1861,7 +1862,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 429, 'HUB_ACTIONS.length must be 429 after W2549 T3D bot-tools-rm, got ' + actions.size)
+  assert.equal(actions.size, 430, 'HUB_ACTIONS.length must be 430 after W2549 T3D claude-teams, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2943,10 +2944,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-shot', plugin: 'example-plugin', window: true, pairingCode: 'orca://pair?example', environment: 'env1', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 416/416（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
-  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 416。
+test('W2169 建议2：参数键覆盖 417/417（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+  // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 417。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 416, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 417, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2963,8 +2964,8 @@ test('W2169 建议2：参数键覆盖 416/416（除 action；算法=运行时样
   }
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
-  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 416 → 本测试红。
-  assert.equal(covered.size, 416, 'covered ' + covered.size + '/416 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 417 → 本测试红。
+  assert.equal(covered.size, 417, 'covered ' + covered.size + '/417 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3692,7 +3693,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 2006, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D bot-tools-rm)')
+  assert.equal(totalPairs, 2008, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D claude-teams)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -13672,4 +13673,65 @@ test('W2549 T3D: bot-tools-rm records done/planned and failed/planned ledger row
   assert.equal(failureReceipt.ok, false)
   const failureLedger = await failureHandler({ action: 'ledger-list', kind: 'bot-tool-removed' }) as { data: Array<{ phase: string }> }
   assert.deepEqual(failureLedger.data.map((row) => row.phase), ['failed', 'planned'])
+})
+
+test('W2549 T3D: claude-teams passes local and remote args through without Orca flags in dry-run mode', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const adapter = createOrcaAdapter({ spawn, dryRun: true })
+  const local = await adapter.claudeTeams({ claudeArgs: '--help' })
+  const remote = await adapter.claudeTeams({ claudeArgs: ['--help'], pairingCode: 'fake-pair-code', environment: 'env1' })
+  assert.deepEqual(local.args, ['claude-teams', '--help'])
+  assert.deepEqual(remote.args, ['claude-teams', '--help'])
+  assert.equal(local.result.dryRun, true)
+  assert.equal(remote.result.dryRun, true)
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: claude-teams requires confirm before validation or spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  const receipt = await handler({ action: 'claude-teams', claudeArgs: 1, confirm: false }) as {
+    ok: boolean; error: { code: string; message: string }
+  }
+  assert.equal(receipt.ok, false)
+  assert.equal(receipt.error.code, 'invalid-argument')
+  assert.equal(receipt.error.message, 'claude-teams starts Claude Code Agent Teams in the current Orca terminal (spawns agents and native splits) — pass confirm:true to proceed')
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: claude-teams rejects invalid args before spawn', async () => {
+  const { spawn, calls } = recordingSpawn()
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ spawn, statePath: null }) })
+  for (const claudeArgs of [1, '', '  ', [1], ['']]) {
+    const receipt = await handler({ action: 'claude-teams', claudeArgs, confirm: true }) as { ok: boolean; error?: { code: string } }
+    assert.equal(receipt.ok, false, JSON.stringify(claudeArgs))
+    assert.equal(receipt.error?.code, 'invalid-argument', JSON.stringify(claudeArgs))
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('W2549 T3D: claude-teams records done/planned and failed/planned ledger rows without pairingCode', async () => {
+  const input = { claudeArgs: ['--help'], pairingCode: 'fake-pair-code', environment: 'env1' }
+  const success = recordingSpawn([{
+    exitCode: 0, stdout: JSON.stringify({ ok: true, result: { started: true } }), stderr: '',
+  }])
+  const capturedLedger: Array<Record<string, unknown>> = []
+  const successHub = createOrcaHub({ spawn: success.spawn, statePath: null, onLedger: (entry) => capturedLedger.push(entry) })
+  await successHub.claudeTeams(input)
+  assert.deepEqual(success.calls[0]!.args.slice(1), ['claude-teams', '--help'])
+  const expectedLedgerInput = { claudeArgs: ['--help'], environment: 'env1' }
+  assert.equal(capturedLedger.length, 2)
+  assert.deepEqual(successHub.ledger({ kind: 'claude-teams-started' }).map((row) => row.phase), ['done', 'planned'])
+  assert.ok(capturedLedger.every((entry) => JSON.stringify(entry.input) === JSON.stringify(expectedLedgerInput)))
+  assert.ok(!JSON.stringify(capturedLedger).includes('fake-pair-code'))
+
+  const failure = recordingSpawn([{
+    exitCode: 1, stdout: JSON.stringify({ ok: false, error: { code: 'claude_teams_failed', message: 'Claude Code Agent Teams failed' } }), stderr: '',
+  }])
+  const failureLedger: Array<Record<string, unknown>> = []
+  const failureHub = createOrcaHub({ spawn: failure.spawn, statePath: null, onLedger: (entry) => failureLedger.push(entry) })
+  await assert.rejects(() => failureHub.claudeTeams(input))
+  assert.equal(failure.calls.length, 1)
+  assert.deepEqual(failureHub.ledger({ kind: 'claude-teams-started' }).map((row) => row.phase), ['failed', 'planned'])
+  assert.ok(failureLedger.every((entry) => JSON.stringify(entry.input) === JSON.stringify(expectedLedgerInput)))
 })

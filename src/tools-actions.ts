@@ -357,6 +357,7 @@ export const HUB_ACTIONS = [  'status',
   'bot-set',
   'bot-tools-add',
   'bot-tools-rm',
+  'claude-teams',
   // W2335 B2 T1 余量
 ] as const
 
@@ -460,6 +461,8 @@ export const DESCRIPTION = [
   'Full ledger set addendum: bot-tool-added.',
   "W2549 T3D: bot-tools-rm removes one of a bot's own MCP tools (capability boundary change, destructive); pass confirm:true and confirmDestructive:true with required name, optional bot, and pairingCode/environment remote targeting. Pairing codes are omitted from ledger inputs. Ledger kind: bot-tool-removed.",
   'Full ledger set addendum: bot-tool-removed.',
+  'W2549 T3D: claude-teams starts Claude Code Agent Teams from inside the current Orca terminal, spawning agents and native splits; it passes all following claudeArgs through to Claude Code and requires confirm:true. It has no remote targeting flags. Ledger kind: claude-teams-started.',
+  'Full ledger set addendum: claude-teams-started.',
 'Full ledger set addendum: bot-google-setup-need-user. Full ledger set addendum: bot-google-setup-answered. Full ledger set addendum: bot-google-setup-done. Full ledger set addendum: bot-google-setup-failed.', 'Full ledger set addendum: bot-composio-setup.', 'Full ledger set addendum: bot-composio-events.', 'Full ledger set addendum: bot-tools-connected.', 'Full ledger set addendum: bot-chat-opened.', 'Full ledger set addendum: bot-create-offer.', 'Full ledger set addendum: bot-import-plan-card.', 'Full ledger set addendum: bot-import-done-card.',
 'Full ledger set addendum: automation-watch-pr-created.', 'Full ledger set addendum: bot-posted.', 'Full ledger set addendum: bot-replied.', 'Full ledger set addendum: doc-created.', 'Full ledger set addendum: doc-appended.', 'Full ledger set addendum: sheet-created.', 'Full ledger set addendum: sheet-appended.', 'Full ledger set addendum: drive-uploaded.', 'Full ledger set addendum: skill-shared.', 'Full ledger set addendum: artifact-shared.', 'Full ledger set addendum: artifact-updated.', 'Full ledger set addendum: artifact-deleted.',
 'Full ledger set addendum: artifact-unshared.',

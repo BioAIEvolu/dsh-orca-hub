@@ -449,4 +449,5 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'bot-set': ['agent', 'bot', 'confirm', 'effort', 'environment', 'model', 'pairingCode'],
   'bot-tools-add': ['bot', 'confirm', 'environment', 'name', 'pairingCode', 'source'],
   'bot-tools-rm': ['bot', 'confirm', 'confirmDestructive', 'environment', 'name', 'pairingCode'],
+  'claude-teams': ['claudeArgs', 'confirm'],
 }

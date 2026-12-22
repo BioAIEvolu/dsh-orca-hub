@@ -92,6 +92,12 @@ export interface BotToolsRmInput {
   environment?: string
 }
 
+export interface ClaudeTeamsInput {
+  claudeArgs?: string | string[]
+  pairingCode?: string
+  environment?: string
+}
+
 /** W2549 T3D: non-plugin T3D adapter methods (17 actions). */
 export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
   async automationsCreate(input: AutomationsCreateInput): Promise<OrcaCall> {
@@ -368,5 +374,25 @@ export class OrcaAdapterT3d extends OrcaAdapterT3dPlugin {
     if (input.bot !== undefined) flags.push('--bot', input.bot)
     flags.push(...this.remoteTargetFlags(input))
     return this.call('bot-tools-rm', flags)
+  }
+
+  async claudeTeams(input: ClaudeTeamsInput): Promise<OrcaCall> {
+    for (const [key, value] of Object.entries({ pairingCode: input.pairingCode, environment: input.environment })) {
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        throw new OrcaHubError('invalid-argument', `claude-teams ${key} must be a non-empty string`)
+      }
+    }
+    let flags: string[]
+    if (input.claudeArgs === undefined) {
+      flags = []
+    } else if (typeof input.claudeArgs === 'string') {
+      if (input.claudeArgs.trim() === '') throw new OrcaHubError('invalid-argument', 'claude-teams claudeArgs must be a non-empty string')
+      flags = [input.claudeArgs]
+    } else if (Array.isArray(input.claudeArgs) && [...input.claudeArgs].every((value) => typeof value === 'string' && value.trim() !== '')) {
+      flags = [...input.claudeArgs]
+    } else {
+      throw new OrcaHubError('invalid-argument', 'claude-teams claudeArgs must be a string or an array of non-empty strings')
+    }
+    return this.call('claude-teams', flags)
   }
 }
