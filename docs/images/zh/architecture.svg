@@ -16,7 +16,7 @@
   <text x="151" y="190" font-size="12" text-anchor="middle" fill="#0C447C">只调用 dsh_orca_hub</text>
   <rect x="316" y="96" width="246" height="140" rx="9" fill="#B5D4F4" stroke="#85B7EB" stroke-width="1.2"/>
   <text x="439" y="154" font-size="15" font-weight="700" text-anchor="middle" fill="#0C447C">dsh-orca-hub</text>
-  <text x="439" y="174" font-size="12" text-anchor="middle" fill="#0C447C">DSH 插件 · 421 动作路由</text>
+  <text x="439" y="174" font-size="12" text-anchor="middle" fill="#0C447C">DSH 插件 · 452 动作路由</text>
   <text x="439" y="190" font-size="12" text-anchor="middle" fill="#0C447C">confirm 闸 · ledger 账本</text>
   <rect x="604" y="96" width="248" height="140" rx="9" fill="#CECBF6" stroke="#AFA9EC" stroke-width="1.2"/>
   <text x="728" y="154" font-size="15" font-weight="700" text-anchor="middle" fill="#3C3489">Orca 执行面</text>

@@ -1,21 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 428" width="880" height="428" font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
-  <title>dsh-orca-hub 能力地图（421 个动作）</title>
+  <title>dsh-orca-hub 能力地图（452 个动作）</title>
   <defs>
     <marker id="arr-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 Z" fill="#475569"/>
     </marker>
   </defs>
   <rect x="0" y="0" width="880" height="428" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
-  <text x="28" y="42" font-size="21" font-weight="700" fill="#0F172A">一个工具，421 个动作</text>
-  <text x="28" y="67" font-size="13" fill="#475569">14 个能力组，合计 421；同一套参数校验、confirm 闸与账本。</text>
+  <text x="28" y="42" font-size="21" font-weight="700" fill="#0F172A">一个工具，452 个动作</text>
+  <text x="28" y="67" font-size="13" fill="#475569">14 个能力组，合计 452；同一套参数校验、confirm 闸与账本。</text>
   <rect x="28" y="88" width="212" height="34" rx="7" fill="#B5D4F4" stroke="#85B7EB"/>
   <text x="40" y="110" font-size="12.5" font-weight="600" fill="#0C447C">平台 / 系统工具</text>
   <rect x="194" y="93" width="40" height="24" rx="5" fill="#FFFFFF"/>
-  <text x="214" y="110" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0C447C">118</text>
+  <text x="214" y="110" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0C447C">147</text>
   <rect x="28" y="130" width="212" height="34" rx="7" fill="#B5D4F4" stroke="#85B7EB"/>
   <text x="40" y="152" font-size="12.5" font-weight="600" fill="#0C447C">内嵌浏览器自动化</text>
   <rect x="194" y="135" width="40" height="24" rx="5" fill="#FFFFFF"/>
-  <text x="214" y="152" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0C447C">63</text>
+  <text x="214" y="152" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0C447C">65</text>
   <rect x="28" y="172" width="212" height="34" rx="7" fill="#B5D4F4" stroke="#85B7EB"/>
   <text x="40" y="194" font-size="12.5" font-weight="600" fill="#0C447C">Google 系</text>
   <rect x="194" y="177" width="40" height="24" rx="5" fill="#FFFFFF"/>
@@ -88,3 +88,4 @@
   <text x="44" y="417.5" font-size="12.5" fill="#334155">未知参数显式拒绝（&lt;action&gt; does not read: …），不静默丢弃；参数表见 src/tools-action-keys.ts。</text>
 
 </svg>
+

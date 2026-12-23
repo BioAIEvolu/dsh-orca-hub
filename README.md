@@ -25,7 +25,7 @@
 
 ## 它能帮你做什么
 
-用 DS Bot 编排多 Agent 干活，麻烦往往不在「想」，而在执行层：worker 跑在哪、分支怎么隔离、跑到哪一步、关键节点谁来拍板。dsh-orca-hub 把 [Orca](https://github.com/stablyai/orca) 的执行能力收进一个工具 `dsh_orca_hub`（421 个动作），让 DS Bot 直接调度。
+用 DS Bot 编排多 Agent 干活，麻烦往往不在「想」，而在执行层：worker 跑在哪、分支怎么隔离、跑到哪一步、关键节点谁来拍板。dsh-orca-hub 把 [Orca](https://github.com/stablyai/orca) 的执行能力收进一个工具 `dsh_orca_hub`（452 个动作），让 DS Bot 直接调度。
 
 ### 把任务拆给多个 agent，各自在干净的 worktree 里跑
 
@@ -87,14 +87,14 @@
 
 ---
 
-## 一个工具，421 个动作
+## 一个工具，452 个动作
 
-`dsh_orca_hub` 用 `action` 选动作，其余字段是参数。421 个动作按能力分 14 组：
+`dsh_orca_hub` 用 `action` 选动作，其余字段是参数。452 个动作按能力分 14 组：
 
 | 组 | 数量 | 代表 action |
 |---|---:|---|
-| 平台 / 系统工具 | 118 | `environment-add` · `environment-update` · `serve` · `serve-service-install` · `pair` · `plugin-restart` · `bot-*` · `skills-*` |
-| 内嵌浏览器自动化 | 63 | `browser-snapshot` · `browser-click` · `browser-type` · `browser-screenshot` · `browser-tab-*` |
+| 平台 / 系统工具 | 147 | `environment-add` · `automations-create` · `serve-service-install` · `plugin-install` · `skills-install` · `bot-tools-add` · `claude-teams` |
+| 内嵌浏览器自动化 | 65 | `browser-snapshot` · `browser-click` · `browser-type` · `browser-tab-*` · `eval` · `exec` |
 | Google 系 | 39 | `gmail-*` · `calendar-*` · `drive-*` · `docs-*` · `sheets-*` · `contacts-find` |
 | 编排核心 | 35 | `run-create` · `task-create` · `worker-start` · `worker-wait` · `gate-create` · `gate-resolve` · `approve` |
 | Linear | 34 | `linear-issue` · `linear-search` · `linear-create` · `linear-save-issue` · `linear-comment-*` |
@@ -108,12 +108,13 @@
 | Slack | 12 | `slack-post` · `slack-read` · `slack-find` · `slack-edit` · `slack-react` |
 | Worktree | 8 | `worktree-list` · `worktree-create` · `worktree-rm` · `worktree-activate` · `worktree-current` |
 
-> 每组数量来自 `HUB_ACTIONS` 实际清单，合计 421。每个动作允许读取哪些参数键定义在 `src/tools-action-keys.ts`；传了它不读的键会直接报 `<action> does not read: …`，不会悄悄忽略。
+> 每组数量来自 `HUB_ACTIONS` 实际清单，合计 452。每个动作允许读取哪些参数键定义在 `src/tools-action-keys.ts`；传了它不读的键会直接报 `<action> does not read: …`，不会悄悄忽略。
 
 几个日常用得上的提醒：
 
 - **协作动词**：`send` / `reply` / `ask` / `check` / `deny` / `dispatch` 这类协作动词会带上显式的协调者身份 `--from`；本机没指定协调终端时，`autoSender`（默认开）会自动建一个名为 `DS Bot Orca Hub` 的协调终端。
 - **选择器解析**：`gate-list`、`task-list`、`inbox` 不带 `runId` 时靠 `cwd`（或 `ORCA_CWD`）定位工作区；解析出多个候选会返回 `selector_ambiguous` 提示你指定，不会乱选。
+- **T3D 运维与插件管理**：定时自动化（`automations-create` 等，需 `confirm:true`）、插件安装/更新（`plugin-install` · `plugin-update`）、Skills 安装（`skills-install`）、Bot 工具扩展（`bot-tools-add`）。
 - **等待上限**：`ask` / `check` / `terminal-wait` 最长等约 10 分钟，`worker-wait` 上限 300 秒；想短一点传 `timeoutMs` 就行。
 
 ---

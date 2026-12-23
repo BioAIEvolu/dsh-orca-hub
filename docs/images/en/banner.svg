@@ -6,7 +6,7 @@
   <text x="36" y="120" font-size="17" font-weight="700" fill="#0C447C">DS Bot ⇄ Orca · Multi-Agent Orchestration Hub</text>
   <text x="36" y="145" font-size="12.5" fill="#475569">DeepSeek Harness plugin · one tool · fail-closed · human gates</text>
   <rect x="36" y="166" width="136" height="32" rx="16" fill="#B5D4F4" stroke="#85B7EB"/>
-  <text x="104" y="187" font-size="12.5" font-weight="600" text-anchor="middle" fill="#0C447C">421 actions</text>
+  <text x="104" y="187" font-size="12.5" font-weight="600" text-anchor="middle" fill="#0C447C">452 actions</text>
   <rect x="188" y="166" width="136" height="32" rx="16" fill="#CECBF6" stroke="#AFA9EC"/>
   <text x="256" y="187" font-size="12.5" font-weight="600" text-anchor="middle" fill="#3C3489">1 tool call</text>
   <rect x="36" y="208" width="146" height="32" rx="16" fill="#9FE1CB" stroke="#5DCAA5"/>

@@ -25,7 +25,7 @@
 
 ## What it does for you
 
-Orchestrating agents in DS Bot is the easy half. The messy half is execution: where workers run, how branches stay isolated, what stage each one reached, and who signs off at risky moments. dsh-orca-hub wraps [Orca](https://github.com/stablyai/orca)'s execution layer into a single tool — `dsh_orca_hub`, 421 actions — so DS Bot can drive it directly.
+Orchestrating agents in DS Bot is the easy half. The messy half is execution: where workers run, how branches stay isolated, what stage each one reached, and who signs off at risky moments. dsh-orca-hub wraps [Orca](https://github.com/stablyai/orca)'s execution layer into a single tool — `dsh_orca_hub`, 452 actions — so DS Bot can drive it directly.
 
 ### Split work across agents, each in a clean worktree
 
@@ -87,14 +87,14 @@ Responses look like `{ "ok": true, "action": "run-create", "data": { … } }`, o
 
 ---
 
-## One tool, 421 actions
+## One tool, 452 actions
 
-Pick the verb with `action`; everything else is parameters. The 421 actions fall into 14 groups:
+Pick the verb with `action`; everything else is parameters. The 452 actions fall into 14 groups:
 
 | Group | Count | Representative actions |
 |---|---:|---|
-| Platform / system | 118 | `environment-add` · `environment-update` · `serve` · `serve-service-install` · `pair` · `plugin-restart` · `bot-*` · `skills-*` |
-| Embedded browser | 63 | `browser-snapshot` · `browser-click` · `browser-type` · `browser-screenshot` · `browser-tab-*` |
+| Platform / system | 147 | `environment-add` · `automations-create` · `serve-service-install` · `plugin-install` · `skills-install` · `bot-tools-add` · `claude-teams` |
+| Embedded browser | 65 | `browser-snapshot` · `browser-click` · `browser-type` · `browser-tab-*` · `eval` · `exec` |
 | Google | 39 | `gmail-*` · `calendar-*` · `drive-*` · `docs-*` · `sheets-*` · `contacts-find` |
 | Orchestration core | 35 | `run-create` · `task-create` · `worker-start` · `worker-wait` · `gate-create` · `gate-resolve` · `approve` |
 | Linear | 34 | `linear-issue` · `linear-search` · `linear-create` · `linear-save-issue` · `linear-comment-*` |
@@ -108,12 +108,13 @@ Pick the verb with `action`; everything else is parameters. The 421 actions fall
 | Slack | 12 | `slack-post` · `slack-read` · `slack-find` · `slack-edit` · `slack-react` |
 | Worktree | 8 | `worktree-list` · `worktree-create` · `worktree-rm` · `worktree-activate` · `worktree-current` |
 
-> Group counts come from the actual `HUB_ACTIONS` list and sum to 421. Which parameter keys each action reads is defined in `src/tools-action-keys.ts`; passing a key an action doesn't read fails explicitly with `<action> does not read: …` rather than being silently dropped.
+> Group counts come from the actual `HUB_ACTIONS` list and sum to 452. Which parameter keys each action reads is defined in `src/tools-action-keys.ts`; passing a key an action doesn't read fails explicitly with `<action> does not read: …` rather than being silently dropped.
 
 A few practical notes:
 
 - **Collaboration verbs**: `send`, `reply`, `ask`, `check`, `deny`, and `dispatch` pass an explicit coordinator identity (`--from`). If none is set on this machine, `autoSender` (on by default) reuses or creates a coordinator terminal named `DS Bot Orca Hub`.
 - **Selector resolution**: `gate-list`, `task-list`, and `inbox` resolve the workspace via `cwd` (or `ORCA_CWD`) when `runId` is omitted. If several workspaces match, they return `selector_ambiguous` instead of guessing.
+- **T3D operations & plugin management**: scheduled automations (`automations-create`, requires `confirm:true`), plugin install/update (`plugin-install` · `plugin-update`), skill installs (`skills-install`), and bot tool management (`bot-tools-add`).
 - **Wait limits**: `ask`, `check`, and `terminal-wait` block for at most ~10 minutes, and `worker-wait` up to 300 seconds. Pass `timeoutMs` to shorten.
 
 ---
