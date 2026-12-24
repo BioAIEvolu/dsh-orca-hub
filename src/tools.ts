@@ -245,8 +245,34 @@ export function createOrcaHubHandler(deps: HubToolDeps) {
   }
 }
 
+/** W2698/W2701: the calling session id from the tool exec (DSH Agent or a bare id). */
+function callerSessionId(exec: unknown): string | undefined {
+  const agent = (exec as { agent?: unknown } | undefined)?.agent
+  if (typeof agent === 'string' && agent !== '') return agent
+  if (agent && typeof agent === 'object') {
+    const id = (agent as { id?: unknown }).id
+    if (typeof id === 'string' && id !== '') return id
+  }
+  return undefined
+}
+
+/** W2698/W2701: a run id learned from one tool result (run-create returns data.runId). */
+function resultRunId(result: unknown): string | undefined {
+  if (!result || typeof result !== 'object') return undefined
+  const data = (result as { data?: unknown }).data
+  if (data && typeof data === 'object') {
+    const rid = (data as { runId?: unknown }).runId
+    if (typeof rid === 'string' && rid !== '') return rid
+    const id = (data as { id?: unknown }).id
+    if (typeof id === 'string' && id.startsWith('run-')) return id
+  }
+  const rid2 = (result as { runId?: unknown }).runId
+  return typeof rid2 === 'string' && rid2 !== '' ? rid2 : undefined
+}
+
 /** Build the DSH defineTool-compatible object without importing a host package. */
 export function createDshOrcaTool(deps: HubToolDeps, defineTool?: (spec: Record<string, unknown>) => unknown): unknown {
+  const handler = createOrcaHubHandler(deps)
   const spec = {
     // W2279：统一工具名 dsh_orca_hub（DS Bot 插件与 DSH bundle 同名；单一工具面）。
     name: 'dsh_orca_hub',
@@ -256,7 +282,18 @@ export function createDshOrcaTool(deps: HubToolDeps, defineTool?: (spec: Record<
       schema: ORCA_HUB_OUTPUT_SCHEMA,
       render: (_args: unknown, value: unknown) => [{ type: 'text', text: JSON.stringify(value) }],
     },
-    execute: createOrcaHubHandler(deps),
+    execute: async (args: Record<string, unknown> = {}, exec?: unknown) => {
+      // W2698/W2701: capture the calling session (exec.agent) for return-wake affinity.
+      const caller = callerSessionId(exec)
+      const argRunId = typeof args.runId === 'string' && args.runId !== '' ? args.runId : undefined
+      if (caller) { try { deps.hub.noteCaller(caller, argRunId) } catch { /* affinity is best-effort */ } }
+      const result = await handler(args)
+      if (caller) {
+        const runId = argRunId ?? resultRunId(result)
+        if (runId) { try { deps.hub.noteCaller(caller, runId) } catch { /* affinity is best-effort */ } }
+      }
+      return result
+    },
   }
   return defineTool ? defineTool(spec) : spec
 }

@@ -4,6 +4,7 @@ import { createOrcaAdapter, type OrcaAdapterComputer as OrcaAdapter, type OrcaAd
 import { arrayField, normalizeRun, normalizeTask, normalizeWorker, stringField } from './parse.ts'
 import { OrcaJournal, type OrcaJournalEntry, type OrcaJournalFilter } from './journal.ts'
 import { OrcaRunBindings, type OrcaRunBinding } from './bindings.ts'
+import { ReturnAffinity, affinityPathFor } from './return-affinity.ts'
 import { normalizeMessage, parseCheckDocument } from './message-return-watcher.ts'
 
 /** W2330: the ledger instance shape (loose to avoid a hard type dependency). */
@@ -118,6 +119,8 @@ export class OrcaHubCore {
   readonly adapter: OrcaAdapter
   /** Durable run bindings (memory-only when statePath is undefined or null). */
   readonly bindings: OrcaRunBindings
+  /** W2696: session affinity for return-wake (last caller + per-run mapping). */
+  readonly returnAffinity: ReturnAffinity
   protected readonly journal: OrcaJournal
   protected readonly options: OrcaHubOptions
 
@@ -125,7 +128,19 @@ export class OrcaHubCore {
     this.options = options
     this.adapter = createOrcaAdapter(options)
     this.bindings = new OrcaRunBindings(options.statePath)
+    this.returnAffinity = new ReturnAffinity(affinityPathFor(options.statePath))
     this.journal = new OrcaJournal(options.journalMax)
+  }
+
+  /** W2696: record which session used the hub tool (exec.agent captured in tools.ts). */
+  noteCaller(sessionId: string, runId?: string): void {
+    this.returnAffinity.note(sessionId, runId)
+  }
+
+  /** W2698/W2701/W2703: wake target for a delivery — run affinity only. Unknown or missing
+   *  runId returns undefined (ledger-only); there is intentionally NO last-caller guess. */
+  wakeTargetSessionFor(runId?: string): string | undefined {
+    return this.returnAffinity.forRun(runId)
   }
 
   protected emit(kind: HubExternalEvent['kind'], input: Record<string, unknown>, call: OrcaCall): void {

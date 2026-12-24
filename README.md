@@ -132,6 +132,30 @@
 
 ---
 
+## 消息回流与直投唤醒
+
+Orca worker 跑完后，结果默认会直接送回到发起它的那个会话，**开箱即用：不需要额外脚本、端口或手工配置 `schedule_script`**。
+
+- **默认链路（收信 + 入账 + 直投唤醒）**：消息回流 watcher 默认开启（`messageReturn.enabled` 默认 `true`），自动收集 worker 交付并记入 `return-pending` 账本；内建投递器 `messageReturn.wake` 默认 `true`（未显式配置 `onDelivery` 时），在插件进程内按会话亲缘找到目标会话，通过 DSH 宿主 API `agent.followup`（回退 `agent.send` / `inbox.enqueue`）把交付直接交给该会话唤醒——走宿主内部 API，不新开子进程、不额外轮询。
+- **配置开关**：
+  - `messageReturn.enabled: false`：整体关闭消息回流（不建账本、不起 watcher、不做唤醒）。
+  - `messageReturn.wake: false`：watcher 与账本照常工作，但**只入账不唤醒**（退回 ledger-only，可用 `return-pending` 动作手动对账消费）。
+  - **显式 `onDelivery` 优先**：如果通过代码配置了自定义 `messageReturn.onDelivery` 回调函数，优先用它投递，内建唤醒自动让位。
+- **会话亲缘（唤醒到哪个会话）**：调用 `dsh_orca_hub` 工具时会自动从执行上下文（`exec.agent`）取调用方 `sessionId`，并记录它与 `runId` 的映射——`runId` 既取自工具参数，也取自工具返回结果（例如 `run-create` 新建出来的 run）。
+  - **首次记录为准（first-writer-wins）**：同一 `runId` 一旦记上目标会话，后续其他会话或重复调用都不会覆盖它。
+  - **无亲缘不猜测**：没有 `lastCaller`（最后调用者）回退。遇到未知 `runId`、缺少 `runId` 或从未记录过亲缘的 run，**只入账、不唤醒**，不会错投到别的会话。
+  - **落盘与防抖**：映射和唤醒去重状态保存在 `statePath` 同目录的 `return-affinity.json`（`statePath` 为空时只存内存）。只在状态变化时写入、按 300ms 防抖合并落盘，并在正常退出时兜底补写；单次写盘失败不影响内存数据，也不会破坏磁盘上的旧文件。
+- **失败处理与幂等**：
+  - **唤醒失败保留 pending**：找不到会话 Agent 或入队（`followup`）抛异常时，账本记录保持 `pending`（`markFailed`），随时可用 `return-pending` 动作列出并对账消费，不丢交付。
+  - **幂等去重（同一 requestId 不二次唤醒）**：先查账本是否已 `delivered`（已交付直接跳过）；再按账本 `requestId`（由 `runtimeId/runId/deliveryId` 组成）记入 `woken` 集合——已唤醒过的投递即使重投（哪怕账本记录被重置回 `pending`）也不会再发一次 `followup`。
+  - **flush 失败只记日志、不重复唤醒**：消息通过 `followup` 入队成功后即视为投递成功；若随后的宿主会话持久化 `flush` 返回 `false` 或抛异常，只记录一条 `return.wake.flush-false` 日志，仍会标记已唤醒和 `delivered`，不退回 `pending`、不重投唤醒。
+- **已知边界**：
+  - 容量上限：`woken` 去重集合上限 **500** 条（按先进先出 FIFO 淘汰最旧项，极老投递若账本记录也已清理，理论上可能被重唤醒）；`runs` 亲缘映射上限 200 条。
+  - `first-writer-wins` **没有改绑 API**：先到先得后无法换绑到别的会话；而且任何会话只要在工具参数里带了同一个 `runId` 先调一次工具（比如只是查一下 `run-show`），就会占下这个 `runId` 的唤醒目标。
+  - **验证范围**：上述链路已通过单元测试与隔离桩宿主独立验证，**尚未在真实 DSH 宿主加载下与真实 Orca watcher 全链路（peek → deliver → consume）做端到端实跑**。
+
+---
+
 ## 配置
 
 多数场景装完即用。需要定制时，通过插件的 `apply(ctx, config)`（或同名环境变量）调整：
@@ -152,11 +176,11 @@
 | `statePath` | `ORCA_HUB_STATE_PATH` | `~/.dsh/orca-hub/state.json` | Run 绑定持久化文件；设为 `null` 则只存内存 |
 | `journalMax` | — | `200` | 账本环形缓冲保留条数 |
 | `onEvent` / `onLedger` | — | — | Orca 调用成功后的回调（事件 / 账本） |
-| `messageReturn.enabled` | — | `true`（W2689 开箱即用） | 消息回流 watcher 总开关；**默认开启**——Orca 可用即自动启动，不可用时静默退避不报错；显式设 `false` 关闭 |
+| `messageReturn.enabled` | — | `true` | 消息回流总开关；默认开启（watcher 收信入账 + 内建直投唤醒，Orca 不可用时静默退避）；设 `false` 整体关闭 |
+| `messageReturn.wake` | — | `true` | 内建插件内直投唤醒（`agent.followup`）；未配置显式 `onDelivery` 时生效，设 `false` 退回只入账不唤醒（ledger-only） |
+| `messageReturn.onDelivery` | — | — | 自定义投递回调函数（仅程序化配置可用，YAML 无法写函数）；显式配置时优先于内建 `wake` |
 
-messageReturn 的 runs、onDelivery、onReturnState、ledgerFilePath、watcher 等子项见 src/index.ts。
-
-**开箱即用（W2689）**：装上插件、不写任何配置，消息回流即默认工作——watcher 自动启动（缺省通过协调终端 handle 拉起 Orca check --peek 轮询；本机没有 Orca CLI 时静默退避，不报错、不产生残留），worker 交付经 return-pending 账本入收件箱；投递回调（onDelivery）无需配置——账本 pending 记录由 return-pending 动作对账消费。想要旧行为（完全关闭），在 cordis.patch.yml 里写 messageReturn.enabled: false。
+其余 `messageReturn` 子项（`runs`、`onReturnState`、`ledgerFilePath`、`watcher` 等）见 `src/index.ts`。消息回流的默认投递方式、会话亲缘规则、失败处理与已知边界见上文 [消息回流与直投唤醒](#消息回流与直投唤醒)。
 
 </details>
 

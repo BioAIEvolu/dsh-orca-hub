@@ -4,6 +4,7 @@ import type { DsBotMountOptions } from './dsbot-plugin.ts'
 import { createDshOrcaTool } from './tools.ts'
 import { createMessageReturnWatcher } from './message-return-watcher.ts'
 import { createReturnLedger } from './return-ledger.ts'
+import { deliverBuiltinWake } from './return-wake.ts'
 import { dirname, join } from 'node:path'
 import { spawn as nodeSpawn } from 'node:child_process'
 
@@ -22,6 +23,8 @@ export interface MessageReturnConfig {
   ledgerFilePath?: string
   /** Watcher tuning passthrough (caps, window, backoff, binary). */
   watcher?: Record<string, unknown>
+  /** W2698/W2701: built-in in-process wake (session affinity → agent.followup). Default true; ignored when an explicit onDelivery callback is configured. */
+  wake?: boolean
 }
 
 export interface DshOrcaHubConfig extends OrcaHubOptions, DsBotMountOptions {
@@ -85,10 +88,37 @@ export async function attach(host: HostCtx, config: DshOrcaHubConfig = {}): Prom
     // W2332: no explicit ledger path + no state file → memory-only ledger (never cwd-relative residue).
     const ledgerFilePath = mrConfig.ledgerFilePath ?? (typeof stateFile === 'string' ? join(dirname(stateFile), 'return-pending.jsonl') : undefined)
     const ledger = createReturnLedger({ filePath: ledgerFilePath, log: (event, detail) => log('return-ledger.' + event, detail) })
+    // W2698/W2701 (W2693 option A): built-in in-process wake. The bundle is a
+    // cordis plugin — attach's host ctx exposes the same primitives ds-bot's
+    // deliverWake uses (ctx.get('sessionController').resolveAgent / ctx.get('agents'),
+    // then agent.followup(message) → send → inbox.enqueue). Zero new process,
+    // zero port, zero extra polling. A wake failure throws into deliver's catch
+    // below → ledger.markFailed → the record stays PENDING for return-pending
+    // reconciliation; no session affinity → the same ledger-only fallback.
+    const builtinWakeEnabled = typeof mrConfig.onDelivery !== 'function' && mrConfig.wake !== false
     const deliver = async (delivery: Record<string, unknown>): Promise<boolean> => {
       const rec = ledger.recordPending(delivery)
       if (rec.status === 'delivered') return true // already delivered — idempotent skip
-      if (typeof mrConfig.onDelivery !== 'function') {
+      let deliverer: ((d: Record<string, unknown>) => boolean | void | Promise<boolean>) | undefined
+      if (typeof mrConfig.onDelivery === 'function') deliverer = mrConfig.onDelivery
+      else if (builtinWakeEnabled) {
+        deliverer = async (d) => {
+          // W2703: per-delivery idempotency key (ledger requestId = runtimeId/runId/deliveryId).
+          // A delivery whose followup was already enqueued never wakes twice — even if a
+          // previous attempt ended with a flush gap or the ledger record was reset to pending.
+          const deliveryKey = rec.requestId
+          if (hub.returnAffinity.hasWoken(deliveryKey)) return true
+          const sessionId = hub.wakeTargetSessionFor(typeof d.runId === 'string' ? d.runId : undefined)
+          if (!sessionId) throw new Error('no session affinity (ledger-only)')
+          const woke = await deliverBuiltinWake(host, sessionId, d)
+          if (!woke.ok) throw new Error(String(woke.reason ?? 'wake failed').slice(0, 200))
+          if (woke.flushed === false) log('return.wake.flush-false', { runId: d.runId ?? null, deliveryKey })
+          hub.returnAffinity.markWoken(deliveryKey)
+          try { hub.returnAffinity.flush() } catch { /* best-effort */ }
+          return true
+        }
+      }
+      if (!deliverer) {
         // W2331 blocker 3: YAML config cannot provide functions. Without a
         // deliverer the delivery stays PENDING in the ledger (never lost) —
         // the in-box query/reconciliation path picks it up.
@@ -96,7 +126,7 @@ export async function attach(host: HostCtx, config: DshOrcaHubConfig = {}): Prom
         return false
       }
       try {
-        const ok = await mrConfig.onDelivery(delivery) // await Promise results (W2331)
+        const ok = await deliverer(delivery) // await Promise results (W2331)
         if (ok) { ledger.markDelivered(rec.requestId); return true }
         ledger.markFailed(rec.requestId, 'deliverer reported failure')
         return false
@@ -105,6 +135,7 @@ export async function attach(host: HostCtx, config: DshOrcaHubConfig = {}): Prom
         return false
       }
     }
+
     const watcher = createMessageReturnWatcher({
       // W2393: the peek/consume --terminal is the hub's coordinator terminal
       // HANDLE, resolved fresh at every launch (a late-appearing autoSender

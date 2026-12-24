@@ -132,6 +132,30 @@ Four layers, each with a single job:
 
 ---
 
+## Message return and direct wake
+
+When an Orca worker finishes, its delivery comes back to the session that started it **out of the box — no extra script, port, or manual `schedule_script` setup**.
+
+- **Default flow (collect, record, wake in-process)**: the message-return watcher is on by default (`messageReturn.enabled` defaults to `true`), collecting worker deliveries into the `return-pending` ledger. The built-in deliverer is on by default as well (`messageReturn.wake` defaults to `true` when no explicit `onDelivery` is set): inside the plugin process it resolves the target session by run affinity and hands the delivery to the DSH host API `agent.followup` (falling back to `agent.send` / `inbox.enqueue`) to wake that session — in-process host APIs, with no extra subprocess or polling loop.
+- **Config switches**:
+  - `messageReturn.enabled: false`: turns message return off entirely (no ledger, no watcher, no wake).
+  - `messageReturn.wake: false`: the watcher and ledger keep working, but deliveries are **only recorded, not woken** (ledger-only; reconcile them with the `return-pending` action).
+  - **Explicit `onDelivery` wins**: if you provide a custom `messageReturn.onDelivery` function (programmatic config), it is used first and the built-in wake steps aside.
+- **Session affinity (which session gets woken)**: calling the `dsh_orca_hub` tool takes the caller's `sessionId` from the execution context (`exec.agent`) and records its mapping to a `runId` — taken either from tool arguments or from the tool result (such as the `runId` returned by `run-create`).
+  - **First-writer-wins**: once a `runId` has a target session, later calls from other sessions or duplicate calls never overwrite it.
+  - **No guessing without affinity**: there is no `lastCaller` fallback. Unknown `runId`, missing `runId`, or runs never seen in a tool call **only get recorded in the ledger, never woken** — deliveries never go to an unrelated session.
+  - **Persistence and debounce**: affinity and wake-dedup state live in `return-affinity.json` next to `statePath` (memory-only when `statePath` is unset). Writes happen only when state changes, debounced by 300ms to coalesce bursts, with a fallback flush on normal process exit; a failed write keeps in-memory state intact and never clobbers the previous file on disk.
+- **Failure handling and idempotency**:
+  - **Wake failure stays pending**: if no session agent can be resolved or enqueueing (`followup`) throws, the ledger record stays `pending` (`markFailed`) so `return-pending` can list and reconcile it — deliveries are not lost.
+  - **Idempotent retries (same requestId never wakes twice)**: first skips records already marked `delivered` in the ledger; then tracks a `woken` set keyed by ledger `requestId` (`runtimeId/runId/deliveryId`) — re-delivering the same delivery never enqueues a second `followup`, even if its ledger entry was reset to `pending`.
+  - **Flush failure logs only, never re-wakes**: once a message is enqueued via `followup`, delivery counts as successful. If the subsequent host session `flush` returns `false` or throws, only a `return.wake.flush-false` log line is emitted while `woken` and ledger `delivered` are still recorded — it stays out of `pending` and is not retried into the inbox.
+- **Known limits**:
+  - Bounded caches: the `woken` dedup set is capped at **500** entries (FIFO eviction of oldest keys; a very old delivery evicted from both `woken` and the ledger could theoretically wake again); `runs` affinity is capped at 200 entries.
+  - `first-writer-wins` **has no rebind API**: once bound, a run's target cannot be changed; any session that calls a tool with that `runId` first (even just a `run-show` lookup) claims the wake target for that run.
+  - **Verification scope**: this flow has passed unit tests and independent verification against an isolated mock host matching kernel contracts, but has **not yet been run end-to-end with a real Orca watcher (`peek → deliver → consume`) in a live DSH host**.
+
+---
+
 ## Configuration
 
 It works out of the box. To customize, pass options to `apply(ctx, config)` or set the matching environment variables:
@@ -152,9 +176,11 @@ It works out of the box. To customize, pass options to `apply(ctx, config)` or s
 | `statePath` | `ORCA_HUB_STATE_PATH` | `~/.dsh/orca-hub/state.json` | Run-binding persistence path; `null` keeps state in memory only |
 | `journalMax` | — | `200` | Ledger ring-buffer size |
 | `onEvent` / `onLedger` | — | — | Callbacks after successful Orca calls (event / ledger) |
-| `messageReturn.enabled` | — | `true` (W2689 out-of-box) | Message-return watcher master switch; **on by default** — auto-starts when Orca is available, silently backs off otherwise; set `false` to opt out |
+| `messageReturn.enabled` | — | `true` | Message-return master switch; on by default (watcher records into the ledger + built-in direct wake, silently backs off when Orca is unavailable); set `false` to disable entirely |
+| `messageReturn.wake` | — | `true` | Built-in in-process direct wake (`agent.followup`); applies when no explicit `onDelivery` is set; `false` falls back to record-only (ledger-only) |
+| `messageReturn.onDelivery` | — | — | Custom delivery callback (programmatic config only; functions cannot be expressed in YAML); when set, takes precedence over built-in `wake` |
 
-Nested `messageReturn` fields (`runs`, `onDelivery`, `onReturnState`, `ledgerFilePath`, `watcher`, …) are documented in `src/index.ts`.
+Other `messageReturn` fields (`runs`, `onReturnState`, `ledgerFilePath`, `watcher`, …) are documented in `src/index.ts`. See [Message return and direct wake](#message-return-and-direct-wake) above for delivery behavior, affinity rules, failure handling, and known limits.
 
 </details>
 
