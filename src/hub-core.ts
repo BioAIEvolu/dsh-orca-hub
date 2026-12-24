@@ -5,6 +5,8 @@ import { arrayField, normalizeRun, normalizeTask, normalizeWorker, stringField }
 import { OrcaJournal, type OrcaJournalEntry, type OrcaJournalFilter } from './journal.ts'
 import { OrcaRunBindings, type OrcaRunBinding } from './bindings.ts'
 import { ReturnAffinity, affinityPathFor } from './return-affinity.ts'
+import { ExternalEventWriter, defaultExternalEventsPath, type ExternalEvent, type ExternalEventsConfig } from './external-events.ts'
+import { WorkerSessionRegistry } from './worker-session-lookup.ts'
 import { normalizeMessage, parseCheckDocument } from './message-return-watcher.ts'
 
 /** W2330: the ledger instance shape (loose to avoid a hard type dependency). */
@@ -94,11 +96,15 @@ export interface OrcaHubOptions extends OrcaAdapterOptions {
   statePath?: string | null
   /** Journal ring size (default 200). */
   journalMax?: number
+  /** External collaborator event stream (JSONL). Default off — nothing written unless enabled. */
+  externalEvents?: ExternalEventsConfig
   /** W2443: worker-start defaults applied when the caller omits agent/model/effort —
    * e.g. a routing model the hub's operator wants as the team default (the config
    * lives in the profile patch). Explicit call values always win; unset fields
    * fall through to the previous behavior (agent required, model/effort omitted). */
   workerDefaults?: { agent?: string; model?: string; effort?: string }
+  /** Optional backfill timing for resolving worker orcaSessionId from agent list. */
+  workerSessionLookup?: { intervalMs?: number; maxAttempts?: number; setTimer?: (fn: () => void, ms: number) => unknown; clearTimer?: (handle: unknown) => void }
 }
 
 export interface TaskRef {
@@ -121,6 +127,12 @@ export class OrcaHubCore {
   readonly bindings: OrcaRunBindings
   /** W2696: session affinity for return-wake (last caller + per-run mapping). */
   readonly returnAffinity: ReturnAffinity
+  /** External event writer (inert unless enabled + path resolvable). */
+  readonly externalEvents: ExternalEventWriter
+  /** Small in-memory correlation maps (bounded) linking dispatchId ↔ runId for events. */
+  private readonly externalDispatchToRun = new Map<string, string>()
+  private readonly externalRunToDispatch = new Map<string, string>()
+  private readonly workerSessions: WorkerSessionRegistry
   protected readonly journal: OrcaJournal
   protected readonly options: OrcaHubOptions
 
@@ -129,6 +141,10 @@ export class OrcaHubCore {
     this.adapter = createOrcaAdapter(options)
     this.bindings = new OrcaRunBindings(options.statePath)
     this.returnAffinity = new ReturnAffinity(affinityPathFor(options.statePath))
+    const extCfg = options.externalEvents ?? {}
+    const explicitExtPath = typeof extCfg.filePath === 'string' && extCfg.filePath.trim() !== '' ? extCfg.filePath : undefined
+    this.externalEvents = new ExternalEventWriter(extCfg.enabled === true ? (explicitExtPath ?? defaultExternalEventsPath(options.statePath)) : null)
+    this.workerSessions = new WorkerSessionRegistry(this.returnAffinity, { listTerminals: async () => (await this.adapter.terminalList()).result, listAgents: async () => (await this.adapter.agentList()).result, ...(options.workerSessionLookup ?? {}) })
     this.journal = new OrcaJournal(options.journalMax)
   }
 
@@ -364,7 +380,16 @@ export class OrcaHubCore {
       const worker = normalizeWorker(call.result)
       dispatchId = stringField(call.result, 'dispatchId', 'id', 'dispatch_id') ?? (worker ? stringField(worker, 'dispatchId') : undefined)
       if (!dispatchId) throw new OrcaHubError('unparseable', 'Orca worker-start returned no dispatch id', { verb: 'worker-start', result: call.result })
-    } catch (error) { this.failJournal('worker-started', error); throw error }
+    } catch (error) {
+      const runId = typeof input.runId === 'string' && input.runId !== '' ? input.runId : undefined
+      this.emitExternal({
+        source: 'orca-hub', type: 'worker-failed', at: new Date().toISOString(),
+        ...(runId !== undefined ? { runId } : {}),
+        ...(runId !== undefined && this.returnAffinity.forRun(runId) !== undefined ? { callerSessionId: this.returnAffinity.forRun(runId) } : {}),
+        detail: { phase: 'worker-start', agent, errorCode: error instanceof OrcaHubError ? error.code : 'runtime-error' },
+      })
+      this.failJournal('worker-started', error); throw error
+    }
     const result = {
       ...call.result,
       ...worker,
@@ -372,6 +397,23 @@ export class OrcaHubCore {
       agent: stringField(call.result, 'agent') ?? agent,
     }
     this.emit('worker-started', { runId: input.runId, taskId: input.taskId, agent }, { ...call, result })
+    // External collaborator event — worker-started (real dispatchId only).
+    // Hard acceptance: parse orca_session_id into affinity; absent = omitted, never crash.
+    try {
+      const runId = typeof input.runId === 'string' && input.runId !== '' ? input.runId : stringField(result, 'runId', 'run_id')
+      const workerSessionId = await this.workerSessions.onStart({ dispatchId, runId, result, agent, externalEnabled: this.externalEvents.enabled })
+      if (runId !== undefined) this.trackExternalDispatch(runId, dispatchId)
+      const stateValue = stringField(result, 'state')
+      this.emitExternal({
+        source: 'orca-hub', type: 'worker-started', at: new Date().toISOString(),
+        ...(runId !== undefined ? { runId } : {}),
+        dispatchId,
+        ...(workerSessionId !== undefined ? { workerSessionId } : {}),
+        ...(runId !== undefined && this.returnAffinity.forRun(runId) !== undefined ? { callerSessionId: this.returnAffinity.forRun(runId) } : {}),
+        ...(typeof input.name === 'string' && input.name !== '' ? { subject: input.name } : {}),
+        detail: { agent, ...(stateValue !== undefined ? { state: stateValue } : {}) },
+      }, 'worker-started:' + dispatchId)
+    } catch { /* external events are best-effort; never break the hub call */ }
     return result
   }
 
@@ -388,12 +430,82 @@ export class OrcaHubCore {
 
   async stopWorker(dispatchId: string, remote?: OrcaRemoteTarget): Promise<Record<string, unknown>> {
     // W2108: fencing/stopping a worker is an external effect — ledger it.
-    return this.mutating('worker-stopped', { dispatchId }, () => this.adapter.workerStop(dispatchId, remote))
+    // Emit worker-stopped ONLY after the stop actually succeeds (never fake positive on failure).
+    try {
+      const result = await this.mutating('worker-stopped', { dispatchId }, () => this.adapter.workerStop(dispatchId, remote))
+      this.emitExternalWorkerEnd('stop', dispatchId, 'stop')
+      return result
+    } catch (error) {
+      this.emitExternalWorkerFailure('worker-stop', dispatchId, error)
+      throw error
+    }
   }
 
   async releaseWorker(dispatchId: string, remote?: OrcaRemoteTarget): Promise<Record<string, unknown>> {
     // W2108: archiving + releasing the terminal is an external effect — ledger it.
-    return this.mutating('worker-released', { dispatchId }, () => this.adapter.workerRelease(dispatchId, remote))
+    try {
+      const result = await this.mutating('worker-released', { dispatchId }, () => this.adapter.workerRelease(dispatchId, remote))
+      this.emitExternalWorkerEnd('release', dispatchId, 'release')
+      return result
+    } catch (error) {
+      this.emitExternalWorkerFailure('worker-release', dispatchId, error)
+      throw error
+    }
+  }
+
+  private emitExternal(event: ExternalEvent, dedupeKey?: string): void {
+    try { this.externalEvents.append(event, dedupeKey) } catch { /* external events never break the hub */ }
+  }
+
+  private trackExternalDispatch(runId: string, dispatchId: string): void {
+    this.externalDispatchToRun.set(dispatchId, runId)
+    this.externalRunToDispatch.set(runId, dispatchId)
+    while (this.externalDispatchToRun.size > 500) {
+      const oldest = this.externalDispatchToRun.keys().next().value
+      if (typeof oldest !== 'string') break
+      this.externalDispatchToRun.delete(oldest)
+    }
+    while (this.externalRunToDispatch.size > 500) {
+      const oldest = this.externalRunToDispatch.keys().next().value
+      if (typeof oldest !== 'string') break
+      this.externalRunToDispatch.delete(oldest)
+    }
+  }
+
+  /** Worker session id by dispatch first (exact worker), falling back to run affinity. */
+  workerSessionForExternal(dispatchId?: string, runId?: string): string | undefined {
+    return this.workerSessions.forDispatch(dispatchId, runId)
+  }
+  workerSessionMissReason(dispatchId: string): string | undefined { return this.workerSessions.missReason(dispatchId) }
+
+  /** dispatchId associated with a run's most recent hub-started external worker (for result linkage). */
+  externalDispatchIdForRun(runId?: string): string | undefined {
+    return typeof runId === 'string' && runId !== '' ? this.externalRunToDispatch.get(runId) : undefined
+  }
+
+  private emitExternalWorkerEnd(phase: string, dispatchId: string, action: string): void {
+    this.workerSessions.cancel(dispatchId)
+    const runId = this.externalDispatchToRun.get(dispatchId)
+    const workerSessionId = this.workerSessions.forDispatch(dispatchId, runId)
+    const callerSessionId = runId !== undefined ? this.returnAffinity.forRun(runId) : undefined
+    this.emitExternal({
+      source: 'orca-hub', type: 'worker-stopped', at: new Date().toISOString(), dispatchId,
+      ...(runId !== undefined ? { runId } : {}),
+      ...(workerSessionId !== undefined ? { workerSessionId } : {}),
+      ...(callerSessionId !== undefined ? { callerSessionId } : {}),
+      detail: { phase, action },
+    }, 'worker-stopped:' + dispatchId + ':' + action)
+  }
+
+  private emitExternalWorkerFailure(phase: string, dispatchId: string, error: unknown): void {
+    const runId = this.externalDispatchToRun.get(dispatchId)
+    const callerSessionId = runId !== undefined ? this.returnAffinity.forRun(runId) : undefined
+    this.emitExternal({
+      source: 'orca-hub', type: 'worker-failed', at: new Date().toISOString(), dispatchId,
+      ...(runId !== undefined ? { runId } : {}),
+      ...(callerSessionId !== undefined ? { callerSessionId } : {}),
+      detail: { phase, errorCode: error instanceof OrcaHubError ? error.code : 'runtime-error' },
+    })
   }
 
   async createGate(input: { taskId: string; question: string; options?: string | string[]; pairingCode?: string; environment?: string }): Promise<Record<string, unknown>> {

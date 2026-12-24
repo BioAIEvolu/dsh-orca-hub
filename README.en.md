@@ -9,6 +9,7 @@
 [![Issues](https://img.shields.io/github/issues/BioAIEvolu/dsh-orca-hub?style=flat-square)](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5-blue)](https://github.com/deepseek-ai/deepseek-harness)
+[![Release](https://img.shields.io/badge/release-0.2.5-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.5)
 [![中文](https://img.shields.io/badge/docs-中文-red)](README.md)
 
 ![dsh-orca-hub](docs/images/en/banner.png)
@@ -56,6 +57,8 @@ It only uses ids that Orca actually returned via `--json`, never invented ones. 
 ## Up and running in three minutes
 
 **Prerequisites**: [Orca](https://github.com/stablyai/orca) installed and running (`orca` on PATH, or `ORCA_CLI_PATH` set); DSH `0.2.2-rc.5+`.
+
+**Current version**: **v0.2.5** (adds the external event stream and worker session lookup; the public tool surface is unchanged at 452 `action`s).
 
 **Install** (pick one):
 
@@ -156,6 +159,66 @@ When an Orca worker finishes, its delivery comes back to the session that starte
 
 ---
 
+## External event stream and worker session lookup
+
+New in 0.2.5. If you run an external board such as Agent Office, or your own progress script, you usually just want three answers: did a worker start, did its result come back, and did it stop — plus which Orca worker session belongs to a given run. Pulling the entire team snapshot over and over is heavy. Reading one local JSONL event file is enough.
+
+![External event stream and worker session lookup](docs/images/en/external-events.svg)
+
+> Boundary in one line: both features are internal runtime additions. **They add no new `action` and change no parameter allowlists on the 452 actions.** Events are written only to a local JSONL file; nothing is sent to any external endpoint.
+
+### External event stream (`externalEvents`, off by default)
+
+Nothing is written by default. A line is written only when `externalEvents.enabled` is explicitly `true` and a target file path resolves; otherwise no file or directory is created. By default the file is `external-events.jsonl` inside the directory of `statePath` (sitting next to the default `state.json`), and you can point `externalEvents.filePath` somewhere else. If you set `statePath` explicitly to `null` (memory-only mode), you must also provide `filePath` for the stream to turn on.
+
+Enable it in the plugin `config`:
+
+```yaml
+externalEvents:
+  enabled: true
+  # Optional: custom output path; defaults to the statePath directory
+  # filePath: /path/to/external-events.jsonl
+```
+
+The file is JSONL — one standalone JSON object per line, ready for `tail -f` or line-by-line reading. Four event types are emitted today:
+
+| `type` | When it is written | When it is not / dedup rule |
+|---|---|---|
+| `worker-started` | After `worker-start` succeeds in Orca, carrying the real `dispatchId` | Never on a failed start; one `dispatchId` is written once (dedup key `worker-started:<dispatchId>`) |
+| `worker-result` | When message return actually observes a real `worker_done` delivery | Independent of whether DS Bot wake succeeds — the observed result stands even if wake fails below; deduped by ledger `requestId` |
+| `worker-stopped` | Only after `worker-stop` or `worker-release` **actually succeeds** (never reported optimistically) | `detail.action` is `stop` or `release` to tell them apart; deduped by `dispatchId + action` |
+| `worker-failed` | When a `worker-start`, `worker-stop`, or `worker-release` call throws | `detail.phase` is `worker-start` / `worker-stop` / `worker-release` with `detail.errorCode`; not deduped like successes, so each failed attempt is recorded |
+
+Each record stays small: `source` is always `orca-hub`, plus `type`, `at` (ISO-8601 timestamp), and optional `runId`, `dispatchId`, `workerSessionId`, `callerSessionId` (the DS Bot session that called the hub), `subject` (up to 160 characters), and `detail` (strings, numbers, and booleans only, with strings capped at 200 characters). Absent values are omitted from the JSON rather than written as `undefined`. Note that `worker-failed` omits `workerSessionId`, and a `worker-failed` at `worker-start` omits `dispatchId` because no worker dispatch was created.
+
+Here is one `worker-started` line and one `worker-result` line (placeholder values, not real identifiers):
+
+```json
+{ "source": "orca-hub", "type": "worker-started", "at": "2026-12-25T02:30:00.000Z", "runId": "run_demo_01", "dispatchId": "dispatch_demo_01", "workerSessionId": "ws_demo_01", "callerSessionId": "caller_demo_01", "subject": "demo worker", "detail": { "agent": "codex", "state": "ready" } }
+{ "source": "orca-hub", "type": "worker-result", "at": "2026-12-25T02:35:00.000Z", "runId": "run_demo_01", "dispatchId": "dispatch_demo_01", "workerSessionId": "ws_demo_01", "callerSessionId": "caller_demo_01", "subject": "task finished", "detail": { "deliveryType": "worker_done" } }
+```
+
+**Why this will not leak context or slow down runs**:
+
+- **Metadata only, no task content**: worker prompts, task bodies, commands, local file paths, and credentials are never written. Records pass through `redactDeep`, so token-shaped strings inside `subject` are scrubbed too; a `workerSessionId` that looks like a `term_`, `terminal:`, `dispatch:`, or `run:` handle is dropped rather than treated as a session id.
+- **Write failures never break orchestration**: `append` catches every internal error and never throws outward. A failed disk write returns `false` and **does not consume** the dedup key, so a later retry can still write it.
+- **Bounded memory**: the in-memory dedup set holds at most **2000** keys; the `dispatchId ↔ runId` lookup maps hold at most **500** entries each, evicting oldest first.
+
+### Worker session lookup (resolving the worker session id)
+
+On recent Orca versions (such as 1.4.321), `worker-start` and `worker-show` responses often omit `orca_session_id`. The id shows up in `agent list` under `orcaSessionId`, while `terminal list` maps the `term_...` handle from a worker start result to a specific `tabId` and `leafId`.
+
+0.2.5 resolves the session id in this order:
+
+1. **Direct value first**: if the `worker-start` result already carries a valid session id (recognizing keys such as `orca_session_id` / `orcaSessionId`, while **refusing `term_` terminal handles**), it is used immediately and saved to affinity. This works even when `externalEvents` is off.
+2. **Exact-match lookup (when `externalEvents.enabled` is `true`)**: if the result has no session id but has a valid `term_` handle, matching joins three exact keys: terminal handle → the `tabId:leafId` (`paneKey`) of its `terminal list` row → the `agent list` row with the same `paneKey` whose `kind` is `terminal`, checking that `worktreeId` and `agent` also agree. **Any missing row, duplicate match, or worktree/agent mismatch counts as unmatched** — the field is left out rather than guessed from a folder name or timing.
+3. **One immediate check, then background retries**: start does one immediate lookup before returning. If that misses, retries continue in the background (default interval **3000 ms**, at most **120 attempts**). Every timer is `unref()`-ed, so **it never blocks `worker-start` on a human approval prompt and never keeps the process alive**. Timers are cancelled immediately when the worker is stopped or released.
+4. **Persistence and linkage**: resolved `runId → workerSessionId` pairs are written into a new `workers` field in `return-affinity.json` (capped at **200** entries, debounce-flushed only on change, and reloaded on restart). Lookups check `dispatchId` first and fall back to `runId` affinity.
+
+One detail worth knowing: if the background lookup has not finished yet at the moment the `worker-started` line is written, that line omits `workerSessionId` (**already-written JSONL lines are never rewritten**). Once resolved, subsequent events such as `worker-result` include it.
+
+---
+
 ## Configuration
 
 It works out of the box. To customize, pass options to `apply(ctx, config)` or set the matching environment variables:
@@ -179,8 +242,12 @@ It works out of the box. To customize, pass options to `apply(ctx, config)` or s
 | `messageReturn.enabled` | — | `true` | Message-return master switch; on by default (watcher records into the ledger + built-in direct wake, silently backs off when Orca is unavailable); set `false` to disable entirely |
 | `messageReturn.wake` | — | `true` | Built-in in-process direct wake (`agent.followup`); applies when no explicit `onDelivery` is set; `false` falls back to record-only (ledger-only) |
 | `messageReturn.onDelivery` | — | — | Custom delivery callback (programmatic config only; functions cannot be expressed in YAML); when set, takes precedence over built-in `wake` |
+| `externalEvents.enabled` | — | `false` | External JSONL stream switch; off by default (no file, no directory), set `true` to write (see section above) |
+| `externalEvents.filePath` | — | `external-events.jsonl` next to `statePath` | Custom output path; required when `statePath` is `null` |
+| `workerSessionLookup.intervalMs` | — | `3000` | Background worker session lookup interval (ms); used only when `externalEvents` is on and start result omitted session id |
+| `workerSessionLookup.maxAttempts` | — | `120` | Maximum background attempts for worker session lookup; stops automatically at the budget |
 
-Other `messageReturn` fields (`runs`, `onReturnState`, `ledgerFilePath`, `watcher`, …) are documented in `src/index.ts`. See [Message return and direct wake](#message-return-and-direct-wake) above for delivery behavior, affinity rules, failure handling, and known limits.
+Other `messageReturn` fields (`runs`, `onReturnState`, `ledgerFilePath`, `watcher`, …) are documented in `src/index.ts`. See [Message return and direct wake](#message-return-and-direct-wake) for delivery behavior, affinity rules, failure handling, and known limits, and [External event stream and worker session lookup](#external-event-stream-and-worker-session-lookup) for the event stream and lookup rules.
 
 </details>
 
@@ -219,7 +286,7 @@ npm run lint
 
 - `typecheck`: TypeScript strict check.
 - `build`: bundles `lib/index.mjs`.
-- `test`: covers the adapter, JSON envelope parsing, sender rules, fail-closed, events and ledger, state machines, and bundle smoke tests. `test/live-*.test.ts` is skipped by default and only runs against an **isolated** Orca headless runtime when `ORCA_LIVE_TEST=1` and related env vars are set.
+- `test`: covers the adapter, JSON envelope parsing, sender rules, fail-closed, events and ledger, state machines, external event redaction/dedup, exact worker session matching and retry budgets, and bundle smoke tests. `test/live-*.test.ts` is skipped by default and only runs against an **isolated** Orca headless runtime when `ORCA_LIVE_TEST=1` and related env vars are set.
 - `lint`: checks line endings, tabs, trailing spaces, line budgets, unknown verbs, and forbidden external-write patterns.
 
 ---

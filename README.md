@@ -9,6 +9,7 @@
 [![Issues](https://img.shields.io/github/issues/BioAIEvolu/dsh-orca-hub?style=flat-square)](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5-blue)](https://github.com/deepseek-ai/deepseek-harness)
+[![Release](https://img.shields.io/badge/release-0.2.5-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.5)
 [![English](https://img.shields.io/badge/docs-English-green)](README.en.md)
 
 ![dsh-orca-hub](docs/images/zh/banner.png)
@@ -56,6 +57,8 @@
 ## 三分钟跑起来
 
 **前置条件**：已安装并运行 [Orca](https://github.com/stablyai/orca)（`orca` CLI 在 PATH 里，或用 `ORCA_CLI_PATH` 指定）；DSH `0.2.2-rc.5+`。
+
+**当前版本**：**v0.2.5**（包含外部事件流与 worker 会话补取；对外工具仍是 452 个 `action`，清单不变）。
 
 **安装**（三选一）：
 
@@ -156,6 +159,66 @@ Orca worker 跑完后，结果默认会直接送回到发起它的那个会话�
 
 ---
 
+## 外部事件源与 worker 会话补取
+
+0.2.5 新增。做 Agent Office 这类外部看板、或者自己写脚本盯进度时，通常只想知道三件事：worker 起来没有、活交回来没有、停了没有；顺带想知道某个 run 对应 Orca 里哪个 worker 会话。频繁把整个团队状态拉一遍太重，看这一份本地 JSONL 事件文件就够了。
+
+![外部事件流与 worker 会话补取](docs/images/zh/external-events.svg)
+
+> 一句话边界：这两项都是运行期的内部增强，**不新增 `action`、不改 452 个动作的参数白名单**；事件只写本机 JSONL 文件，不向任何外部地址发网络请求。
+
+### 外部事件流（`externalEvents`，默认关闭）
+
+默认完全不写：只有显式设了 `externalEvents.enabled: true`，而且解析得出目标文件路径时才会写；否则不创建文件、也不创建目录。文件位置默认在 `statePath` 所在目录下的 `external-events.jsonl`（默认与 `state.json` 放在同一目录），也可以用 `externalEvents.filePath` 指定。若你把 `statePath` 显式设成 `null`（纯内存模式），需要同时给出 `filePath` 才会启用。
+
+在插件配置（`config`）里开启的写法：
+
+```yaml
+externalEvents:
+  enabled: true
+  # 可选：自定义输出路径；不写则跟随 statePath 目录
+  # filePath: /path/to/external-events.jsonl
+```
+
+文件格式是 JSONL（每行一个独立 JSON 对象，方便 `tail -f` 或按行读取）。目前写四类事件：
+
+| `type` | 什么时候写 | 什么时候不写 / 去重规则 |
+|---|---|---|
+| `worker-started` | `worker-start` 在 Orca 侧成功返回后，带上真实 `dispatchId` | 启动失败不写；同一 `dispatchId` 只写一次（去重键 `worker-started:<dispatchId>`） |
+| `worker-result` | 消息回流实际观察到一条真实 `worker_done` 交付时 | 与 DS Bot 唤醒是否成功无关——哪怕后面唤醒失败，观察到的结果也已记下；按账本 `requestId` 去重，重复投递不重复写 |
+| `worker-stopped` | `worker-stop` 或 `worker-release` **真正执行成功**之后（不会假报） | `detail.action` 为 `stop` 或 `release` 加以区分；按 `dispatchId + action` 去重 |
+| `worker-failed` | `worker-start`、`worker-stop`、`worker-release` 调用失败抛错时 | `detail.phase` 分别为 `worker-start` / `worker-stop` / `worker-release`，`detail.errorCode` 记录错误码；不按成功键去重，每次失败如实记一条 |
+
+每条记录的字段保持精简：`source` 固定为 `orca-hub`、`type`、`at`（ISO-8601 时间），以及按需出现的 `runId`、`dispatchId`、`workerSessionId`、`callerSessionId`（发起调用的 DS Bot 会话）、`subject`（最长 160 字符）和 `detail`（只收字符串/数字/布尔值，字符串截到 200 字符）。值缺失时该字段直接省略，不会写出破坏 JSON 的 `undefined`。注意 `worker-failed` 不带 `workerSessionId`，`worker-start` 阶段的 `worker-failed` 也不会带 `dispatchId`（因为还没启动成功）。
+
+下面是一条 `worker-started` 和一条 `worker-result` 的示例（示例值为占位演示，非真实标识）：
+
+```json
+{ "source": "orca-hub", "type": "worker-started", "at": "2026-12-25T02:30:00.000Z", "runId": "run_demo_01", "dispatchId": "dispatch_demo_01", "workerSessionId": "ws_demo_01", "callerSessionId": "caller_demo_01", "subject": "demo worker", "detail": { "agent": "codex", "state": "ready" } }
+{ "source": "orca-hub", "type": "worker-result", "at": "2026-12-25T02:35:00.000Z", "runId": "run_demo_01", "dispatchId": "dispatch_demo_01", "workerSessionId": "ws_demo_01", "callerSessionId": "caller_demo_01", "subject": "task finished", "detail": { "deliveryType": "worker_done" } }
+```
+
+**为什么它既不会乱写上下文，也不会拖慢主流程**：
+
+- **只记元数据，不带任务内容**：不写 worker 的 prompt、任务正文、命令行、文件路径或凭据；整对象统一过 `redactDeep` 脱敏，`subject` 里如果出现像 token 的串也会被清掉；`workerSessionId` 若长得像 `term_`、`terminal:`、`dispatch:`、`run:` 句柄会直接丢弃，不冒充会话 id。
+- **写失败不拖累编排**：`append` 内部兜底捕获所有异常，永不向外抛错；磁盘写失败时返回 `false` 并**不占用**去重键，下次还能再试。
+- **容量有界**：内存去重集合上限 **2000** 条；`dispatchId ↔ runId` 关联映射各限 **500** 条，先进先出淘汰。
+
+### worker 会话补取（拿到 worker 的真实会话 id）
+
+Orca 较新版本（例如 1.4.321）的 `worker-start` / `worker-show` 响应里常常不带 `orca_session_id`；会话 id 实际上出现在 `agent list` 的 `orcaSessionId` 字段中，而 `terminal list` 可以把 worker 启动结果里的 `term_...` 终端句柄映射到具体的 `tabId` 和 `leafId`。
+
+0.2.5 按下面的顺序把会话 id 补上：
+
+1. **结果直给优先**：`worker-start` 结果里若已有合法会话 id（自动识别 `orca_session_id` / `orcaSessionId` 等常见键名，**拒绝把 `term_` 终端句柄当会话 id**），直接采用并记入亲缘文件，这一步不受 `externalEvents` 开关影响。
+2. **精确匹配补取（需 `externalEvents.enabled: true`）**：结果里没带会话 id 但有合法 `term_` 句柄时，用三层精确键做关联：终端句柄 → `terminal list` 对应行的 `tabId:leafId`（即 `paneKey`）→ `agent list` 里同 `paneKey` 且 `kind` 为 `terminal` 的行，并核对 `worktreeId` 与 `agent` 是否一致。**任何一环缺失、出现多行歧义、工作树或 agent 对不上，都判为未匹配**——宁可不写 `workerSessionId`，也不按目录名或时间猜。
+3. **先查一次，不中再后台重试**：启动返回前会先同步查一次；没查到就放到后台定时重试（默认间隔 **3000 ms**、最多 **120 次**）。后台定时器全部 `unref()`，**不会卡住 `worker-start` 等人工去点确认弹窗，也不阻止进程退出**；一旦该 worker 被 `stop` 或 `release`，对应的补取定时器立即取消。
+4. **落盘与串联**：解析到的 `runId → workerSessionId` 会写进 `return-affinity.json` 新增的 `workers` 字段（上限 **200** 条，内容变了才触发防抖落盘，重启后还能读到）。查询时先按 `dispatchId` 查内存，再回退 `runId` 查亲缘文件。
+
+有一个细节值得知道：如果 `worker-started` 写入 JSONL 的那一刻后台还没补到会话 id，那一行里的 `workerSessionId` 就会先省略（**已写入的历史行不会回头改写**）；补到之后，后续发出的 `worker-result` 等事件就会带上它。
+
+---
+
 ## 配置
 
 多数场景装完即用。需要定制时，通过插件的 `apply(ctx, config)`（或同名环境变量）调整：
@@ -179,8 +242,12 @@ Orca worker 跑完后，结果默认会直接送回到发起它的那个会话�
 | `messageReturn.enabled` | — | `true` | 消息回流总开关；默认开启（watcher 收信入账 + 内建直投唤醒，Orca 不可用时静默退避）；设 `false` 整体关闭 |
 | `messageReturn.wake` | — | `true` | 内建插件内直投唤醒（`agent.followup`）；未配置显式 `onDelivery` 时生效，设 `false` 退回只入账不唤醒（ledger-only） |
 | `messageReturn.onDelivery` | — | — | 自定义投递回调函数（仅程序化配置可用，YAML 无法写函数）；显式配置时优先于内建 `wake` |
+| `externalEvents.enabled` | — | `false` | 外部事件 JSONL 开关；默认完全关闭（不写文件、不建目录），设 `true` 才写（见上文外部事件源一节） |
+| `externalEvents.filePath` | — | `statePath` 目录下 `external-events.jsonl` | 自定义事件文件路径；`statePath` 设为 `null` 时需显式指定此项才会写 |
+| `workerSessionLookup.intervalMs` | — | `3000` | worker 会话补取后台重试间隔（毫秒）；仅在开启 `externalEvents` 且结果未带会话 id 时使用 |
+| `workerSessionLookup.maxAttempts` | — | `120` | worker 会话补取后台最大尝试次数；达到上限自动停止并不再重试 |
 
-其余 `messageReturn` 子项（`runs`、`onReturnState`、`ledgerFilePath`、`watcher` 等）见 `src/index.ts`。消息回流的默认投递方式、会话亲缘规则、失败处理与已知边界见上文 [消息回流与直投唤醒](#消息回流与直投唤醒)。
+其余 `messageReturn` 子项（`runs`、`onReturnState`、`ledgerFilePath`、`watcher` 等）见 `src/index.ts`。消息回流的默认投递方式、会话亲缘规则、失败处理与已知边界见上文 [消息回流与直投唤醒](#消息回流与直投唤醒)；事件流与补取规则见 [外部事件源与 worker 会话补取](#外部事件源与-worker-会话补取)。
 
 </details>
 
@@ -219,7 +286,7 @@ npm run lint
 
 - `typecheck`：TypeScript strict 检查。
 - `build`：产出打包文件 `lib/index.mjs`。
-- `test`：覆盖适配器、JSON 信封解析、发送者规则、fail-closed、事件与账本、状态机、打包冒烟等；`test/live-*.test.ts` 默认跳过，只有设置 `ORCA_LIVE_TEST=1` 指向**隔离的** Orca headless 环境才会执行。
+- `test`：覆盖适配器、JSON 信封解析、发送者规则、fail-closed、事件与账本、状态机、外部事件流脱敏与去重、worker 会话精确匹配与补取重试、打包冒烟等；`test/live-*.test.ts` 默认跳过，只有设置 `ORCA_LIVE_TEST=1` 指向**隔离的** Orca headless 环境才会执行。
 - `lint`：检查换行、制表符、尾随空格、行数预算、未知动词与禁止的外部写模式。
 
 ---

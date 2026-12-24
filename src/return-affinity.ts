@@ -16,6 +16,8 @@ import path from 'node:path'
 export interface AffinityData {
   runs: Record<string, string>
   woken?: Record<string, true>
+  /** runId → orca worker session id (orca_session_id from worker-start); omitted from disk when empty. */
+  workers?: Record<string, string>
 }
 
 const RUN_CAP = 200
@@ -46,7 +48,13 @@ export class ReturnAffinity {
         for (const [k, v] of Object.entries(raw.runs)) if (typeof v === 'string' && v !== '') runs[k] = v
         const woken: Record<string, true> = {}
         if (raw.woken && typeof raw.woken === 'object') for (const [k, v] of Object.entries(raw.woken)) if (v === true) woken[k] = true
-        this.data = Object.keys(woken).length > 0 ? { runs, woken } : { runs }
+        const workers: Record<string, string> = {}
+        if (raw.workers && typeof raw.workers === 'object') for (const [k, v] of Object.entries(raw.workers)) if (typeof v === 'string' && v !== '') workers[k] = v
+        this.data = {
+          runs,
+          ...(Object.keys(woken).length > 0 ? { woken } : {}),
+          ...(Object.keys(workers).length > 0 ? { workers } : {}),
+        }
       }
     } catch { /* missing/corrupt file → empty affinity (memory fallback) */ }
     registerFlush(this)
@@ -112,6 +120,25 @@ export class ReturnAffinity {
       return true
     } catch { return false }
   }
+  /** Record a run's Orca worker session id (change-only debounced persist; true when changed). */
+  noteWorkerSession(runId: string | undefined, workerSessionId: string | undefined): boolean {
+    if (typeof runId !== 'string' || runId.trim() === '') return false
+    if (typeof workerSessionId !== 'string' || workerSessionId.trim() === '') return false
+    const rk = runId.trim(), ws = workerSessionId.trim()
+    if (!this.data.workers) this.data.workers = {}
+    if (this.data.workers[rk] === ws) return false
+    this.data.workers[rk] = ws
+    const keys = Object.keys(this.data.workers)
+    if (keys.length > RUN_CAP) for (const k of keys.slice(0, keys.length - RUN_CAP)) delete this.data.workers[k]
+    this.touch()
+    return true
+  }
+
+  /** Persisted Orca worker session id for a run (orca_session_id), when known. */
+  workerSessionFor(runId?: string): string | undefined {
+    return typeof runId === 'string' && this.data.workers ? this.data.workers[runId] : undefined
+  }
+
 }
 
 const pendingFlush = new Set<ReturnAffinity>()

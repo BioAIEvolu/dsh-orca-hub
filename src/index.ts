@@ -7,6 +7,7 @@ import { createReturnLedger } from './return-ledger.ts'
 import { deliverBuiltinWake } from './return-wake.ts'
 import { dirname, join } from 'node:path'
 import { spawn as nodeSpawn } from 'node:child_process'
+import { isRecord } from './errors.ts'
 
 export const name = 'dsh-orca-hub'
 
@@ -99,6 +100,30 @@ export async function attach(host: HostCtx, config: DshOrcaHubConfig = {}): Prom
     const deliver = async (delivery: Record<string, unknown>): Promise<boolean> => {
       const rec = ledger.recordPending(delivery)
       if (rec.status === 'delivered') return true // already delivered — idempotent skip
+      // External collaborator result — record on OBSERVING a real worker_done,
+      // decoupled from DS Bot wake delivery outcome (even if wake fails below, result observation stands).
+      // Deduped by delivery requestId (runtimeId/runId/deliveryId): ledger duplicate guard + writer key.
+      if (rec.duplicate !== true && delivery.type === 'worker_done') {
+        const runId = typeof delivery.runId === 'string' && delivery.runId !== '' ? delivery.runId : undefined
+        const callerSessionId = runId ? hub.wakeTargetSessionFor(runId) : undefined
+        const payload = isRecord(delivery.payload) ? delivery.payload : undefined
+        const payloadDispatchId = payload && typeof payload.dispatchId === 'string' && payload.dispatchId !== '' ? payload.dispatchId : undefined
+        const dispatchId = payloadDispatchId ?? hub.externalDispatchIdForRun(runId)
+        const workerSessionId = hub.workerSessionForExternal(dispatchId, runId)
+        try {
+          hub.externalEvents.append({
+            source: 'orca-hub',
+            type: 'worker-result',
+            at: new Date().toISOString(),
+            ...(runId !== undefined ? { runId } : {}),
+            ...(dispatchId !== undefined ? { dispatchId } : {}),
+            ...(workerSessionId !== undefined ? { workerSessionId } : {}),
+            ...(callerSessionId !== undefined ? { callerSessionId } : {}),
+            ...(typeof delivery.subject === 'string' && delivery.subject !== '' ? { subject: delivery.subject } : {}),
+            detail: { deliveryType: 'worker_done' },
+          }, 'worker-result:' + rec.requestId)
+        } catch { /* external events never break delivery */ }
+      }
       let deliverer: ((d: Record<string, unknown>) => boolean | void | Promise<boolean>) | undefined
       if (typeof mrConfig.onDelivery === 'function') deliverer = mrConfig.onDelivery
       else if (builtinWakeEnabled) {
