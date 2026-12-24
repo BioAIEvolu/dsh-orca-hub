@@ -152,9 +152,11 @@
 | `statePath` | `ORCA_HUB_STATE_PATH` | `~/.dsh/orca-hub/state.json` | Run 绑定持久化文件；设为 `null` 则只存内存 |
 | `journalMax` | — | `200` | 账本环形缓冲保留条数 |
 | `onEvent` / `onLedger` | — | — | Orca 调用成功后的回调（事件 / 账本） |
-| `messageReturn.enabled` | — | `false` | 消息回流 watcher 总开关；默认关闭，不产生子进程 |
+| `messageReturn.enabled` | — | `true`（W2689 开箱即用） | 消息回流 watcher 总开关；**默认开启**——Orca 可用即自动启动，不可用时静默退避不报错；显式设 `false` 关闭 |
 
-`messageReturn` 的 `runs`、`onDelivery`、`onReturnState`、`ledgerFilePath`、`watcher` 等子项见 `src/index.ts`。
+messageReturn 的 runs、onDelivery、onReturnState、ledgerFilePath、watcher 等子项见 src/index.ts。
+
+**开箱即用（W2689）**：装上插件、不写任何配置，消息回流即默认工作——watcher 自动启动（缺省通过协调终端 handle 拉起 Orca check --peek 轮询；本机没有 Orca CLI 时静默退避，不报错、不产生残留），worker 交付经 return-pending 账本入收件箱；投递回调（onDelivery）无需配置——账本 pending 记录由 return-pending 动作对账消费。想要旧行为（完全关闭），在 cordis.patch.yml 里写 messageReturn.enabled: false。
 
 </details>
 

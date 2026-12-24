@@ -152,7 +152,7 @@ It works out of the box. To customize, pass options to `apply(ctx, config)` or s
 | `statePath` | `ORCA_HUB_STATE_PATH` | `~/.dsh/orca-hub/state.json` | Run-binding persistence path; `null` keeps state in memory only |
 | `journalMax` | — | `200` | Ledger ring-buffer size |
 | `onEvent` / `onLedger` | — | — | Callbacks after successful Orca calls (event / ledger) |
-| `messageReturn.enabled` | — | `false` | Message-return watcher master switch; off by default, no child process |
+| `messageReturn.enabled` | — | `true` (W2689 out-of-box) | Message-return watcher master switch; **on by default** — auto-starts when Orca is available, silently backs off otherwise; set `false` to opt out |
 
 Nested `messageReturn` fields (`runs`, `onDelivery`, `onReturnState`, `ledgerFilePath`, `watcher`, …) are documented in `src/index.ts`.
 

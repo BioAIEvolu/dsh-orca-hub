@@ -10,7 +10,7 @@ import { spawn as nodeSpawn } from 'node:child_process'
 export const name = 'dsh-orca-hub'
 
 export interface MessageReturnConfig {
-  /** Default false — the watcher stays inert (no child, no ledger file) unless enabled. */
+  /** W2689: default true (out-of-box) — absence of messageReturn enables the watcher with defaults; explicit false opts out. */
   enabled?: boolean
   /** Run ids to watch from the start (additional runs can be started via the hub). */
   runs?: Array<{ runId: string; mailbox?: string; runtimeId?: string }>
@@ -27,7 +27,7 @@ export interface MessageReturnConfig {
 export interface DshOrcaHubConfig extends OrcaHubOptions, DsBotMountOptions {
   /** Optional: run entry point used for tests/fakes. */
   registerTool?: (tool: unknown) => unknown
-  /** W2330 phase 3: message-return wiring. Default off (inert). */
+  /** W2330 phase 3 / W2689: message-return wiring. Default ON (out-of-box); set enabled:false to opt out. */
   messageReturn?: MessageReturnConfig
 }
 
@@ -75,10 +75,12 @@ export async function attach(host: HostCtx, config: DshOrcaHubConfig = {}): Prom
     throw new TypeError('dsh-orca-hub requires ctx.tools.register')
   }
 
-  // W2330 phase 3: message-return wiring (default off). Enabled only when
-  // config.messageReturn.enabled === true; dispose stops every child.
-  if (config.messageReturn?.enabled === true) {
-    const mrConfig = config.messageReturn
+  // W2689 (user 09:50): out-of-box ON — absence of messageReturn config now
+  // enables the return wiring with defaults; explicit enabled:false opts out.
+  const mrEnabled = config.messageReturn?.enabled !== false
+  const mrConfig: MessageReturnConfig = config.messageReturn ?? {}
+  if (mrEnabled) {
+    const mrConfig: MessageReturnConfig = config.messageReturn ?? {}
     const stateFile = resolveStatePath(config.statePath)
     // W2332: no explicit ledger path + no state file → memory-only ledger (never cwd-relative residue).
     const ledgerFilePath = mrConfig.ledgerFilePath ?? (typeof stateFile === 'string' ? join(dirname(stateFile), 'return-pending.jsonl') : undefined)

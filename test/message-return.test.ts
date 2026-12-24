@@ -381,7 +381,24 @@ test('W2330 wiring: attach with messageReturn.enabled starts watchers; dispose s
   }
 })
 
-test('W2330 wiring: default (no messageReturn) stays inert — no child, no ledger file', async () => {
+test('W2689 opt-out: messageReturn.enabled === false stays inert', async () => {
+  const { attach } = await import('../src/index.ts')
+  const registered: any[] = []
+  const ctx = { tools: { register: (tool: any) => { registered.push(tool); return () => {} } } }
+  const config = {
+    env: { PATH: '', ORCA_CLI_PATH: 'D:/fake/orca.exe' }, from: 'term_x',
+    spawn: async () => ({ exitCode: 0, stdout: '{"ok":true,"result":{"runId":"run_live"}}', stderr: '' }),
+    statePath: null,
+    messageReturn: { enabled: false },
+  }
+  const { result, dispose } = await attach(ctx as never, config as never)
+  assert.equal(result.dshTool, true)
+  assert.equal(result.messageReturn, undefined, 'explicit opt-out keeps the watcher off')
+  dispose()
+  void registered
+})
+
+test('W2689 out-of-box: default (no messageReturn) enables wiring', async () => {
   const { attach } = await import('../src/index.ts')
   const registered: any[] = []
   const ctx = { tools: { register: (tool: any) => { registered.push(tool); return () => {} } } }
@@ -392,7 +409,7 @@ test('W2330 wiring: default (no messageReturn) stays inert — no child, no ledg
   }
   const { result, dispose } = await attach(ctx as never, config as never)
   assert.equal(result.dshTool, true)
-  assert.equal(result.messageReturn, undefined, 'message return not enabled by default')
+  assert.equal(result.messageReturn, true, 'W2689: wiring on by default')
   dispose()
   void registered
 })
