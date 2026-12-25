@@ -9,7 +9,7 @@
 [![Issues](https://img.shields.io/github/issues/BioAIEvolu/dsh-orca-hub?style=flat-square)](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5-blue)](https://github.com/deepseek-ai/deepseek-harness)
-[![Release](https://img.shields.io/badge/release-0.2.7-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.7)
+[![Release](https://img.shields.io/badge/release-0.2.8-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.8)
 [![English](https://img.shields.io/badge/docs-English-green)](README.en.md)
 
 ![dsh-orca-hub](docs/images/zh/banner.png)
@@ -26,7 +26,7 @@
 
 ## 它能帮你做什么
 
-用 DS Bot 编排多 Agent 干活，麻烦往往不在「想」，而在执行层：worker 跑在哪、分支怎么隔离、跑到哪一步、关键节点谁来拍板。dsh-orca-hub 把 [Orca](https://github.com/stablyai/orca) 的执行能力收进一个工具 `dsh_orca_hub`（452 个动作），让 DS Bot 直接调度。
+用 DS Bot 编排多 Agent 干活，麻烦往往不在「想」，而在执行层：worker 跑在哪、分支怎么隔离、跑到哪一步、关键节点谁来拍板。dsh-orca-hub 把 [Orca](https://github.com/stablyai/orca) 的执行能力收进一个工具 `dsh_orca_hub`（453 个动作），让 DS Bot 直接调度。
 
 ### 把任务拆给多个 agent，各自在干净的 worktree 里跑
 
@@ -58,7 +58,7 @@
 
 **前置条件**：已安装并运行 [Orca](https://github.com/stablyai/orca)（`orca` CLI 在 PATH 里，或用 `ORCA_CLI_PATH` 指定）；DSH `0.2.2-rc.5+`。
 
-**当前版本**：**v0.2.7**（同 run 三 worker 回归测试与测试文案脱敏清理；对外工具仍是 452 个 `action`，清单不变）。
+**当前版本**：**v0.2.8**（消息回流亲缘归属修复：只有 run-create 成功者可建立绑定；新增 return-rebind 显式改绑与审计；对外工具 453 个 `action`）。
 
 **安装**（三选一）：
 
@@ -90,9 +90,9 @@
 
 ---
 
-## 一个工具，452 个动作
+## 一个工具，453 个动作
 
-`dsh_orca_hub` 用 `action` 选动作，其余字段是参数。452 个动作按能力分 14 组：
+`dsh_orca_hub` 用 `action` 选动作，其余字段是参数。453 个动作按能力分 14 组：
 
 | 组 | 数量 | 代表 action |
 |---|---:|---|
@@ -107,11 +107,11 @@
 | Terminal | 13 | `terminal-list` · `terminal-create` · `terminal-send` · `terminal-wait` · `terminal-daemon-restart` |
 | Android Emulator | 16 | `emulator-launch` · `emulator-ax` · `emulator-tap` · `emulator-type` · `emulator-logcat` |
 | 桌面自动化 | 16 | `computer-click` · `computer-type` · `computer-key` · `computer-wait` · `computer-permissions` |
-| 其它 | 14 | `return-pending` · `window-list` · `diagnostics-memory` · `mcp-list` · `ports` |
+| 其它 | 15 | `return-pending` · `return-rebind` · `window-list` · `diagnostics-memory` · `mcp-list` · `ports` |
 | Slack | 12 | `slack-post` · `slack-read` · `slack-find` · `slack-edit` · `slack-react` |
 | Worktree | 8 | `worktree-list` · `worktree-create` · `worktree-rm` · `worktree-activate` · `worktree-current` |
 
-> 每组数量来自 `HUB_ACTIONS` 实际清单，合计 452。每个动作允许读取哪些参数键定义在 `src/tools-action-keys.ts`；传了它不读的键会直接报 `<action> does not read: …`，不会悄悄忽略。
+> 每组数量来自 `HUB_ACTIONS` 实际清单，合计 453。每个动作允许读取哪些参数键定义在 `src/tools-action-keys.ts`；传了它不读的键会直接报 `<action> does not read: …`，不会悄悄忽略。
 
 几个日常用得上的提醒：
 
@@ -144,8 +144,8 @@ Orca worker 跑完后，结果默认会直接送回到发起它的那个会话�
   - `messageReturn.enabled: false`：整体关闭消息回流（不建账本、不起 watcher、不做唤醒）。
   - `messageReturn.wake: false`：watcher 与账本照常工作，但**只入账不唤醒**（退回 ledger-only，可用 `return-pending` 动作手动对账消费）。
   - **显式 `onDelivery` 优先**：如果通过代码配置了自定义 `messageReturn.onDelivery` 回调函数，优先用它投递，内建唤醒自动让位。
-- **会话亲缘（唤醒到哪个会话）**：调用 `dsh_orca_hub` 工具时会自动从执行上下文（`exec.agent`）取调用方 `sessionId`，并记录它与 `runId` 的映射——`runId` 既取自工具参数，也取自工具返回结果（例如 `run-create` 新建出来的 run）。
-  - **首次记录为准（first-writer-wins）**：同一 `runId` 一旦记上目标会话，后续其他会话或重复调用都不会覆盖它。
+- **会话亲缘（唤醒到哪个会话）**：只有成功 `run-create` 的会话会建立绑定：`run-create` 成功返回 `runId` 时，用执行上下文（`exec.agent`）的调用方 `sessionId` 把这个 `runId` 的唤醒目标记为该会话。**其他任何动作（`run-show`/`run-list`/`status` 等读取或非发起调用）都不写 affinity**——别的会话拿同一个 `runId` 调 `run-show` 抢不走，原属主仍照常收到。
+  - **创建者唯一**：`runId` 的唤醒目标只归成功创建它的会话；后续其他会话的任何调用、重复调用都不会覆盖。
   - **无亲缘不猜测**：没有 `lastCaller`（最后调用者）回退。遇到未知 `runId`、缺少 `runId` 或从未记录过亲缘的 run，**只入账、不唤醒**，不会错投到别的会话。
   - **落盘与防抖**：映射和唤醒去重状态保存在 `statePath` 同目录的 `return-affinity.json`（`statePath` 为空时只存内存）。只在状态变化时写入、按 300ms 防抖合并落盘，并在正常退出时兜底补写；单次写盘失败不影响内存数据，也不会破坏磁盘上的旧文件。
 - **失败处理与幂等**：
@@ -154,7 +154,7 @@ Orca worker 跑完后，结果默认会直接送回到发起它的那个会话�
   - **flush 失败只记日志、不重复唤醒**：消息通过 `followup` 入队成功后即视为投递成功；若随后的宿主会话持久化 `flush` 返回 `false` 或抛异常，只记录一条 `return.wake.flush-false` 日志，仍会标记已唤醒和 `delivered`，不退回 `pending`、不重投唤醒。
 - **已知边界**：
   - 容量上限：`woken` 去重集合上限 **500** 条（按先进先出 FIFO 淘汰最旧项，极老投递若账本记录也已清理，理论上可能被重唤醒）；`runs` 亲缘映射上限 200 条。
-  - `first-writer-wins` **没有改绑 API**：先到先得后无法换绑到别的会话；而且任何会话只要在工具参数里带了同一个 `runId` 先调一次工具（比如只是查一下 `run-show`），就会占下这个 `runId` 的唤醒目标。
+  - **显式改绑（`return-rebind`）**：当前属主可调用 `dsh_orca_hub` 的 `return-rebind` 动作（`runId`、`toSessionId`、`confirm:true`，可选 `reason`）把该 run 的唤醒目标转给另一个会话；非属主调用返回 `policy` 被拒。每次成功改绑写入 `return-affinity.json` 的 `rebinds` 审计记录（`at` / `runId` / `from` / `to` / `actor` / `reason`）；改绑后新属主收到。
   - **验证范围**：上述链路已通过单元测试与隔离桩宿主独立验证，**尚未在真实 DSH 宿主加载下与真实 Orca watcher 全链路（peek → deliver → consume）做端到端实跑**。
 
 ---
@@ -165,7 +165,7 @@ Orca worker 跑完后，结果默认会直接送回到发起它的那个会话�
 
 ![外部事件流与 worker 会话补取](docs/images/zh/external-events.svg)
 
-> 一句话边界：这两项都是运行期的内部增强，**不新增 `action`、不改 452 个动作的参数白名单**；事件只写本机 JSONL 文件，不向任何外部地址发网络请求。
+> 一句话边界：这两项都是运行期的内部增强，**不新增 `action`、不改既有动作的参数白名单**；事件只写本机 JSONL 文件，不向任何外部地址发网络请求。
 
 ### 外部事件流（`externalEvents`，默认关闭）
 

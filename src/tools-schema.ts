@@ -9,6 +9,7 @@ export const ORCA_HUB_PARAMETERS = {
   expression: { type: 'string', description: 'eval: required JavaScript expression evaluated in the selected browser page context.' },
   objective: { type: 'string', description: 'run-create: objective text.' },
   runId: { type: 'string', description: 'Run id (run-create output or run-list).' },
+  toSessionId: { type: 'string', description: 'return-rebind: target session id to receive the run return-wake affinity (caller must be the current owner).' },
   taskId: { type: 'string', description: 'Task id.' },
   title: { type: 'string', description: 'task-create/worker-start: task title; terminal-rename: new tab title (empty string resets to the auto-generated one); terminal-set-pane-title: pane title (required); docs-create: Google Doc title (required positional); sheets-create: Google Sheet title (required positional).' },
   spec: { type: 'string', description: 'task-create/worker-start: self-contained task spec.' },

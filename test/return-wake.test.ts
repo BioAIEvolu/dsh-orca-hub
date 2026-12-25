@@ -54,7 +54,7 @@ test('W2698/W2701 wake: exec.agent affinity → followup schedule message → fl
     const host = hostFor(services, registered)
     const hub = createOrcaHub({ from: 'term_x', spawn: async () => ({ exitCode: 0, stdout: '{"ok":true,"result":{"runId":"run-new-1"}}', stderr: '' }), statePath: null })
     const { dispose } = await attach(host as never, { ...baseConfig(dir), hub } as never)
-    await registered[0].execute({ action: 'run-show', runId: 'run-X' }, { agent: { id: 'session-A' } })
+    hub.noteRunCreator('session-A', 'run-X')
     assert.equal((hub as any).wakeTargetSessionFor('run-X'), 'session-A')
     const ok = await (hub as any).onReturnDelivery({ runtimeId: 'rt', runId: 'run-X', deliveryId: 'dl-1', subject: 'worker done', body: 'all good', type: 'worker_done' })
     assert.equal(ok, true, 'delivery accepted')
@@ -105,7 +105,7 @@ test('W2703 wake: run mapping is first-writer-wins — a later different session
     const host = hostFor(services, registered)
     const hub = createOrcaHub({ from: 'term_x', spawn: async () => ({ exitCode: 0, stdout: '{"ok":true,"result":{}}', stderr: '' }), statePath: null })
     const { dispose } = await attach(host as never, { ...baseConfig(dir), hub } as never)
-    await registered[0].execute({ action: 'run-show', runId: 'run-Z' }, { agent: { id: 'session-A' } })
+    hub.noteRunCreator('session-A', 'run-Z')
     await registered[0].execute({ action: 'run-show', runId: 'run-Z' }, { agent: { id: 'session-B' } })
     assert.equal(hub.wakeTargetSessionFor('run-Z'), 'session-A', 'first mapping kept')
     const ok = await (hub as any).onReturnDelivery({ runtimeId: 'rt', runId: 'run-Z', deliveryId: 'dl-3' })
@@ -127,7 +127,7 @@ test('W2698/W2701 wake: followup throws → markFailed → pending retained for 
     const host = hostFor(services, registered)
     const hub = createOrcaHub({ from: 'term_x', spawn: async () => ({ exitCode: 0, stdout: '{"ok":true,"result":{}}', stderr: '' }), statePath: null })
     const { dispose } = await attach(host as never, { ...baseConfig(dir), hub } as never)
-    await registered[0].execute({ action: 'run-show', runId: 'run-C' }, { agent: { id: 'session-C' } })
+    hub.noteRunCreator('session-C', 'run-C')
     const ok = await (hub as any).onReturnDelivery({ runtimeId: 'rt', runId: 'run-C', deliveryId: 'dl-4', subject: 's', body: 'b' })
     assert.equal(ok, false)
     const ledger = (hub as any).returnLedger
@@ -149,7 +149,7 @@ test('W2698/W2701 wake: duplicate delivery is deduped (no second followup)', asy
     const host = hostFor(services, registered)
     const hub = createOrcaHub({ from: 'term_x', spawn: async () => ({ exitCode: 0, stdout: '{"ok":true,"result":{}}', stderr: '' }), statePath: null })
     const { dispose } = await attach(host as never, { ...baseConfig(dir), hub } as never)
-    await registered[0].execute({ action: 'run-show', runId: 'run-D' }, { agent: { id: 'session-D' } })
+    hub.noteRunCreator('session-D', 'run-D')
     const d = { runtimeId: 'rt', runId: 'run-D', deliveryId: 'dl-5', subject: 's', body: 'b' }
     assert.equal(await (hub as any).onReturnDelivery(d), true)
     assert.equal(await (hub as any).onReturnDelivery(d), true)
@@ -171,7 +171,7 @@ test('W2698/W2701 wake: explicit onDelivery still wins over the built-in wake; w
     const cfg = baseConfig(dir) as any
     cfg.messageReturn.onDelivery = () => { explicit++; return true }
     const { dispose } = await attach(host as never, { ...cfg, hub } as never)
-    await registered[0].execute({ action: 'run-show', runId: 'run-E' }, { agent: { id: 'session-E' } })
+    hub.noteRunCreator('session-E', 'run-E')
     await (hub as any).onReturnDelivery({ runtimeId: 'rt', runId: 'run-E', deliveryId: 'dl-6' })
     assert.equal(explicit, 1, 'explicit callback used')
     assert.equal(a.state.calls.length, 0, 'builtin wake not used when onDelivery exists')
@@ -185,7 +185,7 @@ test('W2698/W2701 wake: explicit onDelivery still wins over the built-in wake; w
       cfg2.messageReturn.wake = false
       const host2 = hostFor(services, reg2)
       const { dispose: d2 } = await attach(host2 as never, { ...cfg2, hub: hub2 } as never)
-      await reg2[0].execute({ action: 'run-show', runId: 'run-E' }, { agent: { id: 'session-E' } })
+      hub2.noteRunCreator('session-E', 'run-E')
       const ok = await (hub2 as any).onReturnDelivery({ runtimeId: 'rt', runId: 'run-E', deliveryId: 'dl-7' })
       assert.equal(ok, false)
       assert.equal((hub2 as any).returnLedger.listPending('run-E').length, 1)
@@ -208,7 +208,7 @@ test('W2698/W2701 wake: sessionController error falls back to agents.get', async
     const host = hostFor(services, registered)
     const hub = createOrcaHub({ from: 'term_x', spawn: async () => ({ exitCode: 0, stdout: '{"ok":true,"result":{}}', stderr: '' }), statePath: null })
     const { dispose } = await attach(host as never, { ...baseConfig(dir), hub } as never)
-    await registered[0].execute({ action: 'run-show', runId: 'run-F' }, { agent: { id: 'session-F' } })
+    hub.noteRunCreator('session-F', 'run-F')
     const ok = await (hub as any).onReturnDelivery({ runtimeId: 'rt', runId: 'run-F', deliveryId: 'dl-8' })
     assert.equal(ok, true, 'agents.get fallback resolves the agent')
     assert.equal(a.state.calls.length, 1)
@@ -226,7 +226,7 @@ test('W2698/W2703 wake: flush false after enqueue still counts as delivered (no 
     const host = hostFor(services, registered)
     const hub = createOrcaHub({ from: 'term_x', spawn: async () => ({ exitCode: 0, stdout: '{"ok":true,"result":{}}', stderr: '' }), statePath: null })
     const { dispose } = await attach(host as never, { ...baseConfig(dir), hub } as never)
-    await registered[0].execute({ action: 'run-show', runId: 'run-H' }, { agent: { id: 'session-H' } })
+    hub.noteRunCreator('session-H', 'run-H')
     const d = { runtimeId: 'rt', runId: 'run-H', deliveryId: 'dl-9', subject: 's', body: 'b' }
     assert.equal(await (hub as any).onReturnDelivery(d), true, 'enqueue counts as delivered even when flush says false')
     assert.equal(a.state.calls.length, 1, 'followup once')
@@ -250,7 +250,7 @@ test('W2703 wake: flush throwing is treated like flush false (enqueue still deli
     const host = hostFor(services, registered)
     const hub = createOrcaHub({ from: 'term_x', spawn: async () => ({ exitCode: 0, stdout: '{"ok":true,"result":{}}', stderr: '' }), statePath: null })
     const { dispose } = await attach(host as never, { ...baseConfig(dir), hub } as never)
-    await registered[0].execute({ action: 'run-show', runId: 'run-I' }, { agent: { id: 'session-I' } })
+    hub.noteRunCreator('session-I', 'run-I')
     assert.equal(await (hub as any).onReturnDelivery({ runtimeId: 'rt', runId: 'run-I', deliveryId: 'dl-10' }), true)
     assert.equal(a.state.calls.length, 1)
     assert.equal((hub as any).returnLedger.isDelivered('rt/run-I/dl-10'), true)
@@ -318,6 +318,77 @@ test('W2698/W2701 wake: tool execute captures runId from run-create result for a
     const r: any = await registered[0].execute({ action: 'run-create', objective: 'demo' }, { agent: { id: 'session-G' } })
     assert.equal(r.ok, true)
     assert.equal(hub.wakeTargetSessionFor('run-new-9'), 'session-G', 'result runId captured')
+    dispose()
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('return-affinity: only a successful run-create binds — another session run-show cannot steal it, original owner still receives', async () => {
+  const { attach } = await import('../src/index.ts')
+  const dir = mkdtempSync(join(tmpdir(), 'w2813-owner-'))
+  try {
+    const registered: any[] = []
+    const a = fakeAgent('session-A'); const b = fakeAgent('session-B')
+    const services = { sessionController: { resolveAgent: async (id: string) => ({ agent: id === 'session-A' ? a.agent : b.agent }) } }
+    const host = hostFor(services, registered)
+    const hub = createOrcaHub({ from: 'term_x', spawn: async () => ({ exitCode: 0, stdout: '{"ok":true,"result":{"runId":"run-owner-1"}}', stderr: '' }), statePath: null })
+    const { dispose } = await attach(host as never, { ...baseConfig(dir), hub } as never)
+    const created: any = await registered[0].execute({ action: 'run-create', objective: 'demo' }, { agent: { id: 'session-A' } })
+    assert.equal(created.ok, true)
+    assert.equal(hub.wakeTargetSessionFor('run-owner-1'), 'session-A', 'creator owns the run affinity')
+    const peek: any = await registered[0].execute({ action: 'run-show', runId: 'run-owner-1' }, { agent: { id: 'session-B' } })
+    assert.equal(peek.ok, true)
+    assert.equal(hub.wakeTargetSessionFor('run-owner-1'), 'session-A', 'another session run-show cannot steal the binding')
+    const ok = await (hub as any).onReturnDelivery({ runtimeId: 'rt', runId: 'run-owner-1', deliveryId: 'w2813-dl-1', type: 'worker_done' })
+    assert.equal(ok, true)
+    assert.equal(a.state.calls.length, 1, 'original owner still receives')
+    assert.equal(b.state.calls.length, 0, 'run-show reader not woken')
+    dispose()
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('return-rebind: owner-only explicit transfer, confirm required, audited in return-affinity.json, new owner receives', async () => {
+  const { attach } = await import('../src/index.ts')
+  const dir = mkdtempSync(join(tmpdir(), 'w2813-rebind-'))
+  try {
+    const registered: any[] = []
+    const a = fakeAgent('session-A'); const b = fakeAgent('session-B')
+    const services = { sessionController: { resolveAgent: async (id: string) => ({ agent: id === 'session-A' ? a.agent : b.agent }) } }
+    const host = hostFor(services, registered)
+    const statePath = join(dir, 'state.json')
+    const hub = createOrcaHub({ from: 'term_x', spawn: async () => ({ exitCode: 0, stdout: '{"ok":true,"result":{"runId":"run-rebind-1"}}', stderr: '' }), statePath })
+    const { dispose } = await attach(host as never, { ...baseConfig(dir), hub } as never)
+    await registered[0].execute({ action: 'run-create', objective: 'demo' }, { agent: { id: 'session-A' } })
+    assert.equal(hub.wakeTargetSessionFor('run-rebind-1'), 'session-A')
+
+    const noConfirm: any = await registered[0].execute({ action: 'return-rebind', runId: 'run-rebind-1', toSessionId: 'session-B' }, { agent: { id: 'session-A' } })
+    assert.equal(noConfirm.ok, false, 'confirm:true required')
+    assert.equal(hub.wakeTargetSessionFor('run-rebind-1'), 'session-A', 'no change without confirm')
+
+    const notOwner: any = await registered[0].execute({ action: 'return-rebind', runId: 'run-rebind-1', toSessionId: 'session-B', confirm: true }, { agent: { id: 'session-B' } })
+    assert.equal(notOwner.ok, false, 'non-owner is refused')
+    assert.equal(notOwner.error?.code, 'policy')
+    assert.equal(hub.wakeTargetSessionFor('run-rebind-1'), 'session-A', 'non-owner cannot rebind')
+
+    const reb: any = await registered[0].execute({ action: 'return-rebind', runId: 'run-rebind-1', toSessionId: 'session-B', confirm: true, reason: 'handoff to B' }, { agent: { id: 'session-A' } })
+    assert.equal(reb.ok, true)
+    assert.equal(reb.data?.changed, true)
+    assert.equal(hub.wakeTargetSessionFor('run-rebind-1'), 'session-B', 'new owner is bound')
+    const log = hub.returnAffinity.rebindsFor('run-rebind-1')
+    assert.equal(log.length, 1)
+    assert.deepEqual({ runId: log[0]!.runId, from: log[0]!.from, to: log[0]!.to, actor: log[0]!.actor, reason: log[0]!.reason }, { runId: 'run-rebind-1', from: 'session-A', to: 'session-B', actor: 'session-A', reason: 'handoff to B' })
+    assert.ok(!Number.isNaN(Date.parse(log[0]!.at)), 'rebind audit has an ISO timestamp')
+    assert.equal(hub.returnAffinity.flush(), true)
+    const raw = JSON.parse(readFileSync(join(dir, 'return-affinity.json'), 'utf8')) as { runs: Record<string, string>; rebinds: Array<Record<string, unknown>> }
+    assert.equal(raw.runs['run-rebind-1'], 'session-B')
+    assert.equal(raw.rebinds.length, 1)
+    assert.equal(raw.rebinds[0]!.from, 'session-A'); assert.equal(raw.rebinds[0]!.to, 'session-B'); assert.equal(raw.rebinds[0]!.actor, 'session-A')
+    const reloaded = new ReturnAffinity(affinityPathFor(statePath))
+    assert.equal(reloaded.forRun('run-rebind-1'), 'session-B')
+    assert.equal(reloaded.rebindsFor('run-rebind-1').length, 1)
+    const ok = await (hub as any).onReturnDelivery({ runtimeId: 'rt', runId: 'run-rebind-1', deliveryId: 'w2813-dl-2', type: 'worker_done' })
+    assert.equal(ok, true)
+    assert.equal(b.state.calls.length, 1, 'new owner receives after rebind')
+    assert.equal(a.state.calls.length, 0, 'old owner no longer receives')
     dispose()
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

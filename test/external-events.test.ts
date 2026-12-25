@@ -66,7 +66,7 @@ test('worker-start success with orca_session_id — event written, affinity pers
     const statePath = path.join(dir, 'state.json')
     const { spawn } = recordingSpawn([ws({ dispatchId: 'ctx_1', orca_session_id: '11111111-2222-4333-8444-555555555555', runId: 'run_a', state: 'ready', launch: { outcome: { kind: 'terminal', handle: 'term_x1' } } })])
     const hub = createOrcaHub({ from: 'term_x', spawn, statePath, externalEvents: { enabled: true } })
-    hub.noteCaller('session-caller-a', 'run_a')
+    hub.noteRunCreator('session-caller-a', 'run_a')
     const handler = createOrcaHubHandler({ hub })
     const r = await handler({ action: 'worker-start', agent: 'codex', spec: 's', runId: 'run_a' })
     assert.equal(r.ok, true)
@@ -125,7 +125,7 @@ test('worker-start failure — worker-failed event, no started event (also missi
       ws({ state: 'ready', note: 'no dispatch id here' }),
     ])
     const hub = createOrcaHub({ from: 'term_x', spawn, statePath, externalEvents: { enabled: true } })
-    hub.noteCaller('session-caller-c', 'run_c')
+    hub.noteRunCreator('session-caller-c', 'run_c')
     const handler = createOrcaHubHandler({ hub })
     const r = await handler({ action: 'worker-start', agent: 'codex', spec: secretSpec, runId: 'run_c' })
     assert.equal(r.ok, false)
@@ -155,7 +155,7 @@ test('stopWorker writes worker-stopped after success; failure never writes false
       wsFail('cannot stop'),
     ])
     const hub = createOrcaHub({ from: 'term_x', spawn, statePath, externalEvents: { enabled: true } })
-    hub.noteCaller('session-caller-stop', 'run_stop')
+    hub.noteRunCreator('session-caller-stop', 'run_stop')
     const handler = createOrcaHubHandler({ hub })
     await handler({ action: 'worker-start', agent: 'codex', spec: 's', runId: 'run_stop' })
     const rStop = await handler({ action: 'worker-stop', dispatchId: 'ctx_s1' })
@@ -251,6 +251,7 @@ test('caller association via tool execute exec.agent captured on worker-start an
     const statePath = path.join(dir, 'state.json')
     const { spawn } = recordingSpawn([ws({ dispatchId: 'ctx_exec_1', orca_session_id: 'sess_exec_1', runId: 'run_exec' })])
     const hub = createOrcaHub({ from: 'term_x', spawn, statePath, externalEvents: { enabled: true } })
+    hub.noteRunCreator('session-tool-caller', 'run_exec')
     const tool = createDshOrcaTool({ hub }) as { execute: (args: Record<string, unknown>, exec?: unknown) => Promise<Record<string, unknown>> }
     const r = await tool.execute({ action: 'worker-start', agent: 'codex', spec: 's', runId: 'run_exec' }, { agent: { id: 'session-tool-caller' } })
     assert.equal(r.ok, true)
@@ -278,7 +279,7 @@ test('worker-result recorded on worker_done observation, decoupled from wake fai
     try {
       const handler = createOrcaHubHandler({ hub })
       await handler({ action: 'worker-start', agent: 'codex', spec: 's', runId: 'run_res' })
-      hub.noteCaller('session-caller-res', 'run_res')
+      hub.noteRunCreator('session-caller-res', 'run_res')
 
       const deliver = (hub as unknown as { onReturnDelivery: (d: Record<string, unknown>) => Promise<boolean> }).onReturnDelivery
       assert.equal(typeof deliver, 'function')

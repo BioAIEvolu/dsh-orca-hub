@@ -470,6 +470,7 @@ const MIN_ARGS: Record<string, Record<string, unknown>> = {
   'profile-state-exports': {},
   'profile-state-rollback': { repair: true, confirm: true, confirmDestructive: true },
   'return-pending': { runId: 'run_1' },
+  'return-rebind': { runId: 'run_1', toSessionId: 'session_1', confirm: true },
   'vm-env-doctor': {},
   'tab-profile-list': {},
   'tab-profile-show': { page: 'page-1' },
@@ -1884,7 +1885,7 @@ test('W2141 阻断：HUB_ACTIONS 与 11 文件 case 全集双向相等', async (
   const inCases = [...allCases].filter((a) => !actions.has(a))
   assert.deepEqual(inTable, [], 'HUB_ACTIONS entries without a case: ' + inTable.join(', '))
   assert.deepEqual(inCases, [], 'case labels missing from HUB_ACTIONS: ' + inCases.join(', '))
-  assert.equal(actions.size, 452, 'HUB_ACTIONS.length must be 452 after W2549 T3D skills-update, got ' + actions.size)
+  assert.equal(actions.size, 453, 'HUB_ACTIONS.length must be 453 after return-rebind, got ' + actions.size)
 })
 
 test('W2409 P1-1：工具描述恢复动作清单与约定长行（六条 T2 动作与 confirm 约定在内，删关键约定必红）', async () => {
@@ -2967,10 +2968,10 @@ const EXTRA_SCHEMA_SAMPLES: Array<Record<string, unknown>> = [
   { action: 'plugin-update', all: true, approve: 'fp-all', confirm: true },
 ]
 
-test('W2169 建议2：参数键覆盖 425/425（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
+test('W2169 建议2：参数键覆盖 426/426（除 action；算法=运行时样本对象并集，非按名字扫）', async () => {
   // 分母 = 参数表全部键减去 action（action 是动作选择器，不是采样目标）→ 425。
   const params = Object.keys(ORCA_HUB_PARAMETERS).filter((k) => k !== 'action')
-  assert.equal(params.length, 425, 'param keys excluding action: ' + params.length)
+  assert.equal(params.length, 426, 'param keys excluding action: ' + params.length)
   const covered = new Set<string>()
   // 算法：只取样本对象自身的键（运行时 Object.keys），排除 action——
   // 不按名字扫测试源码：按名字扫会把 MIN_ARGS 顶层的动作名（status/brief/check/
@@ -2988,7 +2989,7 @@ test('W2169 建议2：参数键覆盖 425/425（除 action；算法=运行时样
   const uncovered = params.filter((k) => !covered.has(k))
   assert.deepEqual(uncovered, [], 'uncovered param keys: ' + uncovered.join(', '))
   // 精确等值断言：退回按名字扫会把动作名误计进来，covered.size ≠ 425 → 本测试红。
-  assert.equal(covered.size, 425, 'covered ' + covered.size + '/425 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
+  assert.equal(covered.size, 426, 'covered ' + covered.size + '/426 — size mismatch means the algorithm is counting non-sample keys (name-scan regression)')
 })
 
 test('W2150 阻断＋W2152 A2：HUB_ACTIONS 全部动作（含 22 个 legacy）MIN_ARGS 与额外样本先过参数表校验再进 handler', async () => {
@@ -3544,6 +3545,8 @@ test('W2171 建议1（W2177 建议2 重写）：删键→命令行变 ＋ 改值
       // W2110 设计：agent-context 的 query/detail 是 handler 本地过滤（adapter 不转发
       // ——W2172 实测改 query 值命令行不变），跳过删键与改值比较。
       if (key === 'query' && e.label.endsWith(':agent-context')) continue
+      // return-rebind: handler-local affinity lookup/target (no CLI) — covered by return-wake.test.ts
+      if (e.label.endsWith(':return-rebind') && (key === 'runId' || key === 'toSessionId')) continue
       const reduced: Record<string, unknown> = { ...fullArgs }
       delete reduced[key]
       const spawnA = universalSpawn()
@@ -3716,7 +3719,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 2135, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D skills-update; worker-wait timeoutMs +1)')
+  assert.equal(totalPairs, 2139, 'total read pairs: ' + totalPairs + ' (return-rebind +4)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -3772,7 +3775,10 @@ test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必�
     // 改变命令行，按 W2185 建议2 归「命令行不同」类；逐动作命令行断言见 W2372 专测。
 
     'automations-edit/item': 'the installed automations edit CLI exposes no --item option; validate and keep the value in ledger input without inventing an unsupported CLI flag',
-    'return-pending/runId': 'handler-local ledger run filter（W2333 方案 A；数据级过滤——consume-on-read 幂等由 message-return.test.ts 专测钉住）——非命令行键'
+    'return-pending/runId': 'handler-local ledger run filter（W2333 方案 A；数据级过滤——consume-on-read 幂等由 message-return.test.ts 专测钉住）——非命令行键',
+    'return-rebind/runId': 'handler-local affinity lookup (no CLI) — return-wake.test.ts covers return-rebind',
+    'return-rebind/toSessionId': 'handler-local affinity target (no CLI) — return-wake.test.ts covers return-rebind',
+    'return-rebind/reason': 'handler-local audit reason text (no CLI) — return-wake.test.ts covers return-rebind'
   }
   const { spawn, detachedSpawn } = universalSpawn()
   const hub = createOrcaHub({ from: 'term_x', spawn, detachedSpawn, statePath: null })

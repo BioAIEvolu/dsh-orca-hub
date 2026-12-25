@@ -80,6 +80,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'file-diff': ['path', 'staged', 'worktree'],
   'agent-context': ['detail', 'query'],
   'return-pending': ['runId'],
+  'return-rebind': ['confirm', 'reason', 'runId', 'toSessionId'],
   'approve': ['approvalId', 'confirm', 'dispatchId', 'environment', 'pairingCode', 'reason'],
   'project-list': [],
   'project-setups': ['host', 'project'],

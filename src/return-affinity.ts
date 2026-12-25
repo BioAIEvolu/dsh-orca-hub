@@ -3,8 +3,8 @@ import path from 'node:path'
 
 /**
  * W2698/W2701/W2703: session affinity for return-wake.
- * - runs: runId → sessionId. First writer wins: once a run has a wake target, a
- *   later call from a different session (or any duplicate call) cannot overwrite it.
+ * - runs: runId → sessionId. Only the run creator sets it (successful run-create path);
+ *   later calls from other sessions cannot overwrite. Explicit owner-only return-rebind transfers are audited in rebinds[].
  * - woken: delivery keys (ledger requestId = runtimeId/runId/deliveryId) whose
  *   followup was already enqueued — retries of the same delivery never wake twice.
  * - No lastCaller fallback: an unknown/missing runId stays ledger-only (never guess).
@@ -13,11 +13,22 @@ import path from 'node:path'
  * is not lost on normal exit. Memory stays authoritative; a failed write is retried
  * by the next flush and never rolls back the in-memory map.
  */
+export interface AffinityRebindRecord {
+  at: string
+  runId: string
+  from: string
+  to: string
+  actor: string
+  reason?: string
+}
+
 export interface AffinityData {
   runs: Record<string, string>
   woken?: Record<string, true>
   /** runId → orca worker session id (orca_session_id from worker-start); omitted from disk when empty. */
   workers?: Record<string, string | string[]>
+  /** Explicit owner-transfer audit trail (oldest→newest, bounded at 200 records). */
+  rebinds?: AffinityRebindRecord[]
 }
 
 const RUN_CAP = 200
@@ -53,17 +64,22 @@ export class ReturnAffinity {
           if (typeof v === 'string' && v !== '') workers[k] = v
           else if (Array.isArray(v)) { const a = v.filter((x): x is string => typeof x === 'string' && x !== ''); if (a.length === 1) workers[k] = a[0]!; else if (a.length > 1) workers[k] = a }
         }
+        const rebinds: AffinityRebindRecord[] = []
+        if (Array.isArray(raw.rebinds)) for (const v of raw.rebinds) {
+          if (v && typeof v === 'object' && typeof v.at === 'string' && typeof v.runId === 'string' && typeof v.from === 'string' && typeof v.to === 'string' && typeof v.actor === 'string') rebinds.push({ at: v.at, runId: v.runId, from: v.from, to: v.to, actor: v.actor, ...(typeof v.reason === 'string' ? { reason: v.reason } : {}) })
+        }
         this.data = {
           runs,
           ...(Object.keys(woken).length > 0 ? { woken } : {}),
           ...(Object.keys(workers).length > 0 ? { workers } : {}),
+          ...(rebinds.length > 0 ? { rebinds } : {}),
         }
       }
     } catch { /* missing/corrupt file → empty affinity (memory fallback) */ }
     registerFlush(this)
   }
 
-  /** Record a run's session. Change-only + first-writer-wins: returns true when a new mapping was added. */
+  /** Record a run's creator session (successful run-create path only). Change-only: returns true when a new mapping was added. */
   note(sessionId: string, runId?: string): boolean {
     if (typeof sessionId !== 'string' || sessionId === '') return false
     if (typeof runId !== 'string' || runId === '') return false
@@ -73,6 +89,34 @@ export class ReturnAffinity {
     if (keys.length > RUN_CAP) for (const k of keys.slice(0, keys.length - RUN_CAP)) delete this.data.runs[k]
     this.touch()
     return true
+  }
+
+  /**
+   * Explicit, auditable ownership transfer: only the current owner may hand a run to another session.
+   * Returns ok=false and changes nothing on any rejection (no-binding / missing-actor / not-owner).
+   */
+  rebind(runId: string, toSessionId: string, meta: { actor?: string; reason?: string } = {}): { ok: boolean; changed: boolean; from?: string; to?: string; error?: string } {
+    if (typeof runId !== 'string' || runId === '') return { ok: false, changed: false, error: 'invalid-run-id' }
+    if (typeof toSessionId !== 'string' || toSessionId === '') return { ok: false, changed: false, error: 'invalid-session-id' }
+    const from = this.data.runs[runId]
+    if (from === undefined) return { ok: false, changed: false, error: 'no-binding' }
+    if (typeof meta.actor !== 'string' || meta.actor === '') return { ok: false, changed: false, error: 'missing-actor' }
+    if (meta.actor !== from) return { ok: false, changed: false, from, to: toSessionId, error: 'not-owner' }
+    if (from === toSessionId) return { ok: true, changed: false, from, to: toSessionId }
+    this.data.runs[runId] = toSessionId
+    const reason = typeof meta.reason === 'string' && meta.reason.trim() !== '' ? meta.reason.trim().slice(0, 200) : undefined
+    const rec: AffinityRebindRecord = { at: new Date().toISOString(), runId, from, to: toSessionId, actor: meta.actor, ...(reason !== undefined ? { reason } : {}) }
+    if (!this.data.rebinds) this.data.rebinds = []
+    this.data.rebinds.push(rec)
+    if (this.data.rebinds.length > 200) this.data.rebinds.splice(0, this.data.rebinds.length - 200)
+    this.touch()
+    return { ok: true, changed: true, from, to: toSessionId }
+  }
+
+  /** Read the explicit rebind audit trail (all runs, or one). */
+  rebindsFor(runId?: string): AffinityRebindRecord[] {
+    const all = this.data.rebinds ?? []
+    return runId === undefined ? all.map((r) => ({ ...r })) : all.filter((r) => r.runId === runId).map((r) => ({ ...r }))
   }
 
   forRun(runId?: string): string | undefined {

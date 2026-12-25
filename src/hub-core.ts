@@ -149,9 +149,9 @@ export class OrcaHubCore {
     this.journal = new OrcaJournal(options.journalMax)
   }
 
-  /** W2696: record which session used the hub tool (exec.agent captured in tools.ts). */
-  noteCaller(sessionId: string, runId?: string): void {
-    this.returnAffinity.note(sessionId, runId)
+  /** Record the creator of a run (only the successful run-create path in tools.ts calls this). */
+  noteRunCreator(sessionId: string, runId?: string): boolean {
+    return this.returnAffinity.note(sessionId, runId)
   }
 
   /** W2698/W2701/W2703: wake target for a delivery — run affinity only. Unknown or missing

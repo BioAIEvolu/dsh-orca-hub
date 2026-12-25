@@ -9,7 +9,7 @@
 [![Issues](https://img.shields.io/github/issues/BioAIEvolu/dsh-orca-hub?style=flat-square)](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5-blue)](https://github.com/deepseek-ai/deepseek-harness)
-[![Release](https://img.shields.io/badge/release-0.2.7-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.7)
+[![Release](https://img.shields.io/badge/release-0.2.8-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.8)
 [![中文](https://img.shields.io/badge/docs-中文-red)](README.md)
 
 ![dsh-orca-hub](docs/images/en/banner.png)
@@ -26,7 +26,7 @@
 
 ## What it does for you
 
-Orchestrating agents in DS Bot is the easy half. The messy half is execution: where workers run, how branches stay isolated, what stage each one reached, and who signs off at risky moments. dsh-orca-hub wraps [Orca](https://github.com/stablyai/orca)'s execution layer into a single tool — `dsh_orca_hub`, 452 actions — so DS Bot can drive it directly.
+Orchestrating agents in DS Bot is the easy half. The messy half is execution: where workers run, how branches stay isolated, what stage each one reached, and who signs off at risky moments. dsh-orca-hub wraps [Orca](https://github.com/stablyai/orca)'s execution layer into a single tool — `dsh_orca_hub`, 453 actions — so DS Bot can drive it directly.
 
 ### Split work across agents, each in a clean worktree
 
@@ -58,7 +58,7 @@ It only uses ids that Orca actually returned via `--json`, never invented ones. 
 
 **Prerequisites**: [Orca](https://github.com/stablyai/orca) installed and running (`orca` on PATH, or `ORCA_CLI_PATH` set); DSH `0.2.2-rc.5+`.
 
-**Current version**: **v0.2.7** (adds same-run three-worker regression tests and test-wording cleanup; the public tool surface is unchanged at 452 `action`s).
+**Current version**: **v0.2.8** (return-wake affinity ownership fix: only the successful run-create caller owns the binding; adds explicit audited return-rebind; 453 `action`s).
 
 **Install** (pick one):
 
@@ -90,9 +90,9 @@ Responses look like `{ "ok": true, "action": "run-create", "data": { … } }`, o
 
 ---
 
-## One tool, 452 actions
+## One tool, 453 actions
 
-Pick the verb with `action`; everything else is parameters. The 452 actions fall into 14 groups:
+Pick the verb with `action`; everything else is parameters. The 453 actions fall into 14 groups:
 
 | Group | Count | Representative actions |
 |---|---:|---|
@@ -107,11 +107,11 @@ Pick the verb with `action`; everything else is parameters. The 452 actions fall
 | Terminal | 13 | `terminal-list` · `terminal-create` · `terminal-send` · `terminal-wait` · `terminal-daemon-restart` |
 | Android Emulator | 16 | `emulator-launch` · `emulator-ax` · `emulator-tap` · `emulator-type` · `emulator-logcat` |
 | Desktop automation | 16 | `computer-click` · `computer-type` · `computer-key` · `computer-wait` · `computer-permissions` |
-| Other | 14 | `return-pending` · `window-list` · `diagnostics-memory` · `mcp-list` · `ports` |
+| Other | 15 | `return-pending` · `return-rebind` · `window-list` · `diagnostics-memory` · `mcp-list` · `ports` |
 | Slack | 12 | `slack-post` · `slack-read` · `slack-find` · `slack-edit` · `slack-react` |
 | Worktree | 8 | `worktree-list` · `worktree-create` · `worktree-rm` · `worktree-activate` · `worktree-current` |
 
-> Group counts come from the actual `HUB_ACTIONS` list and sum to 452. Which parameter keys each action reads is defined in `src/tools-action-keys.ts`; passing a key an action doesn't read fails explicitly with `<action> does not read: …` rather than being silently dropped.
+> Group counts come from the actual `HUB_ACTIONS` list and sum to 453. Which parameter keys each action reads is defined in `src/tools-action-keys.ts`; passing a key an action doesn't read fails explicitly with `<action> does not read: …` rather than being silently dropped.
 
 A few practical notes:
 
@@ -144,8 +144,8 @@ When an Orca worker finishes, its delivery comes back to the session that starte
   - `messageReturn.enabled: false`: turns message return off entirely (no ledger, no watcher, no wake).
   - `messageReturn.wake: false`: the watcher and ledger keep working, but deliveries are **only recorded, not woken** (ledger-only; reconcile them with the `return-pending` action).
   - **Explicit `onDelivery` wins**: if you provide a custom `messageReturn.onDelivery` function (programmatic config), it is used first and the built-in wake steps aside.
-- **Session affinity (which session gets woken)**: calling the `dsh_orca_hub` tool takes the caller's `sessionId` from the execution context (`exec.agent`) and records its mapping to a `runId` — taken either from tool arguments or from the tool result (such as the `runId` returned by `run-create`).
-  - **First-writer-wins**: once a `runId` has a target session, later calls from other sessions or duplicate calls never overwrite it.
+- **Session affinity (which session gets woken)**: only the session that successfully called `run-create` establishes the binding: when `run-create` returns a `runId`, the caller's `sessionId` from the execution context (`exec.agent`) becomes that run's wake target. **No other action (`run-show` / `run-list` / `status` reads or non-creating calls) writes affinity** — another session's `run-show` on the same `runId` cannot steal it and the original owner still receives.
+  - **Creator only**: a `runId`'s wake target belongs only to the session that created it; later calls from other sessions or duplicate calls never overwrite it.
   - **No guessing without affinity**: there is no `lastCaller` fallback. Unknown `runId`, missing `runId`, or runs never seen in a tool call **only get recorded in the ledger, never woken** — deliveries never go to an unrelated session.
   - **Persistence and debounce**: affinity and wake-dedup state live in `return-affinity.json` next to `statePath` (memory-only when `statePath` is unset). Writes happen only when state changes, debounced by 300ms to coalesce bursts, with a fallback flush on normal process exit; a failed write keeps in-memory state intact and never clobbers the previous file on disk.
 - **Failure handling and idempotency**:
@@ -154,7 +154,7 @@ When an Orca worker finishes, its delivery comes back to the session that starte
   - **Flush failure logs only, never re-wakes**: once a message is enqueued via `followup`, delivery counts as successful. If the subsequent host session `flush` returns `false` or throws, only a `return.wake.flush-false` log line is emitted while `woken` and ledger `delivered` are still recorded — it stays out of `pending` and is not retried into the inbox.
 - **Known limits**:
   - Bounded caches: the `woken` dedup set is capped at **500** entries (FIFO eviction of oldest keys; a very old delivery evicted from both `woken` and the ledger could theoretically wake again); `runs` affinity is capped at 200 entries.
-  - `first-writer-wins` **has no rebind API**: once bound, a run's target cannot be changed; any session that calls a tool with that `runId` first (even just a `run-show` lookup) claims the wake target for that run.
+  - **Explicit rebind (`return-rebind`)**: the current owner may call the `dsh_orca_hub` action `return-rebind` (`runId`, `toSessionId`, `confirm:true`, optional `reason`) to transfer the run's wake target to another session; non-owners are refused with `policy`. Every successful transfer is recorded in the `rebinds` audit trail in `return-affinity.json` (`at` / `runId` / `from` / `to` / `actor` / `reason`); the new owner receives afterwards.
   - **Verification scope**: this flow has passed unit tests and independent verification against an isolated mock host matching kernel contracts, but has **not yet been run end-to-end with a real Orca watcher (`peek → deliver → consume`) in a live DSH host**.
 
 ---
@@ -165,7 +165,7 @@ New in 0.2.5. If you run an external board such as Agent Office, or your own pro
 
 ![External event stream and worker session lookup](docs/images/en/external-events.svg)
 
-> Boundary in one line: both features are internal runtime additions. **They add no new `action` and change no parameter allowlists on the 452 actions.** Events are written only to a local JSONL file; nothing is sent to any external endpoint.
+> Boundary in one line: both features are internal runtime additions. **They add no new `action` and change no parameter allowlists on the existing actions.** Events are written only to a local JSONL file; nothing is sent to any external endpoint.
 
 ### External event stream (`externalEvents`, off by default)
 

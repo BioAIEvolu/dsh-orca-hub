@@ -150,7 +150,7 @@ test('hub immediate lookup fills worker-started and worker-stopped and persists 
     const world: FakeWorld = { startResults: [{ ...WS_OK }], terminals: T_ROWS, agents: [AGENT_ROW] }
     const statePath = path.join(dir, 'state.json')
     const hub = createOrcaHub({ from: 'term_coord', spawn: commandSpawn(world, calls), statePath, externalEvents: { enabled: true } })
-    hub.noteCaller('session-caller-w33', 'run_lk1')
+    hub.noteRunCreator('session-caller-w33', 'run_lk1')
     const handler = createOrcaHubHandler({ hub })
     const r = await handler({ action: 'worker-start', agent: 'codex', spec: 'reply OK only', runId: 'run_lk1' })
     assert.equal(r.ok, true)
@@ -192,7 +192,7 @@ test('hub delayed backfill (agent list initially null) never blocks startWorker,
     } as never)
     try {
       const handler = createOrcaHubHandler({ hub })
-      hub.noteCaller('session-caller-late', 'run_late')
+      hub.noteRunCreator('session-caller-late', 'run_late')
       const r = await handler({ action: 'worker-start', agent: 'codex', spec: 's', runId: 'run_late' })
       assert.equal(r.ok, true, 'startWorker succeeds immediately even while agent list session is null')
       let evs = readEvents(path.join(dir, 'external-events.jsonl'))

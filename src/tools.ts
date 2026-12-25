@@ -39,7 +39,7 @@ function requireExplicitSelector(hub: OrcaHub, action: string, args: Record<stri
 export function createOrcaHubHandler(deps: HubToolDeps) {
   // W2095: every receipt passes a final lossless pass — the host's remote-value
   // gate rejects undefined members/BigInt that JSON.stringify would silently hide.
-  const handle = async (args: Record<string, unknown> = {}): Promise<Record<string, unknown>> => {
+  const handle = async (args: Record<string, unknown> = {}, ctx?: { callerSessionId?: string }): Promise<Record<string, unknown>> => {
     const action = args.action
     // W2177 建议3：显式拒绝动作不读取的键（不许静默丢弃——sheets 位置参数漏发
     // 长期被测试写成期望的根因）。allowed 集 = 源码静态分析的每动作读取键。
@@ -219,6 +219,15 @@ export function createOrcaHubHandler(deps: HubToolDeps) {
         case 'return-pending':
           // W2333 方案 A：账本只读出口（纯账本动作，不 spawn CLI）。返回即消费（幂等）。
           return { ok: true, action, data: await deps.hub.returnPendingList(typeof args.runId === 'string' ? args.runId : undefined) }
+        case 'return-rebind': {
+          if (args.confirm !== true) return fail('invalid-argument', 'return-rebind requires confirm:true')
+          const out = deps.hub.returnAffinity.rebind(requiredString(args, 'runId'), requiredString(args, 'toSessionId'), {
+            actor: ctx?.callerSessionId ?? '',
+            reason: typeof args.reason === 'string' ? args.reason : undefined,
+          })
+          if (!out.ok && out.error === 'not-owner') return fail('policy', 'return-rebind: only the current owner session may transfer this run')
+          return { ok: true, action, data: out }
+        }
         case 'terminal-list':
           return { ok: true, action, data: await deps.hub.adapter.terminalList(typeof args.worktree === 'string' ? args.worktree : undefined) }
         case 'terminal-create':
@@ -237,8 +246,8 @@ export function createOrcaHubHandler(deps: HubToolDeps) {
       return fail('runtime-error', error instanceof Error ? error.message : String(error))
     }
   }
-  return async (args: Record<string, unknown> = {}): Promise<Record<string, unknown>> => {
-    const receipt = await handle(args)
+  return async (args: Record<string, unknown> = {}, ctx?: { callerSessionId?: string }): Promise<Record<string, unknown>> => {
+    const receipt = await handle(args, ctx)
     // Cookie values are intentionally caller-visible for this confirmed read,
     // but must not enter the event or ledger sinks in the hub method.
     if (args.action === 'cookie-get' && receipt.ok === true) {
@@ -292,14 +301,13 @@ export function createDshOrcaTool(deps: HubToolDeps, defineTool?: (spec: Record<
       render: (_args: unknown, value: unknown) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     execute: async (args: Record<string, unknown> = {}, exec?: unknown) => {
-      // W2698/W2701: capture the calling session (exec.agent) for return-wake affinity.
+      // Only a successful run-create by the calling session creates the return-wake affinity.
+      // Other actions (run-show/run-list/status/...) never write it — a reader cannot claim a run.
       const caller = callerSessionId(exec)
-      const argRunId = typeof args.runId === 'string' && args.runId !== '' ? args.runId : undefined
-      if (caller) { try { deps.hub.noteCaller(caller, argRunId) } catch { /* affinity is best-effort */ } }
-      const result = await handler(args)
-      if (caller) {
-        const runId = argRunId ?? resultRunId(result)
-        if (runId) { try { deps.hub.noteCaller(caller, runId) } catch { /* affinity is best-effort */ } }
+      const result = await handler(args, { callerSessionId: caller })
+      if (caller && args.action === 'run-create' && result.ok === true) {
+        const runId = resultRunId(result)
+        if (runId) { try { deps.hub.noteRunCreator(caller, runId) } catch { /* affinity is best-effort */ } }
       }
       return result
     },
