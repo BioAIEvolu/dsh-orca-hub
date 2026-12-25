@@ -1,4 +1,5 @@
 import { createOrcaHub, type OrcaHubOptions } from './hub.ts'
+import { registerEmbeddedSkill } from './embedded-skill.ts'
 import { resolveStatePath } from './bindings.ts'
 import type { DsBotMountOptions } from './dsbot-plugin.ts'
 import { createDshOrcaTool } from './tools.ts'
@@ -8,6 +9,13 @@ import { deliverBuiltinWake } from './return-wake.ts'
 import { dirname, join } from 'node:path'
 import { spawn as nodeSpawn } from 'node:child_process'
 import { isRecord } from './errors.ts'
+
+/** Orca 的 delivery.payload 是 JSON 字符串（不是对象）——解析后再取 dispatchId。 */
+function deliveryPayloadRecord(value: unknown): Record<string, unknown> | undefined {
+  if (isRecord(value)) return value
+  if (typeof value !== 'string' || value.trim() === '') return undefined
+  try { const parsed: unknown = JSON.parse(value); return isRecord(parsed) ? parsed : undefined } catch { return undefined }
+}
 
 export const name = 'dsh-orca-hub'
 
@@ -39,6 +47,7 @@ export const inject = ['tools']
 
 type HostCtx = {
   tools?: { register?: (tool: unknown) => unknown }
+  get?: (name: string) => unknown
   [key: string]: unknown
 }
 
@@ -62,6 +71,10 @@ export async function attach(host: HostCtx, config: DshOrcaHubConfig = {}): Prom
   }
   const disposers: Array<() => void> = []
   const result: ApplyResult = { dshTool: false }
+
+  // Bundled skill: registered through the host's skills registry when present (ctx.get, never a hard inject).
+  const disposeEmbeddedSkill = registerEmbeddedSkill(host)
+  if (disposeEmbeddedSkill) disposers.push(disposeEmbeddedSkill)
 
   // W2279: single tool name dsh_orca_hub; W2319: single ENTRY — the bundle-side
   // registration below is unconditional (also visible in DS Bot sessions).
@@ -106,9 +119,9 @@ export async function attach(host: HostCtx, config: DshOrcaHubConfig = {}): Prom
       if (rec.duplicate !== true && delivery.type === 'worker_done') {
         const runId = typeof delivery.runId === 'string' && delivery.runId !== '' ? delivery.runId : undefined
         const callerSessionId = runId ? hub.wakeTargetSessionFor(runId) : undefined
-        const payload = isRecord(delivery.payload) ? delivery.payload : undefined
+        const payload = deliveryPayloadRecord(delivery.payload)
         const payloadDispatchId = payload && typeof payload.dispatchId === 'string' && payload.dispatchId !== '' ? payload.dispatchId : undefined
-        const dispatchId = payloadDispatchId ?? hub.externalDispatchIdForRun(runId)
+        const dispatchId = payloadDispatchId ?? hub.externalDispatchIdForHandle(typeof delivery.fromHandle === 'string' ? delivery.fromHandle : undefined) ?? hub.externalDispatchIdForRun(runId)
         const workerSessionId = hub.workerSessionForExternal(dispatchId, runId)
         try {
           hub.externalEvents.append({

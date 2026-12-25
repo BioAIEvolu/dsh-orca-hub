@@ -161,11 +161,17 @@ export function createOrcaHubHandler(deps: HubToolDeps) {
           return { ok: true, action, data: await deps.hub.stopWorker(requiredString(args, 'dispatchId'), remoteOf(args)) }
         case 'worker-release':
           return { ok: true, action, data: await deps.hub.releaseWorker(requiredString(args, 'dispatchId'), remoteOf(args)) }
-        case 'worker-wait':
+        case 'worker-wait': {
+          // schema 一直把 timeoutMs 描述为 worker-wait 的参数，但 handler 只读 maxWaitMs；
+          // 现在两个名字都接受（同义，同传须一致），maxWaitMs 保持兼容。
+          if (args.timeoutMs !== undefined && typeof args.timeoutMs !== 'number') return fail('invalid-argument', 'worker-wait timeoutMs must be a number, got ' + typeof args.timeoutMs)
+          if (args.timeoutMs !== undefined && args.maxWaitMs !== undefined && args.timeoutMs !== args.maxWaitMs) return fail('invalid-argument', 'worker-wait timeoutMs and maxWaitMs must match when both are passed')
+          const waitMs = typeof args.timeoutMs === 'number' ? args.timeoutMs : typeof args.maxWaitMs === 'number' ? args.maxWaitMs : undefined
           return { ok: true, action, data: await deps.hub.waitWorker(requiredString(args, 'dispatchId'), {
-            maxWaitMs: typeof args.maxWaitMs === 'number' ? args.maxWaitMs : undefined,
+            maxWaitMs: waitMs,
             pollMs: typeof args.pollMs === 'number' ? args.pollMs : undefined,
           }) }
+        }
         case 'run-bindings': {
           // W2095: validate bindings against the live Orca run list — a stale
           // activeRunId (run removed from Orca) is cleared and reported, never
@@ -278,6 +284,9 @@ export function createDshOrcaTool(deps: HubToolDeps, defineTool?: (spec: Record<
     name: 'dsh_orca_hub',
     description: DESCRIPTION,
     parameters: ORCA_HUB_PARAMETER_SCHEMA,
+    // PTC 调度器只有 isConcurrencySafe(args)===true 才并行；默认未声明=exclusive，两个 worker-wait 就会串行。
+    // 只把纯等待轮询的 worker-wait 标为可并发（其它 action 维持 exclusive）。
+    isConcurrencySafe: (args: Record<string, unknown> = {}) => args.action === 'worker-wait',
     output: {
       schema: ORCA_HUB_OUTPUT_SCHEMA,
       render: (_args: unknown, value: unknown) => [{ type: 'text', text: JSON.stringify(value) }],

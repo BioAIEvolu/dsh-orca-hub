@@ -131,7 +131,8 @@ export class OrcaHubCore {
   readonly externalEvents: ExternalEventWriter
   /** Small in-memory correlation maps (bounded) linking dispatchId ↔ runId for events. */
   private readonly externalDispatchToRun = new Map<string, string>()
-  private readonly externalRunToDispatch = new Map<string, string>()
+  private readonly externalRunToDispatch = new Map<string, string[]>()
+  private readonly externalTerminalToDispatch = new Map<string, string>()
   private readonly workerSessions: WorkerSessionRegistry
   protected readonly journal: OrcaJournal
   protected readonly options: OrcaHubOptions
@@ -402,7 +403,7 @@ export class OrcaHubCore {
     try {
       const runId = typeof input.runId === 'string' && input.runId !== '' ? input.runId : stringField(result, 'runId', 'run_id')
       const workerSessionId = await this.workerSessions.onStart({ dispatchId, runId, result, agent, externalEnabled: this.externalEvents.enabled })
-      if (runId !== undefined) this.trackExternalDispatch(runId, dispatchId)
+      if (runId !== undefined) this.trackExternalDispatch(runId, dispatchId, stringField(result, 'terminal'))
       const stateValue = stringField(result, 'state')
       this.emitExternal({
         source: 'orca-hub', type: 'worker-started', at: new Date().toISOString(),
@@ -456,10 +457,9 @@ export class OrcaHubCore {
   private emitExternal(event: ExternalEvent, dedupeKey?: string): void {
     try { this.externalEvents.append(event, dedupeKey) } catch { /* external events never break the hub */ }
   }
-
-  private trackExternalDispatch(runId: string, dispatchId: string): void {
+  private trackExternalDispatch(runId: string, dispatchId: string, terminal?: string): void {
     this.externalDispatchToRun.set(dispatchId, runId)
-    this.externalRunToDispatch.set(runId, dispatchId)
+    const prev = this.externalRunToDispatch.get(runId); if (prev === undefined) this.externalRunToDispatch.set(runId, [dispatchId]); else if (!prev.includes(dispatchId)) prev.push(dispatchId); if (terminal !== undefined) this.externalTerminalToDispatch.set(terminal, dispatchId)
     while (this.externalDispatchToRun.size > 500) {
       const oldest = this.externalDispatchToRun.keys().next().value
       if (typeof oldest !== 'string') break
@@ -471,18 +471,18 @@ export class OrcaHubCore {
       this.externalRunToDispatch.delete(oldest)
     }
   }
-
   /** Worker session id by dispatch first (exact worker), falling back to run affinity. */
   workerSessionForExternal(dispatchId?: string, runId?: string): string | undefined {
     return this.workerSessions.forDispatch(dispatchId, runId)
   }
   workerSessionMissReason(dispatchId: string): string | undefined { return this.workerSessions.missReason(dispatchId) }
-
-  /** dispatchId associated with a run's most recent hub-started external worker (for result linkage). */
+  /** dispatchId associated with a run's hub-started external worker when unique (undefined when ambiguous for multi-worker runs). */
   externalDispatchIdForRun(runId?: string): string | undefined {
-    return typeof runId === 'string' && runId !== '' ? this.externalRunToDispatch.get(runId) : undefined
+    const list = typeof runId === 'string' && runId !== '' ? this.externalRunToDispatch.get(runId) : undefined
+    return list !== undefined && list.length === 1 ? list[0] : undefined
   }
-
+  /** dispatchId for a worker terminal handle (delivery.fromHandle) — exact, no run-level guess. */
+  externalDispatchIdForHandle(handle?: string): string | undefined { return typeof handle === 'string' && handle !== '' ? this.externalTerminalToDispatch.get(handle) : undefined }
   private emitExternalWorkerEnd(phase: string, dispatchId: string, action: string): void {
     this.workerSessions.cancel(dispatchId)
     const runId = this.externalDispatchToRun.get(dispatchId)
@@ -565,7 +565,7 @@ export class OrcaHubCore {
     })
   }
 
-  /** Poll worker-show until the state leaves the active set, an error surfaces, or the deadline passes. */
+  /** Poll worker-show until the state leaves the active set, an error surfaces, attention appears (e.g. ["input"]), or the deadline passes. */
   async waitWorker(dispatchId: string, input: { maxWaitMs?: number; pollMs?: number; untilStates?: readonly string[] } = {}): Promise<Record<string, unknown>> {
     const { maxWaitMs: cap, pollMs } = clampWorkerWait(input.maxWaitMs, input.pollMs)
     const activeStates = input.untilStates ?? ['starting', 'starting_agent', 'ready', 'dispatched', 'running', 'queued', 'live']
@@ -587,6 +587,7 @@ export class OrcaHubCore {
       if (state === undefined || !activeStates.includes(state)) {
         return { ...shown, wait: { polls, elapsedMs: Date.now() - started, timedOut: false } }
       }
+      const attention = arrayField(shown, 'attention') ?? arrayField(shown.raw as Record<string, unknown> | undefined, 'attention'); if (attention !== undefined && attention.length > 0) return { ...shown, wait: { polls, elapsedMs: Date.now() - started, timedOut: false, reason: 'attention' } } // attention:["input"]
       if (Date.now() >= deadline) {
         return { ...shown, wait: { polls, elapsedMs: Date.now() - started, timedOut: true } }
       }

@@ -360,3 +360,37 @@ test('lookup CLI failures never throw, never block startWorker, and do not poiso
     assert.ok(!('workerSessionId' in evs[0]!))
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
+test('同 run 双 worker 的 return-affinity.workers 保留全部 workerSessionId（string→string[]，可重载）', async () => {
+  const dir = mkd()
+  try {
+    const calls: string[][] = []
+    const WS_B = { dispatchId: 'ctx_dual_b', runId: 'run_dual', state: 'starting', agent: 'codex', terminal: 'term_dual-b', workspace: 'repo1::C:/wt/w1' }
+    const WS_C = { dispatchId: 'ctx_dual_c', runId: 'run_dual', state: 'starting', agent: 'codex', terminal: 'term_dual-c', workspace: 'repo1::C:/wt/w1' }
+    const world: FakeWorld = {
+      startResults: [WS_B, WS_C],
+      terminals: [
+        { handle: 'term_dual-b', tabId: 'tb', leafId: 'lb', worktreeId: 'repo1::C:/wt/w1' },
+        { handle: 'term_dual-c', tabId: 'tc', leafId: 'lc', worktreeId: 'repo1::C:/wt/w1' },
+      ],
+      agents: [
+        { orcaSessionId: 'uuid-dual-b', kind: 'terminal', agent: 'codex', worktreeId: 'repo1::C:/wt/w1', paneKey: 'tb:lb' },
+        { orcaSessionId: 'uuid-dual-c', kind: 'terminal', agent: 'codex', worktreeId: 'repo1::C:/wt/w1', paneKey: 'tc:lc' },
+      ],
+    }
+    const statePath = path.join(dir, 'state.json')
+    const hub = createOrcaHub({ from: 'term_coord', spawn: commandSpawn(world, calls), statePath, externalEvents: { enabled: true } })
+    const handler = createOrcaHubHandler({ hub })
+    const rb = await handler({ action: 'worker-start', agent: 'codex', spec: 'b', runId: 'run_dual' })
+    const rc = await handler({ action: 'worker-start', agent: 'codex', spec: 'c', runId: 'run_dual' })
+    assert.equal(rb.ok, true); assert.equal(rc.ok, true)
+    assert.deepEqual(hub.returnAffinity.workerSessionsFor('run_dual'), ['uuid-dual-b', 'uuid-dual-c'], 'both worker session ids kept')
+    assert.equal(hub.returnAffinity.workerSessionFor('run_dual'), undefined, 'ambiguous run-level value is not a wrong single pick')
+    assert.equal(hub.workerSessionForExternal('ctx_dual_b', 'run_dual'), 'uuid-dual-b')
+    assert.equal(hub.workerSessionForExternal('ctx_dual_c', 'run_dual'), 'uuid-dual-c')
+    assert.equal(hub.returnAffinity.flush(), true)
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, 'return-affinity.json'), 'utf8')) as { workers?: Record<string, string | string[]> }
+    assert.deepEqual(raw.workers?.run_dual, ['uuid-dual-b', 'uuid-dual-c'], 'persisted workers is string[] for same-run multi worker')
+    const reloaded = new ReturnAffinity(affinityPathFor(statePath))
+    assert.deepEqual(reloaded.workerSessionsFor('run_dual'), ['uuid-dual-b', 'uuid-dual-c'], 'reloaded both')
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})

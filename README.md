@@ -9,7 +9,7 @@
 [![Issues](https://img.shields.io/github/issues/BioAIEvolu/dsh-orca-hub?style=flat-square)](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5-blue)](https://github.com/deepseek-ai/deepseek-harness)
-[![Release](https://img.shields.io/badge/release-0.2.5-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.5)
+[![Release](https://img.shields.io/badge/release-0.2.6-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.6)
 [![English](https://img.shields.io/badge/docs-English-green)](README.en.md)
 
 ![dsh-orca-hub](docs/images/zh/banner.png)
@@ -58,7 +58,7 @@
 
 **前置条件**：已安装并运行 [Orca](https://github.com/stablyai/orca)（`orca` CLI 在 PATH 里，或用 `ORCA_CLI_PATH` 指定）；DSH `0.2.2-rc.5+`。
 
-**当前版本**：**v0.2.5**（包含外部事件流与 worker 会话补取；对外工具仍是 452 个 `action`，清单不变）。
+**当前版本**：**v0.2.6**（新增内嵌验证 skill 与 worker e2e 判定脚本；完善 worker-wait 参数与 attention 提前返回、同 run 多 worker 归属；对外工具仍是 452 个 `action`，清单不变）。
 
 **安装**（三选一）：
 
@@ -118,7 +118,7 @@
 - **协作动词**：`send` / `reply` / `ask` / `check` / `deny` / `dispatch` 这类协作动词会带上显式的协调者身份 `--from`；本机没指定协调终端时，`autoSender`（默认开）会自动建一个名为 `DS Bot Orca Hub` 的协调终端。
 - **选择器解析**：`gate-list`、`task-list`、`inbox` 不带 `runId` 时靠 `cwd`（或 `ORCA_CWD`）定位工作区；解析出多个候选会返回 `selector_ambiguous` 提示你指定，不会乱选。
 - **T3D 运维与插件管理**：定时自动化（`automations-create` 等，需 `confirm:true`）、插件安装/更新（`plugin-install` · `plugin-update`）、Skills 安装（`skills-install`）、Bot 工具扩展（`bot-tools-add`）。
-- **等待上限**：`ask` / `check` / `terminal-wait` 最长等约 10 分钟，`worker-wait` 上限 300 秒；想短一点传 `timeoutMs` 就行。
+- **等待上限**：`ask` / `check` / `terminal-wait` 最长等约 10 分钟，`worker-wait` 上限 300 秒（`timeoutMs` 与 `maxWaitMs` 同义）；想短一点传 `timeoutMs` 就行。worker-wait 阻塞期间 worker 发 question 时 `attention: ["input"]` 会提前返回（`wait.reason:"attention"`），用 `worker-read` 查看并 `reply`。 同 run_code 内多个 worker-wait 可 Promise.all 真并发（仅 worker-wait 标 isConcurrencySafe）；同 run 多 worker 的 worker-result 按 payload.dispatchId 归属，workers[runId] 支持 string[]。
 
 ---
 
@@ -262,6 +262,12 @@ Orca 较新版本（例如 1.4.321）的 `worker-start` / `worker-show` 响应�
 - **破坏性动作要确认**：`reset`、`worktree-rm --force`、`terminal-close --all`、`project-setup-delete --force`、`environment-rm` 等必须传 `confirm:true`；写动作进账本。
 - **不碰 GitHub 写操作**：不 push、不创建/更新/合并 PR。PR 必须人来拍板。
 - **对话框动作想清楚再点**：`browser-dialog-accept` 或桌面弹窗应答类动作会替你确认当前弹窗。`confirm:true` 只表示「允许执行」，不代表弹窗内容安全——先看清弹窗写了什么。
+
+---
+
+## 内嵌 skill：dsh-orca-hub-verification
+
+包内的 `skills/dsh-orca-hub-verification/SKILL.md` 是 dsh-orca-hub 自己的 worker 端到端验证手册（15 条：热重载、workerSessionId 补取、隔离测试、清理与判定题）。插件加载时通过 DSH skill registry 以 bundled skill 注册（provider `dsh-orca-hub`、rank 600、name `dsh-orca-hub-verification`）。配套判定脚本：`node --experimental-strip-types scripts/worker-e2e-verify.mjs <evidence.json>` 对导出的 evidence JSON 逐项判 pass/fail（worker-result 带 workerSessionId、live 实体 session、清理读数等），说明见 `docs/embedded-skill.md`。
 
 ---
 

@@ -9,7 +9,7 @@
 [![Issues](https://img.shields.io/github/issues/BioAIEvolu/dsh-orca-hub?style=flat-square)](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5-blue)](https://github.com/deepseek-ai/deepseek-harness)
-[![Release](https://img.shields.io/badge/release-0.2.5-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.5)
+[![Release](https://img.shields.io/badge/release-0.2.6-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.6)
 [![中文](https://img.shields.io/badge/docs-中文-red)](README.md)
 
 ![dsh-orca-hub](docs/images/en/banner.png)
@@ -58,7 +58,7 @@ It only uses ids that Orca actually returned via `--json`, never invented ones. 
 
 **Prerequisites**: [Orca](https://github.com/stablyai/orca) installed and running (`orca` on PATH, or `ORCA_CLI_PATH` set); DSH `0.2.2-rc.5+`.
 
-**Current version**: **v0.2.5** (adds the external event stream and worker session lookup; the public tool surface is unchanged at 452 `action`s).
+**Current version**: **v0.2.6** (adds the embedded verification skill and worker e2e checker; improves worker-wait argument handling and attention early return, plus multi-worker attribution for the same run; the public tool surface is unchanged at 452 `action`s).
 
 **Install** (pick one):
 
@@ -118,7 +118,7 @@ A few practical notes:
 - **Collaboration verbs**: `send`, `reply`, `ask`, `check`, `deny`, and `dispatch` pass an explicit coordinator identity (`--from`). If none is set on this machine, `autoSender` (on by default) reuses or creates a coordinator terminal named `DS Bot Orca Hub`.
 - **Selector resolution**: `gate-list`, `task-list`, and `inbox` resolve the workspace via `cwd` (or `ORCA_CWD`) when `runId` is omitted. If several workspaces match, they return `selector_ambiguous` instead of guessing.
 - **T3D operations & plugin management**: scheduled automations (`automations-create`, requires `confirm:true`), plugin install/update (`plugin-install` · `plugin-update`), skill installs (`skills-install`), and bot tool management (`bot-tools-add`).
-- **Wait limits**: `ask`, `check`, and `terminal-wait` block for at most ~10 minutes, and `worker-wait` up to 300 seconds. Pass `timeoutMs` to shorten.
+- **Wait limits**: `ask`, `check`, and `terminal-wait` block for at most ~10 minutes, and `worker-wait` up to 300 seconds (`timeoutMs` and `maxWaitMs` are aliases). Pass `timeoutMs` to shorten. When a worker asks a question during worker-wait, `attention: ["input"]` returns early (`wait.reason:"attention"`); read the question with `worker-read` and `reply`. Multiple worker-wait calls in one run_code can run concurrently with Promise.all (only worker-wait is marked isConcurrencySafe); multi-worker worker-result attribution uses payload.dispatchId and workers[runId] may be string[].
 
 ---
 
@@ -262,6 +262,12 @@ The scariest thing an automation plugin can do is act silently on your behalf. T
 - **Destructive actions need confirmation**: `reset`, `worktree-rm --force`, `terminal-close --all`, `project-setup-delete --force`, `environment-rm`, and similar verbs require `confirm:true`; writes are ledgered.
 - **No GitHub writes**: never pushes, creates, updates, or merges PRs. PRs are decided by humans.
 - **Dialog actions need care**: `browser-dialog-accept` and desktop dialog responses confirm the current dialog for you. `confirm:true` only means "you are allowed to run this", not "this dialog is safe" — read it first.
+
+---
+
+## Embedded skill: dsh-orca-hub-verification
+
+The package bundles `skills/dsh-orca-hub-verification/SKILL.md`, dsh-orca-hub's own worker end-to-end verification guide (15 numbered items: hot reload, workerSessionId backfill, isolated tests, cleanup and decision checks). It is registered as a bundled skill through the DSH skill registry when the host provides one (provider `dsh-orca-hub`, rank 600, name `dsh-orca-hub-verification`). The deterministic checker is `node --experimental-strip-types scripts/worker-e2e-verify.mjs <evidence.json>`; see `docs/embedded-skill.md`.
 
 ---
 

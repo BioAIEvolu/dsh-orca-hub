@@ -17,7 +17,7 @@ export interface AffinityData {
   runs: Record<string, string>
   woken?: Record<string, true>
   /** runId → orca worker session id (orca_session_id from worker-start); omitted from disk when empty. */
-  workers?: Record<string, string>
+  workers?: Record<string, string | string[]>
 }
 
 const RUN_CAP = 200
@@ -48,8 +48,11 @@ export class ReturnAffinity {
         for (const [k, v] of Object.entries(raw.runs)) if (typeof v === 'string' && v !== '') runs[k] = v
         const woken: Record<string, true> = {}
         if (raw.woken && typeof raw.woken === 'object') for (const [k, v] of Object.entries(raw.woken)) if (v === true) woken[k] = true
-        const workers: Record<string, string> = {}
-        if (raw.workers && typeof raw.workers === 'object') for (const [k, v] of Object.entries(raw.workers)) if (typeof v === 'string' && v !== '') workers[k] = v
+        const workers: Record<string, string | string[]> = {}
+        if (raw.workers && typeof raw.workers === 'object') for (const [k, v] of Object.entries(raw.workers)) {
+          if (typeof v === 'string' && v !== '') workers[k] = v
+          else if (Array.isArray(v)) { const a = v.filter((x): x is string => typeof x === 'string' && x !== ''); if (a.length === 1) workers[k] = a[0]!; else if (a.length > 1) workers[k] = a }
+        }
         this.data = {
           runs,
           ...(Object.keys(woken).length > 0 ? { woken } : {}),
@@ -126,17 +129,29 @@ export class ReturnAffinity {
     if (typeof workerSessionId !== 'string' || workerSessionId.trim() === '') return false
     const rk = runId.trim(), ws = workerSessionId.trim()
     if (!this.data.workers) this.data.workers = {}
-    if (this.data.workers[rk] === ws) return false
-    this.data.workers[rk] = ws
+    const cur = this.data.workers[rk]
+    if (cur === ws || (Array.isArray(cur) && cur.includes(ws))) return false
+    if (cur === undefined) this.data.workers[rk] = ws
+    else if (Array.isArray(cur)) cur.push(ws)
+    else this.data.workers[rk] = [cur, ws]
     const keys = Object.keys(this.data.workers)
     if (keys.length > RUN_CAP) for (const k of keys.slice(0, keys.length - RUN_CAP)) delete this.data.workers[k]
     this.touch()
     return true
   }
 
-  /** Persisted Orca worker session id for a run (orca_session_id), when known. */
+  /** Persisted Orca worker session id for a run (orca_session_id), when known AND unambiguous. */
   workerSessionFor(runId?: string): string | undefined {
-    return typeof runId === 'string' && this.data.workers ? this.data.workers[runId] : undefined
+    if (typeof runId !== 'string' || !this.data.workers) return undefined
+    const v = this.data.workers[runId]
+    return typeof v === 'string' ? v : undefined
+  }
+
+  /** all persisted worker session ids for a run (multi-worker runs keep every one). */
+  workerSessionsFor(runId?: string): string[] {
+    if (typeof runId !== 'string' || !this.data.workers) return []
+    const v = this.data.workers[runId]
+    return typeof v === 'string' ? [v] : Array.isArray(v) ? [...v] : []
   }
 
 }

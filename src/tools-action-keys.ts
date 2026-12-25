@@ -37,7 +37,7 @@ export const PER_ACTION_KEYS: Record<string, readonly string[]> = {
   'worker-read': ['cursor', 'dispatchId', 'environment', 'limit', 'pairingCode', 'source'],
   'worker-stop': ['dispatchId', 'environment', 'pairingCode'],
   'worker-release': ['dispatchId', 'environment', 'pairingCode'],
-  'worker-wait': ['dispatchId', 'maxWaitMs', 'pollMs'],
+  'worker-wait': ['dispatchId', 'maxWaitMs', 'pollMs', 'timeoutMs'],
   'run-bindings': [],
   'ledger-list': ['kind', 'limit'],
   'gate-create': ['environment', 'options', 'pairingCode', 'question', 'taskId'],

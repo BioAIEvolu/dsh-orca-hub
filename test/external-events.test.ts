@@ -373,3 +373,43 @@ test('sanitized fixture (委派/返回/失败 各1条) matches schema, is saniti
     assert.equal(defaultExternalEventsPath(path.join(dir, 'state.json')), path.join(dir, 'external-events.jsonl'))
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('同 run 双 worker 的 worker-result 按 payload JSON 字符串的 dispatchId 归属，不串到后启动 worker', async () => {
+  const dir = mkd()
+  try {
+    const statePath = path.join(dir, 'state.json')
+    const B_SID = 'b0000000-0000-4000-8000-000000000001'
+    const C_SID = 'c0000000-0000-4000-8000-000000000002'
+    const { spawn } = recordingSpawn([
+      ws({ dispatchId: 'ctx_B', runId: 'run_dual', state: 'starting', agent: 'codex', orca_session_id: B_SID, terminal: 'term_b' }),
+      ws({ dispatchId: 'ctx_C', runId: 'run_dual', state: 'starting', agent: 'codex', orca_session_id: C_SID, terminal: 'term_c' }),
+    ])
+    const hub = createOrcaHub({ from: 'term_x', spawn, statePath, externalEvents: { enabled: true } })
+    const { dispose } = await attach(fakeHost({}, []) as never, {
+      hub, from: 'term_x', externalEvents: { enabled: true }, messageReturn: mrConfigFor(dir, async () => true),
+    } as never)
+    try {
+      const handler = createOrcaHubHandler({ hub })
+      await handler({ action: 'worker-start', agent: 'codex', spec: 'b', runId: 'run_dual' })
+      await handler({ action: 'worker-start', agent: 'codex', spec: 'c', runId: 'run_dual' })
+      const deliver = (hub as unknown as { onReturnDelivery: (d: Record<string, unknown>) => Promise<boolean> }).onReturnDelivery
+      await deliver({ runtimeId: 'rt', runId: 'run_dual', deliveryId: 'dl-b', type: 'worker_done', subject: 'W29-B 管理与查询接口完成', payload: JSON.stringify({ dispatchId: 'ctx_B', outcome: 'succeeded' }) })
+      await deliver({ runtimeId: 'rt', runId: 'run_dual', deliveryId: 'dl-c', type: 'worker_done', subject: 'W29-C 已提交并验证', payload: JSON.stringify({ dispatchId: 'ctx_C', outcome: 'succeeded' }) })
+      const rs = readEvents(path.join(dir, 'external-events.jsonl')).filter((e) => e.type === 'worker-result')
+      assert.equal(rs.length, 2)
+      assert.equal(rs[0]!.dispatchId, 'ctx_B', 'B 的 result 回到 B 的 dispatch（旧代码会串到后启动的 ctx_C）')
+      assert.equal(rs[0]!.workerSessionId, B_SID)
+      assert.equal(rs[1]!.dispatchId, 'ctx_C')
+      assert.equal(rs[1]!.workerSessionId, C_SID)
+      // payload 缺 dispatchId 时按 fromHandle(terminal) 精确映射，不靠 runId 单值猜
+      await deliver({ runtimeId: 'rt', runId: 'run_dual', deliveryId: 'dl-b2', type: 'worker_done', subject: 'again', fromHandle: 'term_b' })
+      const rs2 = readEvents(path.join(dir, 'external-events.jsonl')).filter((e) => e.type === 'worker-result')
+      assert.equal(rs2[2]!.dispatchId, 'ctx_B', 'fromHandle terminal handle maps to exact dispatch')
+      assert.equal(rs2[2]!.workerSessionId, B_SID)
+      // 两者都没有时 runId 有多个 dispatch → 不猜（无 dispatchId/workerSessionId）
+      await deliver({ runtimeId: 'rt', runId: 'run_dual', deliveryId: 'dl-x', type: 'worker_done', subject: 'no handle' })
+      const rs3 = readEvents(path.join(dir, 'external-events.jsonl')).filter((e) => e.type === 'worker-result')
+      assert.ok(!('dispatchId' in rs3[3]!), 'ambiguous runId must not fall back to the last dispatch')
+    } finally { dispose() }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})

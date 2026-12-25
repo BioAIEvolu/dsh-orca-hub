@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events'
 import { test } from 'node:test'
 import { createOrcaHub } from '../src/hub.ts'
 import { clampWorkerWait, OrcaHubCore } from '../src/hub-core.ts'
-import { createOrcaHubHandler, ORCA_HUB_PARAMETERS, HUB_ACTIONS, ORCA_HUB_PARAMETER_SCHEMA } from '../src/tools.ts'
+import { createOrcaHubHandler, createDshOrcaTool, ORCA_HUB_PARAMETERS, HUB_ACTIONS, ORCA_HUB_PARAMETER_SCHEMA } from '../src/tools.ts'
 import { DEPRECATED_ACTION_ALIASES } from '../src/tools-actions.ts'
 import { createReturnLedger } from '../src/return-ledger.ts'
 import { PER_ACTION_KEYS } from '../src/tools-action-keys.ts'
@@ -3506,7 +3506,7 @@ test('W2171 建议1（W2177 建议2 重写）：删键→命令行变 ＋ 改值
   // handler 本地键（agent-context 的 detail 是本地过滤——adapter 不转发，W2110
   // 解析设计；maxWaitMs/pollMs 是等待参数非 CLI flag）。query 不在此列：
   // 它对 agent-context 是本地过滤（循环内按动作跳过），对 linear-project-list 是真转发键。
-  const skip = new Set(['action', 'confirm', 'dryRun', 'detail', 'maxWaitMs', 'pollMs'])
+  const skip = new Set(['action', 'confirm', 'dryRun', 'detail', 'maxWaitMs', 'pollMs', 'timeoutMs'])
   const entries: Array<{ label: string; args: Record<string, unknown> }> = []
   for (const [action, args] of Object.entries(MIN_ARGS)) {
     entries.push({ label: 'MIN_ARGS:' + action, args: { action, ...(args as Record<string, unknown>) } })
@@ -3716,7 +3716,7 @@ test('W2185 建议3：键表与源码一致——重放 scripts/gen-action-keys.
   assert.equal(excluded.length, 13, 'EXCLUDED_READS must carry exactly the 13 expectUrl pairs (W2185 建议2)')
   assert.ok(excluded.every((e) => e.key === 'expectUrl'), 'all exclusions are expectUrl pairs')
   const totalPairs = [...table.values()].reduce((s, k) => s + k.length, 0)
-  assert.equal(totalPairs, 2134, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D skills-update)')
+  assert.equal(totalPairs, 2135, 'total read pairs: ' + totalPairs + ' (measured after W2549 T3D skills-update; worker-wait timeoutMs +1)')
 })
 
 test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必须在某个样本上改变命令行或回执（handler 本地键单列豁免）', async () => {
@@ -3765,6 +3765,7 @@ test('W2185 建议2：键表行为对照——表里每个 (动作,键) 对必�
     'ledger-list/limit': 'handler-local journal row cap——数据级，无 CLI flag',
     'worker-wait/maxWaitMs': 'handler-local wait bound（等待上限语义：maxWaitMs 0 即超时；pollMs 下限 250 由 W2187 建议4 专测钉住；300,000 上限真实 300s 不可测记残余）——非命令行键',
     'worker-wait/pollMs': 'handler-local poll interval——非命令行键',
+    'worker-wait/timeoutMs': 'handler-local wait bound alias of maxWaitMs（同义、冲突显式拒）——非命令行键',
     'agent-context/query': 'handler-local filter（W2110 设计；W2172 实测改值命令行不变）',
     'agent-context/detail': 'handler-local filter（W2110 设计；MUST with query）',
     // W2372 阻断修正：本批 23 对「adapter-local CLI flag」豁免已全部撤出——这些键真实
@@ -16157,3 +16158,54 @@ test('W2549 T3D: plugin-update records done/planned and failed/planned ledger ro
   assert.deepEqual(failureEntries.map((entry) => entry.input), [expectedLedgerInput])
   assert.ok(!JSON.stringify(failureLedger.data).includes('fake-pair-code'))
 })
+test('worker-wait 接受 timeoutMs 别名（原 schema 写的名字）——与 maxWaitMs 同义，冲突/类型错显式拒绝', async () => {
+  const spawn = async (): Promise<OrcaSpawnOutput> => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: { dispatchId: 'd1', state: 'running' } }), stderr: '' })
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  assert.ok(PER_ACTION_KEYS['worker-wait'].includes('timeoutMs'), 'timeoutMs must be in worker-wait allowed keys')
+  const r = await handler({ action: 'worker-wait', dispatchId: 'd1', timeoutMs: 0 }) as { ok: boolean; data: { wait: { polls: number; elapsedMs: number; timedOut: boolean } } }
+  assert.equal(r.ok, true, 'timeoutMs accepted')
+  assert.equal(r.data.wait.timedOut, true)
+  assert.equal(r.data.wait.polls, 1, 'timeoutMs:0 must be applied immediately')
+  const r2 = await handler({ action: 'worker-wait', dispatchId: 'd1', timeoutMs: 350, pollMs: 250 }) as { ok: boolean; data: { wait: { timedOut: boolean } } }
+  assert.equal(r2.ok, true); assert.equal(r2.data.wait.timedOut, true)
+  const r3 = await handler({ action: 'worker-wait', dispatchId: 'd1', maxWaitMs: 0 }) as { ok: boolean; data: { wait: { timedOut: boolean } } }
+  assert.equal(r3.ok, true); assert.equal(r3.data.wait.timedOut, true, 'maxWaitMs still works')
+  const eq = await handler({ action: 'worker-wait', dispatchId: 'd1', timeoutMs: 0, maxWaitMs: 0 }) as { ok: boolean }
+  assert.equal(eq.ok, true, 'equal timeoutMs/maxWaitMs accepted')
+  const c = await handler({ action: 'worker-wait', dispatchId: 'd1', timeoutMs: 100, maxWaitMs: 200 }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(c.ok, false); assert.equal(c.error.code, 'invalid-argument'); assert.match(c.error.message, /must match/)
+  const bad = await handler({ action: 'worker-wait', dispatchId: 'd1', timeoutMs: '100' }) as { ok: boolean; error: { code: string; message: string } }
+  assert.equal(bad.ok, false); assert.equal(bad.error.code, 'invalid-argument'); assert.match(bad.error.message, /must be a number/)
+})
+
+test('worker-wait 遇 attention:["input"] 提前返回（不等满 maxWaitMs）→ 能看到 worker question', async () => {
+  let polls = 0
+  const spawn = async (): Promise<OrcaSpawnOutput> => {
+    polls += 1
+    const result = polls < 2 ? { dispatchId: 'd1', state: 'running' } : { dispatchId: 'd1', state: 'running', attention: ['input'], next: 'orca orchestration worker-show --dispatch d1' }
+    return { exitCode: 0, stdout: JSON.stringify({ ok: true, result }), stderr: '' }
+  }
+  const handler = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn, statePath: null }) })
+  const r = await handler({ action: 'worker-wait', dispatchId: 'd1', maxWaitMs: 5000, pollMs: 250 }) as { ok: boolean; data: { attention: string[]; wait: { polls: number; elapsedMs: number; timedOut: boolean; reason?: string } } }
+  assert.equal(r.ok, true)
+  assert.deepEqual(r.data.attention, ['input'])
+  assert.equal(r.data.wait.timedOut, false)
+  assert.equal(r.data.wait.reason, 'attention')
+  assert.ok(r.data.wait.polls >= 2)
+  assert.ok(r.data.wait.elapsedMs < 2000, 'must return early, not wait the 5000ms maxWaitMs (elapsed=' + r.data.wait.elapsedMs + ')')
+  // empty attention must not early-return: maxWaitMs:0 still times out
+  const spawnEmpty = async (): Promise<OrcaSpawnOutput> => ({ exitCode: 0, stdout: JSON.stringify({ ok: true, result: { dispatchId: 'd1', state: 'running', attention: [] } }), stderr: '' })
+  const h2 = createOrcaHubHandler({ hub: createOrcaHub({ from: 'term_x', spawn: spawnEmpty, statePath: null }) })
+  const e = await h2({ action: 'worker-wait', dispatchId: 'd1', maxWaitMs: 0 }) as { ok: boolean; data: { wait: { timedOut: boolean; reason?: string } } }
+  assert.equal(e.ok, true); assert.equal(e.data.wait.timedOut, true); assert.equal(e.data.wait.reason, undefined)
+})
+
+test('dsh_orca_hub 的 isConcurrencySafe 只对 worker-wait 为 true——PTC 调度器才让它与另一个 worker-wait 真并行', () => {
+  const { spawn } = recordingSpawn()
+  const tool = createDshOrcaTool({ hub: createOrcaHub({ spawn, statePath: null }) }) as { isConcurrencySafe?: (args: Record<string, unknown>) => boolean }
+  assert.equal(typeof tool.isConcurrencySafe, 'function', 'tool spec must expose isConcurrencySafe for the PTC scheduler')
+  assert.equal(tool.isConcurrencySafe!({ action: 'worker-wait' }), true)
+  assert.equal(tool.isConcurrencySafe!({ action: 'worker-wait', dispatchId: 'd1', maxWaitMs: 1 }), true)
+  for (const action of ['worker-show', 'status', 'worker-start', 'send', 'worker-read']) assert.equal(tool.isConcurrencySafe!({ action }), false, action + ' must stay exclusive')
+})
+
