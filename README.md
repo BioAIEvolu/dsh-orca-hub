@@ -9,7 +9,7 @@
 [![Issues](https://img.shields.io/github/issues/BioAIEvolu/dsh-orca-hub?style=flat-square)](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5-blue)](https://github.com/deepseek-ai/deepseek-harness)
-[![Release](https://img.shields.io/badge/release-0.2.6-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.6)
+[![Release](https://img.shields.io/badge/release-0.2.7-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.7)
 [![English](https://img.shields.io/badge/docs-English-green)](README.en.md)
 
 ![dsh-orca-hub](docs/images/zh/banner.png)
@@ -58,7 +58,7 @@
 
 **前置条件**：已安装并运行 [Orca](https://github.com/stablyai/orca)（`orca` CLI 在 PATH 里，或用 `ORCA_CLI_PATH` 指定）；DSH `0.2.2-rc.5+`。
 
-**当前版本**：**v0.2.6**（新增内嵌验证 skill 与 worker e2e 判定脚本；完善 worker-wait 参数与 attention 提前返回、同 run 多 worker 归属；对外工具仍是 452 个 `action`，清单不变）。
+**当前版本**：**v0.2.7**（同 run 三 worker 回归测试与测试文案脱敏清理；对外工具仍是 452 个 `action`，清单不变）。
 
 **安装**（三选一）：
 

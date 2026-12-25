@@ -394,3 +394,43 @@ test('同 run 双 worker 的 return-affinity.workers 保留全部 workerSessionI
     assert.deepEqual(reloaded.workerSessionsFor('run_dual'), ['uuid-dual-b', 'uuid-dual-c'], 'reloaded both')
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('同 run 三 worker 的 return-affinity.workers 支持任意 N（string→string[]，可重载）', async () => {
+  const dir = mkd()
+  try {
+    const calls: string[][] = []
+    const WS_1 = { dispatchId: 'ctx_tri_1', runId: 'run_tri', state: 'starting', agent: 'codex', terminal: 'term_tri-1', workspace: 'repo1::C:/wt/t1' }
+    const WS_2 = { dispatchId: 'ctx_tri_2', runId: 'run_tri', state: 'starting', agent: 'codex', terminal: 'term_tri-2', workspace: 'repo1::C:/wt/t2' }
+    const WS_3 = { dispatchId: 'ctx_tri_3', runId: 'run_tri', state: 'starting', agent: 'codex', terminal: 'term_tri-3', workspace: 'repo1::C:/wt/t3' }
+    const world: FakeWorld = {
+      startResults: [WS_1, WS_2, WS_3],
+      terminals: [
+        { handle: 'term_tri-1', tabId: 't1', leafId: 'l1', worktreeId: 'repo1::C:/wt/t1' },
+        { handle: 'term_tri-2', tabId: 't2', leafId: 'l2', worktreeId: 'repo1::C:/wt/t2' },
+        { handle: 'term_tri-3', tabId: 't3', leafId: 'l3', worktreeId: 'repo1::C:/wt/t3' },
+      ],
+      agents: [
+        { orcaSessionId: 'uuid-tri-1', kind: 'terminal', agent: 'codex', worktreeId: 'repo1::C:/wt/t1', paneKey: 't1:l1' },
+        { orcaSessionId: 'uuid-tri-2', kind: 'terminal', agent: 'codex', worktreeId: 'repo1::C:/wt/t2', paneKey: 't2:l2' },
+        { orcaSessionId: 'uuid-tri-3', kind: 'terminal', agent: 'codex', worktreeId: 'repo1::C:/wt/t3', paneKey: 't3:l3' },
+      ],
+    }
+    const statePath = path.join(dir, 'state.json')
+    const hub = createOrcaHub({ from: 'term_coord', spawn: commandSpawn(world, calls), statePath, externalEvents: { enabled: true } })
+    const handler = createOrcaHubHandler({ hub })
+    for (let i = 0; i < 3; i++) {
+      const r = await handler({ action: 'worker-start', agent: 'codex', spec: 'tri-' + i, runId: 'run_tri' })
+      assert.equal(r.ok, true)
+    }
+    assert.deepEqual(hub.returnAffinity.workerSessionsFor('run_tri'), ['uuid-tri-1', 'uuid-tri-2', 'uuid-tri-3'], 'all three worker session ids kept')
+    assert.equal(hub.returnAffinity.workerSessionFor('run_tri'), undefined, 'ambiguous run-level value is not a wrong single pick')
+    assert.equal(hub.workerSessionForExternal('ctx_tri_1', 'run_tri'), 'uuid-tri-1')
+    assert.equal(hub.workerSessionForExternal('ctx_tri_2', 'run_tri'), 'uuid-tri-2')
+    assert.equal(hub.workerSessionForExternal('ctx_tri_3', 'run_tri'), 'uuid-tri-3')
+    assert.equal(hub.returnAffinity.flush(), true)
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, 'return-affinity.json'), 'utf8')) as { workers?: Record<string, string | string[]> }
+    assert.deepEqual(raw.workers?.run_tri, ['uuid-tri-1', 'uuid-tri-2', 'uuid-tri-3'], 'persisted workers is a 3-element string[]')
+    const reloaded = new ReturnAffinity(affinityPathFor(statePath))
+    assert.deepEqual(reloaded.workerSessionsFor('run_tri'), ['uuid-tri-1', 'uuid-tri-2', 'uuid-tri-3'], 'reloaded all three')
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})

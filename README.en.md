@@ -9,7 +9,7 @@
 [![Issues](https://img.shields.io/github/issues/BioAIEvolu/dsh-orca-hub?style=flat-square)](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5-blue)](https://github.com/deepseek-ai/deepseek-harness)
-[![Release](https://img.shields.io/badge/release-0.2.6-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.6)
+[![Release](https://img.shields.io/badge/release-0.2.7-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.7)
 [![中文](https://img.shields.io/badge/docs-中文-red)](README.md)
 
 ![dsh-orca-hub](docs/images/en/banner.png)
@@ -58,7 +58,7 @@ It only uses ids that Orca actually returned via `--json`, never invented ones. 
 
 **Prerequisites**: [Orca](https://github.com/stablyai/orca) installed and running (`orca` on PATH, or `ORCA_CLI_PATH` set); DSH `0.2.2-rc.5+`.
 
-**Current version**: **v0.2.6** (adds the embedded verification skill and worker e2e checker; improves worker-wait argument handling and attention early return, plus multi-worker attribution for the same run; the public tool surface is unchanged at 452 `action`s).
+**Current version**: **v0.2.7** (adds same-run three-worker regression tests and test-wording cleanup; the public tool surface is unchanged at 452 `action`s).
 
 **Install** (pick one):
 

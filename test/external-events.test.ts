@@ -393,8 +393,8 @@ test('同 run 双 worker 的 worker-result 按 payload JSON 字符串的 dispatc
       await handler({ action: 'worker-start', agent: 'codex', spec: 'b', runId: 'run_dual' })
       await handler({ action: 'worker-start', agent: 'codex', spec: 'c', runId: 'run_dual' })
       const deliver = (hub as unknown as { onReturnDelivery: (d: Record<string, unknown>) => Promise<boolean> }).onReturnDelivery
-      await deliver({ runtimeId: 'rt', runId: 'run_dual', deliveryId: 'dl-b', type: 'worker_done', subject: 'W29-B 管理与查询接口完成', payload: JSON.stringify({ dispatchId: 'ctx_B', outcome: 'succeeded' }) })
-      await deliver({ runtimeId: 'rt', runId: 'run_dual', deliveryId: 'dl-c', type: 'worker_done', subject: 'W29-C 已提交并验证', payload: JSON.stringify({ dispatchId: 'ctx_C', outcome: 'succeeded' }) })
+      await deliver({ runtimeId: 'rt', runId: 'run_dual', deliveryId: 'dl-b', type: 'worker_done', subject: 'worker-B 管理与查询接口完成', payload: JSON.stringify({ dispatchId: 'ctx_B', outcome: 'succeeded' }) })
+      await deliver({ runtimeId: 'rt', runId: 'run_dual', deliveryId: 'dl-c', type: 'worker_done', subject: 'worker-C 已提交并验证', payload: JSON.stringify({ dispatchId: 'ctx_C', outcome: 'succeeded' }) })
       const rs = readEvents(path.join(dir, 'external-events.jsonl')).filter((e) => e.type === 'worker-result')
       assert.equal(rs.length, 2)
       assert.equal(rs[0]!.dispatchId, 'ctx_B', 'B 的 result 回到 B 的 dispatch（旧代码会串到后启动的 ctx_C）')
@@ -410,6 +410,65 @@ test('同 run 双 worker 的 worker-result 按 payload JSON 字符串的 dispatc
       await deliver({ runtimeId: 'rt', runId: 'run_dual', deliveryId: 'dl-x', type: 'worker_done', subject: 'no handle' })
       const rs3 = readEvents(path.join(dir, 'external-events.jsonl')).filter((e) => e.type === 'worker-result')
       assert.ok(!('dispatchId' in rs3[3]!), 'ambiguous runId must not fall back to the last dispatch')
+    } finally { dispose() }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('同 run 三 worker 的 worker-result 按 payload dispatchId 各自归属（N≥3，不串线）', async () => {
+  const dir = mkd()
+  try {
+    const statePath = path.join(dir, 'state.json')
+    const SIDS = [
+      '30000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000002',
+      '30000000-0000-4000-8000-000000000003',
+    ]
+    const IDS = ['ctx_tri_1', 'ctx_tri_2', 'ctx_tri_3']
+    const { spawn } = recordingSpawn(IDS.map((d, i) => ws({
+      dispatchId: d, runId: 'run_tri', state: 'starting', agent: 'codex',
+      orca_session_id: SIDS[i], terminal: 'term_tri_' + (i + 1),
+    })))
+    const hub = createOrcaHub({ from: 'term_x', spawn, statePath, externalEvents: { enabled: true } })
+    const { dispose } = await attach(fakeHost({}, []) as never, {
+      hub, from: 'term_x', externalEvents: { enabled: true }, messageReturn: mrConfigFor(dir, async () => true),
+    } as never)
+    try {
+      const handler = createOrcaHubHandler({ hub })
+      for (let i = 0; i < 3; i++) {
+        const r = await handler({ action: 'worker-start', agent: 'codex', spec: 'tri-' + i, runId: 'run_tri' })
+        assert.equal(r.ok, true)
+      }
+      const started = readEvents(path.join(dir, 'external-events.jsonl')).filter((e) => e.type === 'worker-started')
+      assert.equal(started.length, 3)
+      for (let i = 0; i < 3; i++) assert.equal(started.find((e) => e.dispatchId === IDS[i])?.workerSessionId, SIDS[i])
+
+      const deliver = (hub as unknown as { onReturnDelivery: (d: Record<string, unknown>) => Promise<boolean> }).onReturnDelivery
+      // 乱序送达，验证归属只看 dispatchId 而非启动顺序
+      await deliver({ runtimeId: 'rt', runId: 'run_tri', deliveryId: 'tri-3', type: 'worker_done', payload: JSON.stringify({ dispatchId: IDS[2], outcome: 'succeeded' }) })
+      await deliver({ runtimeId: 'rt', runId: 'run_tri', deliveryId: 'tri-1', type: 'worker_done', payload: JSON.stringify({ dispatchId: IDS[0], outcome: 'succeeded' }) })
+      await deliver({ runtimeId: 'rt', runId: 'run_tri', deliveryId: 'tri-2', type: 'worker_done', payload: JSON.stringify({ dispatchId: IDS[1], outcome: 'succeeded' }) })
+      const rs = readEvents(path.join(dir, 'external-events.jsonl')).filter((e) => e.type === 'worker-result')
+      assert.equal(rs.length, 3)
+      assert.deepEqual(rs.map((e) => e.dispatchId).sort(), [...IDS].sort())
+      for (let i = 0; i < 3; i++) assert.equal(rs.find((e) => e.dispatchId === IDS[i])?.workerSessionId, SIDS[i])
+      assert.equal(new Set(rs.map((e) => e.workerSessionId)).size, 3, '三 worker 的 workerSessionId 互不串号')
+
+      // fromHandle 无 payload dispatchId：仍按 terminal 精确映射
+      await deliver({ runtimeId: 'rt', runId: 'run_tri', deliveryId: 'tri-h2', type: 'worker_done', fromHandle: 'term_tri_2' })
+      const rs2 = readEvents(path.join(dir, 'external-events.jsonl')).filter((e) => e.type === 'worker-result')
+      assert.equal(rs2[3]!.dispatchId, IDS[1])
+      assert.equal(rs2[3]!.workerSessionId, SIDS[1])
+      // 没有 payload/fromHandle：runId 有 3 个 dispatch → 不猜
+      await deliver({ runtimeId: 'rt', runId: 'run_tri', deliveryId: 'tri-x', type: 'worker_done' })
+      const rs3 = readEvents(path.join(dir, 'external-events.jsonl')).filter((e) => e.type === 'worker-result')
+      assert.ok(!('dispatchId' in rs3[4]!), 'ambiguous runId must not fall back with 3 workers')
+
+      for (let i = 0; i < 3; i++) await handler({ action: 'worker-release', dispatchId: IDS[i] })
+      const stopped = readEvents(path.join(dir, 'external-events.jsonl')).filter((e) => e.type === 'worker-stopped')
+      assert.equal(stopped.length, 3)
+      for (let i = 0; i < 3; i++) assert.equal(stopped.find((e) => e.dispatchId === IDS[i])?.workerSessionId, SIDS[i])
+      assert.deepEqual(hub.returnAffinity.workerSessionsFor('run_tri'), SIDS)
+      assert.equal(hub.returnAffinity.workerSessionFor('run_tri'), undefined)
     } finally { dispose() }
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
