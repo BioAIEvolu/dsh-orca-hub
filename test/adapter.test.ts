@@ -114,7 +114,7 @@ test('W2401: stale cached autoFrom → stable_pane_required → invalidate → r
     calls.push(input.args)
     if (argv.includes('terminal list')) {
       terminalListCount += 1
-      if (terminalListCount === 1) return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: { terminals: [{ handle: 'term_dead', title: 'DS Bot Orca Hub' }] } }), stderr: '' }
+      if (terminalListCount === 1) return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: { terminals: [{ handle: 'term_dead', title: 'DS Bot Orca Hub', connected: true, verdict: 'live' }] } }), stderr: '' }
       return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: { terminals: [] } }), stderr: '' }
     }
     if (argv.includes('terminal create')) return { exitCode: 0, stdout: JSON.stringify({ ok: true, result: { handle: 'term_new' } }), stderr: '' }
@@ -161,6 +161,57 @@ test('W2401: alive cached handle → no re-discovery, throttle avoids a second p
   await adapter.ensureSender()
   assert.equal(terminalListCount, afterSecond, 'throttled: no third probe within the window')
   assert.equal(calls.filter((a) => a.join(' ').includes('terminal create')).length, 0, 'alive handle → no re-creation')
+})
+
+test('non-live coordinator terminals are never adopted — explicit no-sender error', async () => {
+  const { spawn, calls } = fakeSpawn([{ stdout: JSON.stringify({ ok: true, result: { terminals: [
+    { handle: 'term_exited', title: 'DS Bot Orca Hub', connected: false, verdict: 'exited' },
+    { handle: 'term_unknown', title: 'DS Bot Orca Hub' },
+  ] } }) }])
+  const { OrcaAdapterCore } = await import('../src/orca-adapter-core.ts')
+  const adapter = new (class extends OrcaAdapterCore {})({ spawn, env: { ORCA_TERMINAL_HANDLE: '' } })
+  await assert.rejects(() => adapter.ensureSender(), (error: unknown) => {
+    const e = error as OrcaHubError
+    assert.equal(e.code, 'no-sender')
+    assert.match(e.message, /none is live\/connected/)
+    assert.match(e.message, /term_exited/)
+    assert.match(e.message, /term_unknown/)
+    return true
+  })
+  assert.equal((adapter as unknown as { senderHandle: string | undefined }).senderHandle, undefined)
+  assert.equal(calls.length, 1, 'only terminal-list; never selects an exited row or falls into terminal-create')
+  assert.ok(calls.every((c) => !c.args.join(' ').includes('terminal create')))
+})
+
+test('multiple live coordinator terminals fail closed — no silent pick', async () => {
+  const { spawn, calls } = fakeSpawn([{ stdout: JSON.stringify({ ok: true, result: { terminals: [
+    { handle: 'term_live_a', title: 'DS Bot Orca Hub', connected: true, verdict: 'live' },
+    { handle: 'term_live_b', title: 'DS Bot Orca Hub', connected: true, verdict: 'live' },
+    { handle: 'term_exited', title: 'DS Bot Orca Hub', connected: false, verdict: 'exited' },
+  ] } }) }])
+  const { OrcaAdapterCore } = await import('../src/orca-adapter-core.ts')
+  const adapter = new (class extends OrcaAdapterCore {})({ spawn, env: { ORCA_TERMINAL_HANDLE: '' } })
+  await assert.rejects(() => adapter.ensureSender(), (error: unknown) => {
+    const e = error as OrcaHubError
+    assert.match(e.message, /Multiple live "DS Bot Orca Hub" terminals found/)
+    assert.match(e.message, /term_live_a/)
+    assert.match(e.message, /term_live_b/)
+    return true
+  })
+  assert.equal((adapter as unknown as { senderHandle: string | undefined }).senderHandle, undefined)
+  assert.equal(calls.length, 1, 'fail-closed: no terminal-create after ambiguity')
+})
+
+test('unique live coordinator terminal is adopted among exited ones', async () => {
+  const { spawn, calls } = fakeSpawn([{ stdout: JSON.stringify({ ok: true, result: { terminals: [
+    { handle: 'term_exited', title: 'DS Bot Orca Hub', connected: false, verdict: 'exited' },
+    { handle: 'term_live', title: 'DS Bot Orca Hub', connected: true, verdict: 'live' },
+  ] } }) }])
+  const { OrcaAdapterCore } = await import('../src/orca-adapter-core.ts')
+  const adapter = new (class extends OrcaAdapterCore {})({ spawn, env: { ORCA_TERMINAL_HANDLE: '' } })
+  assert.equal(await adapter.ensureSender(), 'term_live')
+  assert.equal(calls.length, 1, 'terminal-list only; no create')
+  assert.equal(calls.filter((c) => c.args.join(' ').includes('terminal create')).length, 0)
 })
 
 test('W2401: probe failure counts as dead (dispatch rule) → cache cleared', async () => {

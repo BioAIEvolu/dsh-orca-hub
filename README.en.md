@@ -9,7 +9,7 @@
 [![Issues](https://img.shields.io/github/issues/BioAIEvolu/dsh-orca-hub?style=flat-square)](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5-blue)](https://github.com/deepseek-ai/deepseek-harness)
-[![Release](https://img.shields.io/badge/release-0.2.8-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.8)
+[![Release](https://img.shields.io/badge/release-0.2.9-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.9)
 [![中文](https://img.shields.io/badge/docs-中文-red)](README.md)
 
 ![dsh-orca-hub](docs/images/en/banner.png)
@@ -58,7 +58,7 @@ It only uses ids that Orca actually returned via `--json`, never invented ones. 
 
 **Prerequisites**: [Orca](https://github.com/stablyai/orca) installed and running (`orca` on PATH, or `ORCA_CLI_PATH` set); DSH `0.2.2-rc.5+`.
 
-**Current version**: **v0.2.8** (return-wake affinity ownership fix: only the successful run-create caller owns the binding; adds explicit audited return-rebind; 453 `action`s).
+**Current version**: **v0.2.9** (coordinator terminal liveness fix: auto-sender adopts only a connected/live `DS Bot Orca Hub` terminal and reports an explicit error for multiple live terminals or only exited ones; with a hub-created Run, native Bot Home Chat replies return to DS Bot through the existing watcher; 453 `action`s).
 
 **Install** (pick one):
 
@@ -115,7 +115,7 @@ Pick the verb with `action`; everything else is parameters. The 453 actions fall
 
 A few practical notes:
 
-- **Collaboration verbs**: `send`, `reply`, `ask`, `check`, `deny`, and `dispatch` pass an explicit coordinator identity (`--from`). If none is set on this machine, `autoSender` (on by default) reuses or creates a coordinator terminal named `DS Bot Orca Hub`.
+- **Collaboration verbs**: `send`, `reply`, `ask`, `check`, `deny`, and `dispatch` pass an explicit coordinator identity (`--from`). If none is set on this machine, `autoSender` (on by default) creates a coordinator terminal named `DS Bot Orca Hub` when none exists; before reuse it accepts only connected/live terminals and fails explicitly when matching terminals are all non-live or multiple are live — it never selects an exited terminal.
 - **Selector resolution**: `gate-list`, `task-list`, and `inbox` resolve the workspace via `cwd` (or `ORCA_CWD`) when `runId` is omitted. If several workspaces match, they return `selector_ambiguous` instead of guessing.
 - **T3D operations & plugin management**: scheduled automations (`automations-create`, requires `confirm:true`), plugin install/update (`plugin-install` · `plugin-update`), skill installs (`skills-install`), and bot tool management (`bot-tools-add`).
 - **Wait limits**: `ask`, `check`, and `terminal-wait` block for at most ~10 minutes, and `worker-wait` up to 300 seconds (`timeoutMs` and `maxWaitMs` are aliases). Pass `timeoutMs` to shorten. When a worker asks a question during worker-wait, `attention: ["input"]` returns early (`wait.reason:"attention"`); read the question with `worker-read` and `reply`. Multiple worker-wait calls in one run_code can run concurrently with Promise.all (only worker-wait is marked isConcurrencySafe); multi-worker worker-result attribution uses payload.dispatchId and workers[runId] may be string[].
@@ -230,7 +230,7 @@ It works out of the box. To customize, pass options to `apply(ctx, config)` or s
 |---|---|---|---|
 | `binary` | `ORCA_CLI_PATH` | auto-resolved | Path to Orca CLI (source dir, PATH, or default Windows install) |
 | `from` | `ORCA_TERMINAL_HANDLE` | auto | Coordinator terminal handle used as `--from` on sender actions |
-| `autoSender` | — | `true` | When `from` is missing, reuse/create a coordinator terminal titled `DS Bot Orca Hub`; `false` fails with `no-sender` |
+| `autoSender` | — | `true` | When `from` is missing, reuse only a connected/live coordinator terminal titled `DS Bot Orca Hub`; create one only if no matching terminal exists; fail explicitly when matching terminals are all non-live or multiple are live; `false` fails with `no-sender` |
 | `cwd` | `ORCA_CWD` | process cwd | Working directory for Orca CLI; selector actions without `runId` resolve workspaces from it |
 | `agent` | — | — | Default agent id for `worker-start` |
 | `setup` | — | — | `run` / `skip` / `inherit` |

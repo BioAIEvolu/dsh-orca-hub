@@ -9,7 +9,7 @@
 [![Issues](https://img.shields.io/github/issues/BioAIEvolu/dsh-orca-hub?style=flat-square)](https://github.com/BioAIEvolu/dsh-orca-hub/issues)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5-blue)](https://github.com/deepseek-ai/deepseek-harness)
-[![Release](https://img.shields.io/badge/release-0.2.8-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.8)
+[![Release](https://img.shields.io/badge/release-0.2.9-blue)](https://github.com/BioAIEvolu/dsh-orca-hub/releases/tag/v0.2.9)
 [![English](https://img.shields.io/badge/docs-English-green)](README.en.md)
 
 ![dsh-orca-hub](docs/images/zh/banner.png)
@@ -58,7 +58,7 @@
 
 **前置条件**：已安装并运行 [Orca](https://github.com/stablyai/orca)（`orca` CLI 在 PATH 里，或用 `ORCA_CLI_PATH` 指定）；DSH `0.2.2-rc.5+`。
 
-**当前版本**：**v0.2.8**（消息回流亲缘归属修复：只有 run-create 成功者可建立绑定；新增 return-rebind 显式改绑与审计；对外工具 453 个 `action`）。
+**当前版本**：**v0.2.9**（协调终端活性修复：自动 sender 只采用 connected/live 的 `DS Bot Orca Hub` 终端，多个 live 或只剩已退出终端时明确报错；配合 hub 自建 Run，原生 Bot Home Chat 回复可经现有 watcher 自动回到 DS Bot；对外工具 453 个 `action`）。
 
 **安装**（三选一）：
 
@@ -115,7 +115,7 @@
 
 几个日常用得上的提醒：
 
-- **协作动词**：`send` / `reply` / `ask` / `check` / `deny` / `dispatch` 这类协作动词会带上显式的协调者身份 `--from`；本机没指定协调终端时，`autoSender`（默认开）会自动建一个名为 `DS Bot Orca Hub` 的协调终端。
+- **协作动词**：`send` / `reply` / `ask` / `check` / `deny` / `dispatch` 这类协作动词会带上显式的协调者身份 `--from`；本机没指定协调终端时，`autoSender`（默认开）会在没有同名终端时自动建一个名为 `DS Bot Orca Hub` 的协调终端；复用前只接受 `connected/live` 的终端，同名但非 live 或存在多个 live 时明确报错，不会选中已退出终端。
 - **选择器解析**：`gate-list`、`task-list`、`inbox` 不带 `runId` 时靠 `cwd`（或 `ORCA_CWD`）定位工作区；解析出多个候选会返回 `selector_ambiguous` 提示你指定，不会乱选。
 - **T3D 运维与插件管理**：定时自动化（`automations-create` 等，需 `confirm:true`）、插件安装/更新（`plugin-install` · `plugin-update`）、Skills 安装（`skills-install`）、Bot 工具扩展（`bot-tools-add`）。
 - **等待上限**：`ask` / `check` / `terminal-wait` 最长等约 10 分钟，`worker-wait` 上限 300 秒（`timeoutMs` 与 `maxWaitMs` 同义）；想短一点传 `timeoutMs` 就行。worker-wait 阻塞期间 worker 发 question 时 `attention: ["input"]` 会提前返回（`wait.reason:"attention"`），用 `worker-read` 查看并 `reply`。 同 run_code 内多个 worker-wait 可 Promise.all 真并发（仅 worker-wait 标 isConcurrencySafe）；同 run 多 worker 的 worker-result 按 payload.dispatchId 归属，workers[runId] 支持 string[]。
@@ -230,7 +230,7 @@ Orca 较新版本（例如 1.4.321）的 `worker-start` / `worker-show` 响应�
 |---|---|---|---|
 | `binary` | `ORCA_CLI_PATH` | 自动解析 | Orca CLI 路径（源码目录 / PATH / Windows 默认安装目录） |
 | `from` | `ORCA_TERMINAL_HANDLE` | 自动 | 协调者终端 handle，作为发送类动作的 `--from` |
-| `autoSender` | — | `true` | 缺 `from` 时自动复用/创建标题为 `DS Bot Orca Hub` 的协调终端；设为 `false` 时缺失即报 `no-sender` |
+| `autoSender` | — | `true` | 缺 `from` 时只复用 `connected/live` 的 `DS Bot Orca Hub` 协调终端；没有同名终端才新建；同名但无 live 或多个 live 会明确报错；设为 `false` 时缺失即报 `no-sender` |
 | `cwd` | `ORCA_CWD` | 进程 cwd | 传给 Orca CLI 的工作目录；无 `runId` 的选择器动作靠它定位工作区 |
 | `agent` | — | — | `worker-start` 未指定时的默认 agent id |
 | `setup` | — | — | `run` / `skip` / `inherit` |

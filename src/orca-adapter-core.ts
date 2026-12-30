@@ -267,16 +267,28 @@ export class OrcaAdapterCore {
       if (this.autoFrom) return
     }
     // Reuse a coordinator terminal this hub created earlier (titles are advisory, the handle is copied from Orca).
+    // Only a live/connected terminal may be adopted. A matching but exited row must never be
+    // silently reused (it has no pane/mailbox for replies and causes terminal_not_found later).
+    let listed: OrcaCall | undefined
     try {
-      const listed = await this.call('terminal-list')
-      const rows = Array.isArray(listed.result.terminals) ? (listed.result.terminals as Array<Record<string, unknown>>) : []
-      const existing = rows.find((row) => row.title === 'DS Bot Orca Hub' && typeof row.handle === 'string')
-      if (existing && typeof existing.handle === 'string') {
-        this.autoFrom = existing.handle
-        return
-      }
+      listed = await this.call('terminal-list')
     } catch {
       // Fall through to create a fresh coordinator terminal.
+    }
+    if (listed) {
+      const rows = Array.isArray(listed.result.terminals) ? (listed.result.terminals as Array<Record<string, unknown>>) : []
+      const named = rows.filter((row) => row.title === 'DS Bot Orca Hub' && typeof row.handle === 'string' && row.handle.trim() !== '')
+      const live = named.filter((row) => this.isLiveSenderTerminal(row))
+      if (live.length > 1) {
+        throw new OrcaHubError('runtime-error', `Multiple live "DS Bot Orca Hub" terminals found (${live.map((row) => String(row.handle)).join(', ')}); hub auto-sender will not pick one — close extras or set an explicit coordinator handle.`)
+      }
+      if (live.length === 1) {
+        this.autoFrom = String(live[0]!.handle)
+        return
+      }
+      if (named.length > 0) {
+        throw new OrcaHubError('no-sender', `Found "DS Bot Orca Hub" terminal(s) but none is live/connected (${named.map((row) => `${String(row.handle)}:connected=${String(row.connected ?? 'unknown')},verdict=${String(row.verdict ?? 'unknown')}`).join('; ')}); refusing to reuse a non-live coordinator terminal. Create/resume a live terminal or set an explicit coordinator handle.`)
+      }
     }
     let created: OrcaCall
     try {
@@ -321,18 +333,25 @@ export class OrcaAdapterCore {
     this.autoFrom = handle
   }
 
+  /** A coordinator terminal is reusable only when Orca reports it as
+   * actively connected and live. Missing/unknown liveness is not good enough. */
+  protected isLiveSenderTerminal(row: Record<string, unknown>): boolean {
+    if (row.connected !== true) return false
+    if (row.orphaned === true) return false
+    if (typeof row.verdict === 'string' && row.verdict !== 'live') return false
+    return true
+  }
+
   /** W2401: is the handle still backed by a live terminal? Probe failure counts
-   * as dead (dispatch rule). A listed row counts as alive unless it explicitly
-   * reports connected:false / orphaned:true. */
+   * as dead (dispatch rule). A listed row counts as alive only when it is
+   * connected and not orphaned (verifies the connected/live state). */
   protected async senderAlive(handle: string): Promise<boolean> {
     try {
       const listed = await this.call('terminal-list')
       const rows = Array.isArray(listed.result.terminals) ? (listed.result.terminals as Array<Record<string, unknown>>) : []
       const row = rows.find((r) => typeof r.handle === 'string' && r.handle === handle)
       if (!row) return false
-      if (row.connected === false) return false
-      if (row.orphaned === true) return false
-      return true
+      return this.isLiveSenderTerminal(row)
     } catch {
       return false
     }
